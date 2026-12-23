@@ -67,6 +67,7 @@ class Universe:
         self.metallicity = 0.0  # Z in [0,1]: chemical age, ratcheted up by enrichment events
         self.local = LocalPhysics()  # this universe's own constants (mutated at rip, see class)
         self.vacuum = Vacuum()
+        self.timeline = None  # Attached by the interactive simulation or experiment runner
         self.event_log = []     # astrophysical events this step, drained into the HUD ticker
 
     def has_matter(self):
@@ -131,7 +132,11 @@ def handle_collisions(universe):
     merge_chance = (MOLECULAR_CLOUD_MERGE_CHANCE * universe.local.fusion
                     * universe.star_formation_efficiency())
     removed = np.zeros(n, dtype=np.uint8)
-    merge_candidates.merge(clouds, removed, merge_chance)
+    if universe.timeline and universe.timeline.clocked:
+        merge_chance, accept = universe.timeline.collisions(clouds, merge_chance)
+        merge_candidates.merge(clouds, removed, merge_chance, accept=accept)
+    else:
+        merge_candidates.merge(clouds, removed, merge_chance)
     if removed.any():
         clouds.keep(removed == 0)
 
@@ -180,9 +185,13 @@ def _triggered_mergers(universe):
     if len(shocked) < 2:
         return
     merge_chance = SHOCK_MERGE_CHANCE * universe.local.fusion * universe.star_formation_efficiency()
-    if len(shocked) > 24:
+    clocked = universe.timeline and universe.timeline.clocked
+    if len(shocked) > 24 or clocked:
         removed_u8 = np.zeros(n, dtype=np.uint8)
-        merge_candidates.merge(clouds, removed_u8, merge_chance, shocked)
+        accept = None
+        if clocked:
+            merge_chance, accept = universe.timeline.collisions(clouds, merge_chance)
+        merge_candidates.merge(clouds, removed_u8, merge_chance, shocked, accept)
         if removed_u8.any():
             clouds.keep(removed_u8 == 0)
         return
@@ -252,6 +261,11 @@ def update_entities(universe, delta_time):
     mass = clouds.mass
     elem = clouds.elem
 
+    timeline = universe.timeline if universe.timeline and universe.timeline.clocked else None
+    if timeline:
+        from sim.hyperspace.temporal import probability
+        local_dt = timeline.at(timeline.dt, clouds.X, clouds.Y)
+
     # ── Heavy stars: collapse or supernova (scalar, row order — cap fills sequentially) ──
     a_entered = np.zeros(n, dtype=bool)
     for k in np.nonzero(mass[:n] > BLACK_HOLE_THRESHOLD)[0]:
@@ -260,7 +274,12 @@ def update_entities(universe, delta_time):
         a_entered[k] = True
         # Fate is a steep function of mass: the heaviest stars collapse soonest.
         mass_ratio = mass[k] / BLACK_HOLE_THRESHOLD
-        if random.random() < BLACK_HOLE_CHANCE * universe.local.collapse * mass_ratio ** COLLAPSE_MASS_EXPONENT:
+        collapse = BLACK_HOLE_CHANCE * universe.local.collapse * mass_ratio ** COLLAPSE_MASS_EXPONENT
+        nova = MOLECULAR_CLOUD_DEFAULT_STATE_CHANCE * mass_ratio ** SUPERNOVA_LIFETIME_MASS_EXPONENT
+        if timeline:
+            collapse = probability(collapse, local_dt[k])
+            nova = probability(nova, local_dt[k])
+        if random.random() < collapse:
             # A civilization can ride its star up here: a medium-tier host can merge past the
             # violent-death threshold, and its end deserves a ticker line like the quiet one.
             if clouds.has_civ[k]:
@@ -282,10 +301,12 @@ def update_entities(universe, delta_time):
             else:
                 remnant = BlackHole(clouds.x[k], clouds.y[k], mass[k])
                 universe.black_holes.append(remnant)
+                if universe.timeline:
+                    universe.timeline.formation(remnant)
                 universe.event_log.append(f"CORE COLLAPSE — {star_class_name(mass[k], elem[k])} implodes into a black hole")
             remnant.vx, remnant.vy = clouds.vx[k], clouds.vy[k]
             to_remove[k] = True
-        elif random.random() < MOLECULAR_CLOUD_DEFAULT_STATE_CHANCE * mass_ratio ** SUPERNOVA_LIFETIME_MASS_EXPONENT:
+        elif random.random() < nova:
             # Core-collapse supernova: the star resets to a light gas cloud and ejects
             # material whose composition reflects the universe's chemical age.
             ejecta_count = SUPERNOVA_EJECTA_COUNT_BASE + int((mass[k] - BLACK_HOLE_THRESHOLD) * SUPERNOVA_EJECTA_COUNT_PER_MASS)
@@ -326,6 +347,8 @@ def update_entities(universe, delta_time):
                           & (clouds.GIANT <= 0.0))[0]  # nothing arises around a star already dying
     if len(civ_idx):
         civ_chance = CIVILIZATION_CHANCE * (1.0 + universe.metallicity * CIVILIZATION_Z_BOOST)
+        if timeline:
+            civ_chance = probability(civ_chance, local_dt[civ_idx])
         hits = civ_idx[np.random.random(len(civ_idx)) < civ_chance]
         if len(hits):
             clouds.has_civ[hits] = True
@@ -337,7 +360,7 @@ def update_entities(universe, delta_time):
     # unchanged; only the exit is delayed by RED_GIANT_DURATION.
     giant_rows = np.nonzero(clouds.GIANT > 0.0)[0]
     for k in giant_rows:
-        clouds.giant[k] -= delta_time
+        clouds.giant[k] -= local_dt[k] if timeline else delta_time
         if clouds.giant[k] > 0.0:
             continue
         clouds.giant[k] = 0.0
@@ -370,6 +393,8 @@ def update_entities(universe, delta_time):
     if len(star_idx):
         wd_chance = (WHITE_DWARF_CHANCE
                      * (clouds.M[star_idx] / STAR_TIER_HIGH_MASS) ** WHITE_DWARF_LIFETIME_MASS_EXPONENT)
+        if timeline:
+            wd_chance = probability(wd_chance, local_dt[star_idx])
         star_idx = star_idx[np.random.random(len(star_idx)) < wd_chance]
     for k in star_idx:
         clouds.giant[k] = RED_GIANT_DURATION
@@ -386,7 +411,10 @@ def update_entities(universe, delta_time):
                 & (clouds.GIANT <= 0.0))  # dying stars shed their nebula at expiry, not daughters now — the retired star emitted nothing either
     c_idx = np.nonzero(eligible)[0]
     if len(c_idx):
-        c_idx = c_idx[np.random.random(len(c_idx)) < MOLECULAR_CLOUD_EMISSION_CHANCE]
+        emission = MOLECULAR_CLOUD_EMISSION_CHANCE
+        if timeline:
+            emission = probability(emission, local_dt[c_idx])
+        c_idx = c_idx[np.random.random(len(c_idx)) < emission]
     for k in c_idx:
         emit_mass = random.uniform(MOLECULAR_CLOUD_EMISSION_MASS_MIN, MOLECULAR_CLOUD_EMISSION_MASS_MAX)
         offset_angle = random.uniform(0, 2 * math.pi)
@@ -577,6 +605,8 @@ def step(universe, ring, delta_time):
         clouds.VX += fx * (universe.local.g * delta_time)
         clouds.VY += fy * (universe.local.g * delta_time)
 
+    if universe.timeline:
+        universe.timeline.kick(clouds, delta_time)
     update_entities(universe, delta_time)
 
     ring.apply_gravity(universe, delta_time)
@@ -672,7 +702,8 @@ def step(universe, ring, delta_time):
         if wd in ns_to_remove:
             continue
         wd.apply_gravity(universe, delta_time)
-        wd.age += delta_time
+        timeline = universe.timeline
+        wd.age += timeline.at(timeline.dt, wd.x, wd.y) if timeline and timeline.clocked else delta_time
         if wd.age >= WHITE_DWARF_COOL_TIME:
             ns_to_remove.add(wd)
             universe.event_log.append("BLACK DWARF — a white dwarf finishes cooling, fades from view")
@@ -736,6 +767,8 @@ def step(universe, ring, delta_time):
             new_bh = BlackHole(cx, cy, combined_mass)
             new_bh.vx, new_bh.vy = rem_vx, rem_vy
             universe.black_holes.append(new_bh)
+            if universe.timeline:
+                universe.timeline.formation(new_bh)
             universe.event_log.append("KILONOVA — neutron stars merge; gold forged, black hole left")
 
     # ── Removals, wormhole streams, event spawns ──
@@ -907,6 +940,8 @@ def process_universe_spawns(state):
             if len(state.universes) >= UNIVERSE_MAX_COUNT:
                 break
             child = _rip_universe(src, _find_spawn_center(state, new_radius, src, bh), (bh.x, bh.y))
+            if src.timeline:
+                src.timeline.spawn(child, (bh.x, bh.y))
             bh.child_universe = child
             state.universes.append(child)
             src.event_log.append(

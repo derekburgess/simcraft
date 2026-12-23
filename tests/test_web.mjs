@@ -14,6 +14,56 @@ for (const file of ["index.html", "deploy.html"]) {
   `, {navigator: {hardwareConcurrency: 4}, TextEncoder});
   const {dt} = sim;
 
+  test(file + " — coupled spline and gradients match the Python 19x19 field", () => {
+    const u = sim.universe(0, 0), c = u.clouds, t = u.timeline;
+    u.ring.radii.fill(100);
+    c.add(-21, 14, 23, 0);
+    c.add(9, 5, 10, 0);
+    c.add(57, -32, 37, 0);
+    t.observe(u, 0);
+    c.x[1] += 5;
+    t.observe(u, dt, 100);
+    t.kick(c, u.ring, dt);
+    // Reference from Experiment("coupled") after moving the middle cloud one tick.
+    const close = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-12,
+      actual + " differs from " + expected);
+    close(t.meanRate, .9887583447243542);
+    close(t.rate[180], .9480883216906022);
+    close(t.years[180], t.rate[180] * 100);
+    close(t.gx[180], 3.6386794679729717e-6);
+    close(t.gy[180], .002529809658367529);
+    assert.ok(c.vx[0] < 0 && c.vx[2] > 0);
+    for (const v of [c.vx, c.vy]) close(v[0] * 23 + v[1] * 10 + v[2] * 37, 0);
+  });
+
+  test(file + " — hidden clocks still affect aging and pair probabilities", () => {
+    const u = sim.universe(0, 0), c = u.clouds;
+    u.ring.radii.fill(100);
+    c.add(0, 0, 12, 0);
+    c.add(0, 0, 12, 0);
+    c.localTicks.fill(0);
+    sim.collide(c, 1, false);
+    assert.equal(c.n, 2);
+    const dwarf = sim.body("dwarf", 0, 0, 10);
+    u.dwarfs.push(dwarf);
+    sim.stepUniverse(u, dt, 50);
+    assert.ok(dwarf.age > 0 && dwarf.age < dt);
+    assert.ok(u.timeline.years[180] > 0 && u.timeline.years[180] < 50);
+  });
+
+  test(file + " — grids precede all entities and deployment has no panels", () => {
+    const render = source.slice(source.indexOf("function render(now)"));
+    assert.match(render, /drawGrids\(bounds\);[\s\S]*drawClouds\(u.clouds/);
+    if (file === "deploy.html") {
+      assert.match(render, /^  drawGrids\(bounds\);/m);
+      assert.doesNotMatch(html, /id="(inspector|clock-panel|legend)"|drawClocks\(/);
+    } else {
+      assert.match(render, /if \(flags.clocks\) drawGrids/);
+      assert.match(html, /T grids and clocks/);
+      assert.ok(html.indexOf("Decompactification") < html.indexOf("Molecular clouds"));
+    }
+  });
+
   test(file + " — an off-center merger hits each moving vertex once", () => {
     const u = sim.universe(0, 0);
     const r = u.ring;
@@ -62,6 +112,9 @@ for (const file of ["index.html", "deploy.html"]) {
     }
     assert.equal(h.rip.vacuum.well.flux, 79704);
     assert.ok(h.rip.vacuum.theta > 0);
+    assert.notEqual(h.rip.timeline, u.timeline);
+    assert.ok(h.rip.timeline.radius > 0);
+    assert.ok(h.rip.timeline.years.every(age => age === 0));
     assert.equal(h.rip.vacuum.front, null);
     const record = sim.serialize(worlds);
     assert.equal(record[0], 7);

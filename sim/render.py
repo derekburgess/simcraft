@@ -519,7 +519,7 @@ class WorldRenderer:
         self.h = 0
 
     def render(self, screen, state, zoom, view_center_x, view_center_y, show_barrier=True,
-               show_gravity_waves=True, inspect_at=None):
+               show_gravity_waves=True, inspect_at=None, overlay=None):
         screen_w, screen_h = screen.get_size()
         view_w = int(screen_w / zoom)
         view_h = int(screen_h / zoom)
@@ -564,6 +564,7 @@ class WorldRenderer:
         draw_waves = show_gravity_waves and zoom >= PULSE_LOD_MIN_ZOOM
         selected = None
         nearest = math.inf
+        visible = []
         for universe in state.universes:
             # Cull universes entirely outside the view — off-screen universes cost nothing.
             bcx = universe.barrier.center[0] + wox
@@ -572,7 +573,9 @@ class WorldRenderer:
             if (bcx + reach < visible_rect.left or bcx - reach > visible_rect.right or
                     bcy + reach < visible_rect.top or bcy - reach > visible_rect.bottom):
                 continue
-            draw_universe(target, universe, wox, woy, show_barrier, draw_waves)
+            visible.append(universe)
+            if overlay is not None and overlay.visible and universe.timeline is not None:
+                overlay.draw_grid(target, universe.timeline, (bcx, bcy))
             if inspect_at is not None:
                 point = ((bcx - visible_rect.left) * screen_w / view_w,
                          (bcy - visible_rect.top) * screen_h / view_h)
@@ -580,6 +583,10 @@ class WorldRenderer:
                 if distance < nearest:
                     nearest = distance
                     selected = universe.vacuum, point
+
+        # Finish every grid first so overlapping rings cannot paint over entities.
+        for universe in visible:
+            draw_universe(target, universe, wox, woy, show_barrier, draw_waves)
 
         if target is self.world_surface:
             visible_area = target.subsurface(visible_rect)
@@ -590,6 +597,9 @@ class WorldRenderer:
             else:
                 screen.blit(pygame.transform.scale(visible_area, (screen_w, screen_h)), (0, 0))
 
+        if overlay is not None:
+            overlay.draw(screen, state, (wox-visible_rect.left, woy-visible_rect.top),
+                         (screen_w/view_w, screen_h/view_h), selected is not None)
         if selected:
             draw_vacuum_info(screen, *selected)
 
@@ -803,6 +813,7 @@ _HOTKEY_ROWS = [
     ("B", "Toggle universe barriers"),
     ("G", "Toggle gravitational waves"),
     ("V", "Inspect nearest vacuum"),
+    ("T", "Toggle grids and clocks"),
     ("SCROLL", "Zoom in and out"),
     ("CLICK", "Copy RNG output"),
 ]
@@ -811,6 +822,9 @@ _HOTKEY_ROWS = [
 # of the entity in _draw_entity_mini, built from the same config constants as the real
 # renderers so the key can't drift out of sync with what's on screen.
 _ENTITY_KEY_ROWS = [
+    ("vacuum", "Vacuum energy"),
+    ("decay", "Vacuum decay"),
+    ("escape", "Decompactification"),
     ("clouds", "Molecular clouds"),
     ("stars", "Stars (M to O)"),
     ("red_giant", "Red giant"),
@@ -823,9 +837,6 @@ _ENTITY_KEY_ROWS = [
     ("magnetar", "Magnetar"),
     ("bh", "Black hole"),
     ("civ", "Dyson Sphere"),
-    ("vacuum", "Vacuum energy"),
-    ("decay", "Vacuum decay"),
-    ("escape", "Decompactification"),
 ]
 
 

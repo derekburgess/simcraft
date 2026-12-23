@@ -1,0 +1,82 @@
+"""Streaming, matched-seed population trials. One JSON record per run."""
+import json
+import random
+from time import perf_counter
+
+import numpy as np
+
+from .evolution import Experiment, Parameters
+
+
+def configure_backend(name):
+    from sim import gravity
+    if name == 'auto':
+        if gravity.GPU_GRAVITY_ENABLED and gravity._init_gpu():
+            return 'taichi'
+        name = 'tree' if gravity._fastphysics is not None else 'numpy'
+    gravity.GPU_GRAVITY_ENABLED = False
+    gravity.BARNES_HUT_ENABLED = name != 'local'
+    if name == 'numpy':
+        gravity._fastphysics = None
+    if name == 'tree' and gravity._fastphysics is None:
+        raise RuntimeError("Barnes-Hut requires the compiled extension")
+    return name
+
+
+def setup(args, preset, seed):
+    return Experiment(preset, flags=args.features.split(',') if args.features else None,
+                      n=args.resolution, grading=args.grading, mode=args.mode, seed=seed,
+                      parameters=Parameters(alpha=args.alpha if args.alpha is not None else 2**.5,
+                                            sensitivity=args.sensitivity, gravity=args.coupling,
+                                            beta=args.beta, relational_scale=args.relational_scale),
+                      sigma=args.mutation, period=args.period)
+
+
+def distribution(u):
+    """Participation dimension of the 2-D mass covariance, between one and two."""
+    from .geometry import matter
+    x, y, mass = matter(u)
+    if len(mass) < 2 or mass.sum() <= 0:
+        return 0.
+    xy = np.array([x, y])
+    xy -= np.average(xy, axis=1, weights=mass)[:, None]
+    cov = (xy*mass) @ xy.T / mass.sum()
+    norm = (cov**2).sum()
+    return float(cov.trace()**2 / norm) if norm else 0.
+
+
+def population(args, backend):
+    from sim import physics
+    first = args.seed if args.seed is not None else random.SystemRandom().randrange(2**32)
+    for trial in range(args.runs):
+        seed = (first + trial) % 2**32
+        for preset in args.compare or [args.experiment]:
+            random.seed(seed)
+            np.random.seed(seed)
+            state = physics.initialize_state(flux=args.flux)
+            root = state.universes[0]
+            run = setup(args, preset, seed)
+            run.attach(state)
+            data = dict(seed=seed, preset=preset, flags=sorted(run.flags), backend=backend,
+                        dt=args.dt, steps=args.steps, resolution=args.resolution,
+                        mode=args.mode, grading=args.grading, mutation=args.mutation, period=args.period,
+                        initial_flux=root.vacuum.well.flux, initial_bodies=state.entity_count(),
+                        initial_mass=state.total_mass(), divergence=None)
+            ticker = []
+            start = perf_counter()
+            try:
+                with np.errstate(invalid='raise', over='raise', divide='raise'):
+                    for _ in range(args.steps):
+                        if not state.universes:
+                            break
+                        run.step(state, ticker, args.dt)
+                    data.update(stars=sum(int(u.clouds.IS_STAR.sum()) for u in state.universes),
+                                dimensions=[distribution(u) for u in state.universes],
+                                clustering=[float(u.timeline.model.density.std()) for u in state.universes])
+            except (FloatingPointError, OverflowError) as exc:
+                data['divergence'] = str(exc)
+            exposure = sum(r['elapsed'] for r in run.records)
+            holes = sum(len(r['holes']) for r in run.records)
+            data.update(seconds=perf_counter()-start, elapsed=run.elapsed, universes=run.records,
+                        hole_rate=holes/exposure if exposure else 0.)
+            print(json.dumps(data, allow_nan=False), flush=True)

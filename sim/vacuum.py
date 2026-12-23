@@ -161,7 +161,9 @@ class Vacuum:
             # The saddle is at fixed g. Only the escape channel uses its height.
             escape_rate = VACUUM_ESCAPE_RATE * WELLS[1].barrier / self.well.barrier if self.sector > 0 else 0.
             total = VACUUM_DECAY_RATE + escape_rate
-            if total and random.random() < -math.expm1(-total * dt):
+            timeline = universe.timeline
+            elapsed = timeline.dt.mean() if timeline and timeline.clocked else dt
+            if total and random.random() < -math.expm1(-total * elapsed):
                 if escape_rate and random.random() < escape_rate / total:
                     self.decompactify(universe)
                     return
@@ -181,6 +183,8 @@ class Vacuum:
             new_speed = front.target.speed
             if reached.all():
                 self.well = front.target
+                if universe.timeline:
+                    universe.timeline.record['transitions'] += 1
                 self.front = None
                 universe.event_log.append(f"VACUUM SETTLED — {self.label} vacuum fills the universe")
                 wall_speed = gas_speed = new_speed

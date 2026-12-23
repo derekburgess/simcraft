@@ -33,8 +33,15 @@ aside p { margin: 0 0 .5rem; }
   button { font-size: .8rem; padding: .3rem .45rem; }
   .ticker { bottom: 7rem; }
 }
-aside, body #inspector { top: var(--panel-top, 4rem); }
-#inspector { position: fixed; pointer-events: none; white-space: pre-wrap; top: 1rem; left: 1rem;
+aside, #inspectors { top: var(--panel-top, 4rem); }
+#inspectors { position: fixed; left: 1rem; display: grid; gap: .5rem; pointer-events: none; }
+#clock-panel { width: fit-content; background: #000a14ed; color: #dcebff;
+  padding: .6rem .85rem; font: .82rem/1.55 system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+#clock-panel div { white-space: pre; }
+#clock-panel div:first-child { color: #5ce0e7; }
+#clock-panel div:nth-child(2) { color: #ffc565; }
+#clock-panel svg { display: block; margin-top: .3rem; }
+#inspector { white-space: pre-wrap;
   padding: .6rem .85rem; max-width: calc(100vw - 4rem); color: #bdc8ef; background: #031123f2;
   border-left: 3px solid; font: .82rem/1.55 system-ui, sans-serif; font-variant-numeric: tabular-nums; }
 #inspector::first-line { font-weight: 650; color: #eff4ff; }
@@ -42,7 +49,16 @@ aside, body #inspector { top: var(--panel-top, 4rem); }
 </head>
 <body>
 <canvas id="space" aria-label="Animated SimCraft multiverse"></canvas>
-<div id="inspector" aria-label="Nearest vacuum" hidden></div>
+<div id="inspectors">
+  <div id="inspector" aria-label="Nearest vacuum" hidden></div>
+  <div id="clock-panel" aria-label="Local clocks" hidden>
+    <div></div><div></div><div></div><div></div>
+    <svg width="220" height="28" aria-label="Clock difference history">
+      <path stroke="#92aec2" d="M0 14H220"/>
+      <polyline id="clock-line" fill="none" stroke="#ffc565"/>
+    </svg>
+  </div>
+</div>
 <header>
   <h1>SimCraft</h1>
   <nav aria-label="Simulation controls">
@@ -51,6 +67,7 @@ aside, body #inspector { top: var(--panel-top, 4rem); }
     <button id="barriers" type="button" aria-pressed="true" title="B">Barriers</button>
     <button id="waves" type="button" aria-pressed="true" title="G">Waves</button>
     <button id="vacuum" type="button" aria-pressed="false" title="V">Vacuum</button>
+    <button id="clocks" type="button" aria-pressed="false" title="T">Clocks</button>
     <button id="events" type="button" aria-pressed="false" title="L">Events</button>
     <button id="help" type="button" aria-pressed="true" title="H">Help</button>
     <button id="reset" type="button" title="R">Reset</button>
@@ -59,13 +76,13 @@ aside, body #inspector { top: var(--panel-top, 4rem); }
 </header>
 <aside id="legend" aria-label="Controls and entity legend">
   <p>Scroll or pinch to zoom. Drag to pan.</p>
-  <p>B barriers · G waves · V inspect vacuum · L events · H help · R reset · Q end</p>
-  <p>■ Clouds · ✦ Stars · ● Black holes · ✚ Pulsars<br>◆ Magnetars · ○ White dwarfs</p>
+  <p>B barriers · G waves · V inspect vacuum · T grids and clocks · L events · H help · R reset · Q end</p>
   <p>Vacuum energy<br>
     <span style="color:#f26e41">●</span> Negative · <span style="color:#476aff">●</span> Neutral<br>
     <span style="color:#34b6dd">●</span> Positive · <span style="color:#b279ff">●</span> Strongly positive<br>
     <span style="color:#ffe59a">◯</span> Decay front · <span style="color:#ff5ecb">◎</span> Decompactification<br>
     Move or tap near a ring with Vacuum on to inspect it.</p>
+  <p>■ Molecular clouds · ✦ Stars · ● Black holes · ✚ Pulsars<br>◆ Magnetars · ○ White dwarfs</p>
   <div id="elements" aria-label="Elements present"></div>
 </aside>
 <div id="ticker" class="ticker" hidden></div>
@@ -501,7 +518,173 @@ function entitySize(mass) {
   return mass >= STAR_TIER_MEDIUM_MASS ? PROTOSTAR_MEDIUM_SIZE : PROTOSTAR_LOW_SIZE;
 }
 
-const cloudColumns = ["x", "y", "vx", "vy", "mass", "element", "emissions", "star", "civ", "size", "shock", "giant", "pattern"];
+// Coupled Hyperspace. Cache the fixed cubic spline stencil once for all rings.
+const GRID = 19, CELLS = GRID * GRID;
+const fieldArray = () => new Float64Array(CELLS);
+const sites = new Float64Array(GRID);
+const stencil = (() => {
+  const knots = Array.from({length: GRID + 4}, (_, i) => clamp(2 * (i - 3) / (GRID - 3) - 1, -1, 1));
+  const axis = Array.from(sites, (_, i) => {
+    sites[i] = (knots[i + 1] + knots[i + 2] + knots[i + 3]) / 3;
+    const x = 2 * i / (GRID - 1) - 1;
+    let span = 3;
+    while (span < GRID - 1 && knots[span + 1] <= x) span++;
+    let values = [1];
+    const derivative = [0, 0, 0, 0];
+    for (let d = 1; d <= 3; d++) {
+      const next = Array(d + 1).fill(0);
+      for (let j = 0; j < d; j++) {
+        const hi = knots[span + 1 + j], lo = knots[span + 1 + j - d];
+        const scaled = values[j] / (hi - lo);
+        next[j] += (hi - x) * scaled;
+        next[j + 1] += (x - lo) * scaled;
+        if (d === 3) {
+          derivative[j] -= 3 * scaled;
+          derivative[j + 1] += 3 * scaled;
+        }
+      }
+      values = next;
+    }
+    return values.map((v, j) => ({index: span - 3 + j, value: v ** Math.SQRT2,
+      slope: Math.SQRT2 * v ** (Math.SQRT2 - 1) * derivative[j]}));
+  });
+  const indices = [], weights = [], dx = [], dy = [], end = [];
+  for (const row of axis) for (const col of axis) {
+    for (const y of row) for (const x of col) {
+      if (!x.value || !y.value) continue;
+      indices.push(y.index * GRID + x.index);
+      weights.push(x.value * y.value);
+      dx.push(x.slope * y.value);
+      dy.push(x.value * y.slope);
+    }
+    end.push(indices.length);
+  }
+  return {indices: Uint16Array.from(indices), end: Uint16Array.from(end),
+    weights: Float64Array.from(weights), dx: Float64Array.from(dx), dy: Float64Array.from(dy)};
+})();
+
+function depositMass(rho, x, y, mass) {
+  let i = 0, j = 0;
+  while (i < GRID - 2 && sites[i + 1] < x) i++;
+  while (j < GRID - 2 && sites[j + 1] < y) j++;
+  const a = clamp((x - sites[i]) / (sites[i + 1] - sites[i]), 0, 1);
+  const b = clamp((y - sites[j]) / (sites[j + 1] - sites[j]), 0, 1);
+  const k = j * GRID + i;
+  rho[k] += mass * (1 - a) * (1 - b);
+  rho[k + 1] += mass * a * (1 - b);
+  rho[k + GRID] += mass * (1 - a) * b;
+  rho[k + GRID + 1] += mass * a * b;
+}
+
+function sampleField(field, x, y) {
+  const a = clamp((x + 1) * (GRID - 1) / 2, 0, GRID - 1);
+  const b = clamp((y + 1) * (GRID - 1) / 2, 0, GRID - 1);
+  const i = Math.min(GRID - 2, Math.floor(a)), j = Math.min(GRID - 2, Math.floor(b));
+  const k = j * GRID + i, fx = a - i, fy = b - j;
+  return (1 - fy) * ((1 - fx) * field[k] + fx * field[k + 1]) +
+    fy * ((1 - fx) * field[k + GRID] + fx * field[k + GRID + 1]);
+}
+
+class Timeline {
+  constructor() {
+    this.radius = 0;
+    this.depth = fieldArray();
+    this.rate = fieldArray();
+    this.years = fieldArray();
+    this.gx = fieldArray();
+    this.gy = fieldArray();
+    this.rho = fieldArray();
+    this.potential = fieldArray();
+    this.scratch = fieldArray();
+    this.meanRate = 1;
+  }
+
+  observe(u, dt, yearStep = 0) {
+    const {ring: r, clouds: c, vacuum: v} = u;
+    const {rho, depth, rate, gx, gy} = this;
+    const initial = !this.radius;
+    let radius = 1e-12;
+    for (let k = 0; k < r.radii.length; k++) radius = Math.max(radius, r.radii[k]);
+    this.radius = radius;
+    rho.fill(0);
+    for (let i = 0; i < c.n; i++) {
+      depositMass(rho, (c.x[i] - r.x) / radius, (c.y[i] - r.y) / radius, c.mass[i]);
+    }
+    for (const group of [u.holes, u.pulsars, u.magnetars, u.dwarfs]) {
+      for (const b of group) depositMass(rho, (b.x - r.x) / radius, (b.y - r.y) / radius, b.mass);
+    }
+
+    // Twelve zero-exterior graph sweeps, then relaxation with reflecting edges.
+    let phi = this.potential, next = this.scratch;
+    phi.set(rho);
+    for (let sweep = 0; sweep < 12; sweep++) {
+      for (let k = 0; k < CELLS; k++) {
+        const col = k % GRID;
+        next[k] = rho[k] + .23 * ((col ? phi[k - 1] : 0) + (col < GRID - 1 ? phi[k + 1] : 0) +
+          (k >= GRID ? phi[k - GRID] : 0) + (k < CELLS - GRID ? phi[k + GRID] : 0));
+      }
+      const swap = phi; phi = next; next = swap;
+    }
+    const response = -Math.expm1(-10 * dt);
+    for (let k = 0; k < CELLS; k++) {
+      const col = k % GRID;
+      const well = v.front && frontContains(v.front, r.x + sites[col] * radius,
+        r.y + sites[Math.floor(k / GRID)] * radius) ? v.front.target : v.well;
+      const source = Math.log1p(phi[k] / 100) * Math.exp(.1 * well.energy / 1e-34);
+      const near = .25 * ((col ? depth[k - 1] : depth[k]) + (col < GRID - 1 ? depth[k + 1] : depth[k]) +
+        (k >= GRID ? depth[k - GRID] : depth[k]) + (k < CELLS - GRID ? depth[k + GRID] : depth[k]));
+      next[k] = initial ? source : depth[k] + response * (.8 * source + .05 * near - depth[k]);
+      phi[k] = 1 + Math.log1p(rho[k]); // reuse for rational spline weights
+    }
+    depth.set(next);
+    const {indices, end, weights, dx, dy} = stencil;
+    let total = 0, peak2 = 0, p = 0;
+    for (let k = 0; k < CELLS; k++) {
+      let w = 0, wx = 0, wy = 0, f = 0, fx = 0, fy = 0;
+      for (; p < end[k]; p++) {
+        const q = indices[p], a = phi[q], b = a * depth[q];
+        w += a * weights[p]; wx += a * dx[p]; wy += a * dy[p];
+        f += b * weights[p]; fx += b * dx[p]; fy += b * dy[p];
+      }
+      f /= w;
+      gx[k] = (fx - f * wx) / (w * radius);
+      gy[k] = (fy - f * wy) / (w * radius);
+      peak2 = Math.max(peak2, gx[k] ** 2 + gy[k] ** 2);
+      rate[k] = (1 + Math.max(0, f)) ** -.6;
+      this.years[k] += yearStep * rate[k];
+      total += rate[k];
+    }
+    this.peak = Math.sqrt(peak2);
+    this.meanRate = total / CELLS;
+  }
+
+  localRate(r, b) {
+    return sampleField(this.rate, (b.x - r.x) / this.radius, (b.y - r.y) / this.radius);
+  }
+
+  kick(c, r, dt) {
+    let mx = 0, my = 0, mass = 0;
+    for (let i = 0; i < c.n; i++) {
+      const x = (c.x[i] - r.x) / this.radius, y = (c.y[i] - r.y) / this.radius;
+      c.localTicks[i] = dt * PHYSICS_HZ * sampleField(this.rate, x, y);
+      const dx = dt * sampleField(this.gx, x, y), dy = dt * sampleField(this.gy, x, y);
+      c.vx[i] += dx; c.vy[i] += dy;
+      mx += dx * c.mass[i]; my += dy * c.mass[i]; mass += c.mass[i];
+    }
+    // Remove the bulk kick so the field cannot accelerate its own center of mass.
+    if (!mass) return;
+    for (let i = 0; i < c.n; i++) {
+      c.vx[i] -= mx / mass;
+      c.vy[i] -= my / mass;
+    }
+  }
+}
+
+function localChance(p, ticks) {
+  return ticks <= 0 ? 0 : -Math.expm1(Math.log1p(-Math.min(p, 1)) * ticks);
+}
+
+const cloudColumns = ["x", "y", "vx", "vy", "mass", "element", "emissions", "star", "civ", "size", "shock", "giant", "pattern", "localTicks"];
 
 class Clouds {
   constructor(capacity = 256) {
@@ -523,6 +706,7 @@ class Clouds {
   add(x, y, mass, element, vx = 0, vy = 0) {
     this.reserve(this.n + 1);
     const i = this.n++;
+    this.localTicks[i] = 1;
     this.x[i] = x;
     this.y[i] = y;
     this.vx[i] = vx;
@@ -840,7 +1024,12 @@ function collide(c, chance, shocked) {
   // Ambient pairs are ordered. Shocked pairs get just one roll per unordered pair.
   const removed = new Uint8Array(c.n);
   const count = shocked ? n * (n - 1) / 2 : n * n;
-  const logFailure = Math.log1p(-Math.min(chance, 1));
+  // Thin candidate pairs by the symmetric local duration after overlap testing.
+  let maxTicks = 0;
+  for (let i = 0; i < c.n; i++) maxTicks = Math.max(maxTicks, c.localTicks[i]);
+  const upper = localChance(chance, maxTicks);
+  if (!upper) return;
+  const logFailure = Math.log1p(-upper);
   const failures = () => Math.floor(Math.log1p(-Math.random()) / logFailure);
   let changed = false;
   for (let k = failures(); k < count; k += 1 + failures()) {
@@ -860,6 +1049,8 @@ function collide(c, chance, shocked) {
           y[i] < y[j] + size[j] && y[i] + size[i] > y[j])) continue;
     if (mass[i] < PROTOSTAR_THRESHOLD && mass[j] < PROTOSTAR_THRESHOLD &&
         Math.abs(element[i] - element[j]) > 1) continue;
+    const ticks = (c.localTicks[i] + c.localTicks[j]) / 2;
+    if (ticks < maxTicks && Math.random() * upper >= localChance(chance, ticks)) continue;
     const survivor = element[j] > element[i] ? j : i;
     const consumed = survivor === i ? j : i;
     const total = mass[survivor] + mass[consumed];
@@ -919,7 +1110,7 @@ function evolveClouds(u, dt) {
     heavy[i] = 1;
     const ratio = mass / BLACK_HOLE_THRESHOLD;
     const name = starClass(mass, c.element[i]);
-    if (Math.random() < BLACK_HOLE_CHANCE * u.collapse * ratio ** COLLAPSE_MASS_EXPONENT) {
+    if (Math.random() < localChance(BLACK_HOLE_CHANCE * u.collapse * ratio ** COLLAPSE_MASS_EXPONENT, c.localTicks[i])) {
       if (c.civ[i]) u.events.push("CIVILIZATION LOST — its star collapses in an instant");
       const bias = c.element[i] >= STAR_ENRICHED_ELEMENT_MIN ? COLLAPSE_NS_METALLICITY_BIAS :
         -COLLAPSE_NS_METALLICITY_BIAS;
@@ -933,7 +1124,7 @@ function evolveClouds(u, dt) {
         u.events.push(`CORE COLLAPSE — ${name} implodes into a black hole`);
       }
       remove[i] = 1;
-    } else if (Math.random() < MOLECULAR_CLOUD_DEFAULT_STATE_CHANCE * ratio ** SUPERNOVA_LIFETIME_MASS_EXPONENT) {
+    } else if (Math.random() < localChance(MOLECULAR_CLOUD_DEFAULT_STATE_CHANCE * ratio ** SUPERNOVA_LIFETIME_MASS_EXPONENT, c.localTicks[i])) {
       eject(spawns, c.x[i], c.y[i], SUPERNOVA_EJECTA_COUNT_BASE +
         Math.trunc((mass - BLACK_HOLE_THRESHOLD) * SUPERNOVA_EJECTA_COUNT_PER_MASS),
         5, SUPERNOVA_EJECTA_SPREAD, MOLECULAR_CLOUD_START_MASS,
@@ -952,7 +1143,7 @@ function evolveClouds(u, dt) {
     const m = c.mass[i];
     if (c.star[i] && m >= STAR_TIER_MEDIUM_MASS && m < STAR_TIER_HIGH_MASS &&
         !c.civ[i] && c.element[i] >= STAR_ENRICHED_ELEMENT_MIN && c.giant[i] <= 0 &&
-        Math.random() < CIVILIZATION_CHANCE * (1 + u.z * CIVILIZATION_Z_BOOST)) {
+        Math.random() < localChance(CIVILIZATION_CHANCE * (1 + u.z * CIVILIZATION_Z_BOOST), c.localTicks[i])) {
       c.civ[i] = 1;
       civilization = true;
     }
@@ -960,7 +1151,7 @@ function evolveClouds(u, dt) {
   if (civilization) u.events.push("CIVILIZATION EMERGES — a world lights its star's shadow");
   for (let i = 0; i < c.n; i++) {
     if (c.giant[i] <= 0) continue;
-    c.giant[i] = Math.max(0, c.giant[i] - dt);
+    c.giant[i] = Math.max(0, c.giant[i] - c.localTicks[i] / PHYSICS_HZ);
     if (c.giant[i] > 0 || c.mass[i] >= STAR_TIER_HIGH_MASS) continue;
     const m = c.mass[i];
     eject(spawns, c.x[i], c.y[i], PLANETARY_NEBULA_EJECTA_COUNT, 4, PLANETARY_NEBULA_SPREAD,
@@ -973,8 +1164,8 @@ function evolveClouds(u, dt) {
   }
   for (let i = 0; i < c.n; i++) {
     if (remove[i] || !c.star[i] || c.mass[i] >= STAR_TIER_HIGH_MASS || c.giant[i] > 0) continue;
-    if (Math.random() >= WHITE_DWARF_CHANCE * (c.mass[i] / STAR_TIER_HIGH_MASS) **
-        WHITE_DWARF_LIFETIME_MASS_EXPONENT) continue;
+    if (Math.random() >= localChance(WHITE_DWARF_CHANCE * (c.mass[i] / STAR_TIER_HIGH_MASS) **
+        WHITE_DWARF_LIFETIME_MASS_EXPONENT, c.localTicks[i])) continue;
     c.giant[i] = RED_GIANT_DURATION;
     if (c.civ[i]) {
       c.civ[i] = 0;
@@ -984,7 +1175,7 @@ function evolveClouds(u, dt) {
   }
   for (let i = 0; i < c.n; i++) {
     if (remove[i] || heavy[i] || c.giant[i] > 0 || c.mass[i] < MOLECULAR_CLOUD_EMISSION_MIN_PARENT_MASS ||
-        c.emissions[i] >= MOLECULAR_CLOUD_EMISSION_COUNT || Math.random() >= MOLECULAR_CLOUD_EMISSION_CHANCE) continue;
+        c.emissions[i] >= MOLECULAR_CLOUD_EMISSION_COUNT || Math.random() >= localChance(MOLECULAR_CLOUD_EMISSION_CHANCE, c.localTicks[i])) continue;
     const mass = uniform(MOLECULAR_CLOUD_EMISSION_MASS_MIN, MOLECULAR_CLOUD_EMISSION_MASS_MAX);
     const angle = uniform(0, TAU), distance = uniform(2, MOLECULAR_CLOUD_EMISSION_SPREAD);
     const ux = Math.cos(angle), uy = Math.sin(angle);
@@ -1263,8 +1454,9 @@ function mergerWaves(u, dt) {
 function updatePulsar(u, b, dt, spawns) {
   compactCloudGravity(u.clouds, b, dt);
   for (const h of u.holes) pairGravity(b, h, NEUTRON_STAR_GRAVITY_CONSTANT, dt);
-  b.elapsed += dt;
-  b.age += dt;
+  const elapsed = dt * u.timeline.localRate(u.ring, b);
+  b.elapsed += elapsed;
+  b.age += elapsed;
   b.pulseFlash = Math.max(0, b.pulseFlash - dt);
   const period = NEUTRON_STAR_PULSE_RATE * (1 + b.age * NEUTRON_STAR_SPINDOWN_RATE);
   if (!b.dead && period >= NEUTRON_STAR_DEATH_LINE_PERIOD) {
@@ -1428,7 +1620,7 @@ function advanceVacuum(u, dt) {
     // Only fixed-flux escape depends on the internal volume barrier.
     const escapeRate = well.sector > 0 ? VACUUM_ESCAPE_RATE * preset(1).barrier / well.barrier : 0;
     const total = VACUUM_DECAY_RATE + escapeRate;
-    if (total && Math.random() < -Math.expm1(-total * dt)) {
+    if (total && Math.random() < -Math.expm1(-total * dt * u.timeline.meanRate)) {
       if (escapeRate && Math.random() < escapeRate / total) {
         decompactify(u);
         return;
@@ -1468,12 +1660,14 @@ function advanceVacuum(u, dt) {
   }
 }
 
-function stepUniverse(u, dt) {
+function stepUniverse(u, dt, yearStep = 0) {
+  u.timeline.observe(u, dt, yearStep);
   const c = u.clouds;
   if (u.vacuum.escape === null) u.ring.deform(u, dt);
   advanceVacuum(u, dt);
   if (u.vacuum.escape !== null) return;
   gravity(c, u.g, dt);
+  u.timeline.kick(c, u.ring, dt);
   evolveClouds(u, dt);
   u.ring.contain(u, dt);
   for (const hole of u.holes) {
@@ -1489,7 +1683,7 @@ function stepUniverse(u, dt) {
   for (const d of u.dwarfs) {
     if (d.removed) continue;
     compactCloudGravity(c, d, dt);
-    d.age += dt;
+    d.age += dt * u.timeline.localRate(u.ring, d);
     if (d.age >= WHITE_DWARF_COOL_TIME) {
       d.removed = true;
       u.events.push("BLACK DWARF — a white dwarf finishes cooling, fades from view");
@@ -1527,7 +1721,7 @@ function stepUniverse(u, dt) {
 }
 
 function universe(x, y, well = preset(VACUUM_ROOT_SECTOR)) {
-  return {ring: new Barrier(x, y), clouds: new Clouds(), holes: [], pulsars: [], magnetars: [],
+  return {timeline: new Timeline(), ring: new Barrier(x, y), clouds: new Clouds(), holes: [], pulsars: [], magnetars: [],
     vacuum: {well, front: null, theta: 0, escape: null},
     dwarfs: [], pulses: [], ripping: [], events: [], z: 0, g: 1, fusion: 1, collapse: 1};
 }
@@ -1546,6 +1740,7 @@ function bigBang(well) {
     u.clouds.add(u.ring.x + radius * Math.cos(angle), u.ring.y + radius * Math.sin(angle),
       MOLECULAR_CLOUD_START_MASS, pickElement(SEED_ELEMENTAL_ABUNDANCE));
   }
+  u.timeline.observe(u, 0);
   return u;
 }
 
@@ -1571,6 +1766,7 @@ function initialWorlds(params) {
     else if (sector === 1) ignite(u);
     else if (sector === 2) decompactify(u);
     else u.pulses.push([x + 90, y, 0, 42]);
+    u.timeline.observe(u, 0);
     return u;
   });
 }
@@ -1628,6 +1824,7 @@ function processRips(universes) {
         }
         c.keep(i => i >= move);
       }
+      child.timeline.observe(child, 0);
       hole.rip = child;
       universes.push(child);
       u.events.push(`SPACETIME RIP — child universe opens (${child.vacuum.well.label} vacuum, G ×${child.g.toFixed(2)}, fusion ×${child.fusion.toFixed(2)}, collapse ×${child.collapse.toFixed(2)})`);
@@ -2018,7 +2215,7 @@ const launchParams = new URLSearchParams(location.search);
 const preview = launchParams.get("preview") === "cosmology";
 const ctx = canvas.getContext("2d", {alpha: false});
 const byId = id => document.getElementById(id);
-const controls = Object.fromEntries(["barriers", "waves", "vacuum", "events", "help", "reset", "end"].map(id => [id, byId(id)]));
+const controls = Object.fromEntries(["barriers", "waves", "vacuum", "clocks", "events", "help", "reset", "end"].map(id => [id, byId(id)]));
 const tickerNode = byId("ticker");
 const legendNode = byId("legend");
 const elementNode = byId("elements");
@@ -2027,7 +2224,7 @@ const numberNode = byId("number");
 const statusNode = byId("status");
 const worldX = SCREEN_WIDTH / 2, worldY = SCREEN_HEIGHT / 2;
 const view = {x: worldX, y: worldY, zoom: 1, tx: worldX, ty: worldY, tz: 1};
-const flags = {barriers: true, waves: true, vacuum: false, events: false, help: true};
+const flags = {barriers: true, waves: true, vacuum: false, clocks: false, events: false, help: true};
 const header = document.querySelector("header");
 new ResizeObserver(() => {
   document.body.style.setProperty("--panel-top", header.getBoundingClientRect().bottom + 12 + "px");
@@ -2058,6 +2255,37 @@ function barrierPath(r, radii) {
     else ctx.lineTo(x, y);
   }
   ctx.closePath();
+}
+
+// Draw all visible grids before any universe's entities, including overlapping rings.
+function drawGrids(bounds) {
+  ctx.save();
+  ctx.strokeStyle = "#285570";
+  ctx.lineWidth = 1;
+  for (const {ring: r, timeline: t} of universes) {
+    if (!t.radius || r.x + r.max < bounds[0] || r.y + r.max < bounds[1] ||
+        r.x - r.max > bounds[2] || r.y - r.max > bounds[3]) continue;
+    ctx.save();
+    barrierPath(r, r.radii);
+    ctx.clip();
+    ctx.beginPath();
+    const gain = t.peak > 1e-12 ? .09 / t.peak : 0;
+    for (let k = 0; k < CELLS; k++) {
+      const i = k % GRID, j = Math.floor(k / GRID);
+      const x = r.x + t.radius * (2 * i / (GRID - 1) - 1 + gain * t.gx[k]);
+      const y = r.y + t.radius * (2 * j / (GRID - 1) - 1 + gain * t.gy[k]);
+      if (i) ctx.lineTo(x, y);
+      else ctx.moveTo(x, y);
+      if (j) {
+        ctx.lineTo(r.x + t.radius * (2 * i / (GRID - 1) - 1 + gain * t.gx[k - GRID]),
+          r.y + t.radius * (2 * (j - 1) / (GRID - 1) - 1 + gain * t.gy[k - GRID]));
+        ctx.moveTo(x, y);
+      }
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+  ctx.restore();
 }
 
 function drawBarrier(u, showBarrier = true) {
@@ -2336,6 +2564,57 @@ function drawEscape(r, progress) {
   }
 }
 
+// One inspection pair follows the selected universe. Coordinates expand with the ring.
+const probes = [[-.5, 0], [.5, 0]];
+const clockPanel = byId("clock-panel");
+const clockHistory = [];
+let clockTarget = null;
+
+function placeProbe(event) {
+  if (!flags.clocks || !universes.length) return;
+  const x = view.x + (event.clientX - width / 2) / view.zoom;
+  const y = view.y + (event.clientY - height / 2) / view.zoom;
+  const distance = u => (u.ring.x - x) ** 2 + (u.ring.y - y) ** 2;
+  clockTarget = universes.reduce((a, b) => distance(a) <= distance(b) ? a : b);
+  const {ring: r, timeline: t} = clockTarget;
+  const radius = t.radius || r.max;
+  probes[event.button === 2 ? 1 : 0] = [clamp((x - r.x) / radius, -1, 1), clamp((y - r.y) / radius, -1, 1)];
+  clockHistory.length = 0;
+}
+
+function drawClocks() {
+  clockPanel.hidden = !flags.clocks || !universes.length;
+  if (clockPanel.hidden) return;
+  if (!universes.includes(clockTarget)) {
+    clockTarget = universes[0];
+    clockHistory.length = 0;
+  }
+  const {ring: r, timeline: t} = clockTarget;
+  const ages = [];
+  for (let i = 0; i < probes.length; i++) {
+    const [x, y] = probes[i];
+    const rate = sampleField(t.rate, x, y);
+    ages.push(sampleField(t.years, x, y));
+    ctx.beginPath();
+    ctx.arc(r.x + x * t.radius, r.y + y * t.radius, 5 / view.zoom, 0, TAU);
+    ctx.strokeStyle = i ? "#ffc565" : "#5ce0e7";
+    ctx.lineWidth = 2 / view.zoom;
+    ctx.stroke();
+    clockPanel.children[i].textContent = ("AB"[i] + "   " + rate.toFixed(3) + "x   " + yearsLabel(ages[i]) + " years");
+  }
+  const gap = ages[0] - ages[1], abs = Math.abs(gap);
+  const sign = gap < 0 ? "-" : gap > 0 ? "+" : "";
+  const label = abs && abs < 1 ? abs.toFixed(2) : yearsLabel(abs);
+  clockPanel.children[2].textContent = "Difference (A - B)   " + sign + label + " years";
+  clockPanel.children[3].textContent = "Mean   " + yearsLabel(sum(t.years) / CELLS) + " years";
+  if (clockHistory.at(-1)?.age === age) return;
+  clockHistory.push({age, gap});
+  if (clockHistory.length > 300) clockHistory.shift();
+  const peak = Math.max(1e-12, ...clockHistory.map(item => Math.abs(item.gap)));
+  byId("clock-line").setAttribute("points", clockHistory.map((item, i) =>
+    [i * 220 / Math.max(1, clockHistory.length - 1), 14 - 12 * item.gap / peak].join(",")).join(" "));
+}
+
 function render(now) {
   const w = canvas.clientWidth, h = canvas.clientHeight, ratio = window.devicePixelRatio || 1;
   if (w !== width || h !== height || ratio !== pixelRatio) {
@@ -2351,6 +2630,7 @@ function render(now) {
   ctx.translate(-view.x, -view.y);
   const a = width / (2 * view.zoom), b = height / (2 * view.zoom);
   const bounds = [view.x - a, view.y - b, view.x + a, view.y + b];
+  if (flags.clocks) drawGrids(bounds);
   for (const u of universes) {
     const r = u.ring, reach = r.max + UNIVERSE_CULL_MARGIN;
     if (r.x + reach < bounds[0] || r.y + reach < bounds[1] ||
@@ -2379,6 +2659,7 @@ function render(now) {
     } else if (u.vacuum.front) drawBarrier(u, flags.barriers);
   }
   inspectVacuum(flags.vacuum, view.x, view.y, view.zoom, bounds);
+  drawClocks();
 }
 
 function yearsLabel(years) {
@@ -2445,7 +2726,8 @@ function restart(tag) {
 }
 
 function step(dt) {
-  for (const u of universes) stepUniverse(u, dt);
+  const yearStep = dt * Math.min(MAX_YEAR_RATE, Math.log(10) / COSMIC_DECADE_SECONDS * (age + 1000));
+  for (const u of universes) stepUniverse(u, dt, yearStep);
   processRips(universes);
   capClouds(universes);
   darkFlow(universes, dt);
@@ -2475,7 +2757,7 @@ function step(dt) {
     pool.fold(serialize(universes));
     restart(resetTag);
   } else {
-    age += dt * Math.min(MAX_YEAR_RATE, Math.log(10) / COSMIC_DECADE_SECONDS * (age + 1000));
+    age += yearStep;
   }
   return Boolean(resetTag);
 }
@@ -2528,8 +2810,11 @@ function animation(stamp) {
 function toggle(flag) {
   flags[flag] = !flags[flag];
   controls[flag].setAttribute("aria-pressed", String(flags[flag]));
-  if (flags.help && flags.vacuum && window.innerWidth < 800) {
-    toggle(flag === "help" ? "vacuum" : "help");
+  if (flags[flag] && window.innerWidth < 800) {
+    if (flag === "help") {
+      if (flags.vacuum) toggle("vacuum");
+      if (flags.clocks) toggle("clocks");
+    } else if ((flag === "vacuum" || flag === "clocks") && flags.help) toggle("help");
   }
   if (flag === "help") {
     legendNode.hidden = !flags.help;
@@ -2604,6 +2889,15 @@ function zoomBy(factor, x, y) {
 }
 
 const pointers = new Map();
+let probeStart;
+canvas.addEventListener("contextmenu", event => {
+  if (flags.clocks) event.preventDefault();
+});
+canvas.addEventListener("pointerup", event => {
+  if (probeStart?.pointerId === event.pointerId &&
+      unit(event.clientX - probeStart.clientX, event.clientY - probeStart.clientY) < 5) placeProbe(event);
+  probeStart = null;
+});
 function pointerMove(event) {
   const before = pointers.get(event.pointerId);
   if (!before) return;
@@ -2640,6 +2934,7 @@ canvas.addEventListener("wheel", event => {
   zoomBy(ZOOM_STEP_FACTOR ** (-Math.sign(event.deltaY) * ticks), event.clientX, event.clientY);
 }, {passive: false});
 canvas.addEventListener("pointerdown", event => {
+  probeStart = flags.clocks && !pointers.size && [0, 2].includes(event.button) ? event : null;
   if (event.button !== 0) return;
   canvas.setPointerCapture(event.pointerId);
   pointers.set(event.pointerId, [event.clientX, event.clientY]);
@@ -2649,7 +2944,7 @@ for (const name of ["pointerup", "pointercancel", "lostpointercapture"]) {
   canvas.addEventListener(name, event => pointers.delete(event.pointerId));
 }
 const hotkeys = {b: () => toggle("barriers"), g: () => toggle("waves"), l: () => toggle("events"),
-  v: () => toggle("vacuum"), h: () => toggle("help"), r: manualReset, q: endRun};
+  v: () => toggle("vacuum"), t: () => toggle("clocks"), h: () => toggle("help"), r: manualReset, q: endRun};
 window.addEventListener("keydown", event => {
   if (event.altKey || event.ctrlKey || event.metaKey || event.repeat) return;
   hotkeys[event.key.toLowerCase()]?.();
