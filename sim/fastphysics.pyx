@@ -18,7 +18,7 @@
 """
 
 import numpy as np
-from libc.math cimport sqrt, floor
+from libc.math cimport sqrt, floor, pow, hypot
 from libc.stdlib cimport rand, RAND_MAX
 
 
@@ -352,3 +352,239 @@ cpdef bint bh_forces(double[::1] x, double[::1] y, double[::1] gm,
                 fy[i] = accy
 
     return ok
+
+cpdef tuple local_compact_gravity(double[::1] x, double[::1] y,
+                                  double[::1] vx, double[::1] vy,
+                                  double[::1] mass, Py_ssize_t n,
+                                  double body_x, double body_y,
+                                  double body_mass, double gravity,
+                                  double delta_time, double cell_size):
+    """Apply one compact object's local cloud pull and return its recoil."""
+    cdef Py_ssize_t i
+    cdef long bx = <long>floor(body_x / cell_size)
+    cdef long by = <long>floor(body_y / cell_size)
+    cdef long cx, cy
+    cdef double dx, dy, d2, dist, kick_x, kick_y
+    cdef double recoil_x = 0., recoil_y = 0.
+    with nogil:
+        for i in range(n):
+            cx = <long>floor(x[i] / cell_size)
+            cy = <long>floor(y[i] / cell_size)
+            if cx < bx - 1 or cx > bx + 1 or cy < by - 1 or cy > by + 1:
+                continue
+            dx = x[i] - body_x
+            dy = y[i] - body_y
+            d2 = dx * dx + dy * dy
+            if d2 < 1.:
+                continue
+            dist = sqrt(d2)
+            kick_x = dx / dist * gravity * body_mass / d2 * delta_time
+            kick_y = dy / dist * gravity * body_mass / d2 * delta_time
+            vx[i] -= kick_x
+            vy[i] -= kick_y
+            recoil_x += kick_x * mass[i] / body_mass
+            recoil_y += kick_y * mass[i] / body_mass
+    return recoil_x, recoil_y
+
+
+def compact_pairs(list bodies, Py_ssize_t first_dwarf, double gravity, double dt,
+                  double kilonova_distance, double ia_distance):
+    """Kick every pair and record the first available collision per body, in list order."""
+    cdef Py_ssize_t n = len(bodies)
+    cdef Py_ssize_t i, j
+    cdef double[:, ::1] state = np.empty((n, 5))
+    cdef unsigned char[::1] matched = np.zeros(n, dtype=np.uint8)
+    cdef double dx, dy, distance, d, impulse, ix, iy
+    cdef list dwarfs = [], neutron_stars = []
+    for i in range(n):
+        b = bodies[i]
+        state[i, 0] = b.x
+        state[i, 1] = b.y
+        state[i, 2] = b.vx
+        state[i, 3] = b.vy
+        state[i, 4] = b.mass
+    for i in range(n):
+        for j in range(i + 1, n):
+            dx = state[j, 0] - state[i, 0]
+            dy = state[j, 1] - state[i, 1]
+            distance = hypot(dx, dy)
+            d = max(1., distance)
+            impulse = gravity * (state[i, 4] * state[j, 4]) / (d * d) * dt
+            ix = dx / d * impulse
+            iy = dy / d * impulse
+            state[i, 2] += ix / state[i, 4]
+            state[i, 3] += iy / state[i, 4]
+            state[j, 2] -= ix / state[j, 4]
+            state[j, 3] -= iy / state[j, 4]
+
+            # Matching never skips a gravitational interaction. All kicks precede events.
+            if matched[i] or matched[j]:
+                continue
+            if i >= first_dwarf and distance < ia_distance:
+                dwarfs.append((bodies[i], bodies[j]))
+            elif j < first_dwarf and distance < kilonova_distance:
+                neutron_stars.append((bodies[i], bodies[j]))
+            else:
+                continue
+            matched[i] = matched[j] = 1
+    for i in range(n):
+        b = bodies[i]
+        b.vx = state[i, 2]
+        b.vy = state[i, 3]
+    return dwarfs, neutron_stars
+
+
+cpdef tuple black_hole_cloud_kicks(double[::1] x, double[::1] y,
+                                   double[::1] vx, double[::1] vy,
+                                   double[::1] cloud_mass,
+                                   unsigned char[::1] alive, Py_ssize_t n,
+                                   double hole_x, double hole_y,
+                                   double hole_vx, double hole_vy,
+                                   double hole_mass, double delta_time,
+                                   double swirl_radius, double angular_momentum,
+                                   double gravity, double softening,
+                                   double swirl_exponent, double swirl_rate,
+                                   double circularization):
+    """Apply uncaptured cloud gravity and disk kicks, returning hole recoil."""
+    cdef Py_ssize_t i
+    cdef double dx, dy, dist, soft_dist, accel, ux, uy, kick
+    cdef double rec_x = 0., rec_y = 0., frame_vx, frame_vy
+    cdef double tx, ty, cur_t, target_t, falloff, blend, dvt, cur_r, circ, dvr
+    cdef double swirl_dir = 1. if angular_momentum >= 0. else -1.
+    with nogil:
+        for i in range(n):
+            if not alive[i]:
+                continue
+            dx = hole_x - x[i]
+            dy = hole_y - y[i]
+            dist = sqrt(dx * dx + dy * dy)
+            if dist < 1.:
+                dist = 1.
+            soft_dist = sqrt(dist * dist + softening * softening)
+            accel = gravity * hole_mass / (soft_dist * soft_dist)
+            ux = dx / soft_dist
+            uy = dy / soft_dist
+            kick = accel * delta_time
+            frame_vx = hole_vx - rec_x
+            frame_vy = hole_vy - rec_y
+            vx[i] += ux * kick
+            vy[i] += uy * kick
+            if dist < swirl_radius:
+                tx = -uy
+                ty = ux
+                cur_t = (vx[i] - frame_vx) * tx + (vy[i] - frame_vy) * ty
+                target_t = swirl_dir * sqrt(accel * dist)
+                falloff = pow(1. - dist / swirl_radius, swirl_exponent)
+                blend = swirl_rate * falloff * delta_time
+                if blend > 1.:
+                    blend = 1.
+                dvt = (target_t - cur_t) * blend
+                vx[i] += dvt * tx
+                vy[i] += dvt * ty
+                cur_r = (vx[i] - frame_vx) * ux + (vy[i] - frame_vy) * uy
+                circ = circularization * falloff * delta_time
+                if circ > 1.:
+                    circ = 1.
+                dvr = -cur_r * circ
+                vx[i] += dvr * ux
+                vy[i] += dvr * uy
+            rec_x += ux * kick * cloud_mass[i] / hole_mass
+            rec_y += uy * kick * cloud_mass[i] / hole_mass
+    return rec_x, rec_y
+
+
+cpdef void black_hole_captures(double[::1] x, double[::1] y,
+                               double[::1] vx, double[::1] vy,
+                               unsigned char[::1] alive,
+                               unsigned char[::1] captured,
+                               Py_ssize_t n, double hole_x, double hole_y,
+                               double hole_vx, double hole_vy,
+                               double delta_time, double capture_radius):
+    """Mark swept cloud paths that cross the hole's event horizon."""
+    cdef Py_ssize_t i
+    cdef double dx, dy, mx, my, move2, t, cx, cy
+    cdef double radius2 = capture_radius * capture_radius
+    with nogil:
+        for i in range(n):
+            captured[i] = 0
+            if not alive[i]:
+                continue
+            dx = hole_x - x[i]
+            dy = hole_y - y[i]
+            mx = (vx[i] - hole_vx) * delta_time
+            my = (vy[i] - hole_vy) * delta_time
+            move2 = mx * mx + my * my
+            if move2 > 0.:
+                t = (dx * mx + dy * my) / move2
+                if t < 0.:
+                    t = 0.
+                elif t > 1.:
+                    t = 1.
+            else:
+                t = 0.
+            cx = dx - t * mx
+            cy = dy - t * my
+            if cx * cx + cy * cy < radius2:
+                captured[i] = 1
+
+
+cpdef double pulse_cloud_kicks(double[::1] x, double[::1] y, double[::1] vx,
+                               double[::1] vy, double[::1] shock,
+                               double origin_x, double origin_y, double radius,
+                               double width, double strength, double exponent,
+                               double delta_time, double shock_duration, double budget):
+    """Push clouds in the wave band. A merger spends its energy in cloud row order."""
+    cdef Py_ssize_t i
+    cdef double inner = max(0., radius - width)
+    cdef double outer = radius + width
+    cdef double dx, dy, d2, distance, ripple, kick, spent = 0.
+    with nogil:
+        for i in range(x.shape[0]):
+            dx = x[i] - origin_x
+            dy = y[i] - origin_y
+            d2 = dx * dx + dy * dy
+            if d2 > outer * outer or d2 < inner * inner or d2 == 0.:
+                continue
+            distance = sqrt(d2)
+            ripple = abs(distance - radius)
+            if ripple >= width:
+                continue
+            kick = strength * (1. - ripple / width) / pow(ripple + 1., exponent) * delta_time
+            vx[i] += dx / distance * kick
+            vy[i] += dy / distance * kick
+            shock[i] = shock_duration
+            # The last cloud receives the full kick even if that exhausts the budget.
+            spent += kick * 0.01
+            if spent >= budget:
+                break
+    return budget - spent
+
+
+cpdef bint merger_wall(double[::1] radii, double[::1] cos_a, double[::1] sin_a,
+                       double[::1] velocity, double[::1] flash, unsigned char[::1] crossed,
+                       double offset_x, double offset_y, double radius, double width,
+                       double impulse, double limit, double expansion, double ripple):
+    """Strike each moving vertex once, stopping the wave after the last crossing."""
+    cdef Py_ssize_t i
+    cdef double dx, dy, distance, kick, uniform, total = 0.
+    cdef bint finished = True
+    with nogil:
+        for i in range(radii.shape[0]):
+            if crossed[i]:
+                continue
+            dx = offset_x + radii[i] * cos_a[i]
+            dy = offset_y + radii[i] * sin_a[i]
+            distance = sqrt(dx * dx + dy * dy)
+            if distance > radius + 1e-9:
+                finished = False
+                continue
+            crossed[i] = 1
+            flash[i] = max(flash[i], 0.9)
+            kick = min(impulse * width / (width + distance), limit)
+            velocity[i] += ripple * kick
+            total += kick
+        if expansion != ripple and total != 0.:
+            uniform = (expansion - ripple) * (total / radii.shape[0])
+            for i in range(radii.shape[0]):
+                velocity[i] += uniform
+    return finished

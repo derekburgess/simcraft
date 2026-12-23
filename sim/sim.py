@@ -4,6 +4,7 @@ sim.physics (stepping), sim.entities / sim.barrier / sim.fields (state), sim.gra
 """
 import math
 import subprocess
+from time import perf_counter
 import pygame
 
 from sim.config import *
@@ -89,12 +90,71 @@ def handle_input(zoom, view_center_x, view_center_y, target_zoom, target_center_
             reset_requested, copy_rng)
 
 
+def physics_ticks(elapsed_ms, remainder):
+    """Convert SDL milliseconds to whole ticks, carrying thousandths of a tick."""
+    ticks, remainder = divmod(remainder + elapsed_ms * PHYSICS_HZ, 1000)
+    return min(ticks, MAX_CATCHUP_STEPS), remainder
+
+
+def ticks_within_frame(ticks):
+    """Allow a due tick, then catch up only while another tick fits the frame budget."""
+    tick_start = perf_counter()
+    deadline = tick_start + 1.0 / TARGET_FPS
+    for i in range(ticks):
+        yield i
+        now = perf_counter()
+        tick_cost = now - tick_start
+        if now + tick_cost > deadline:
+            break
+        tick_start = now
+
+
+def step_multiverse(state, ticker, delta_time):
+    """Advance the interacting universes and collect events for one physics tick."""
+    for universe in state.universes:
+        universe.barrier.update_deformation(universe, delta_time)
+        physics.step(universe, universe.barrier, delta_time)
+
+    # A sufficiently massive black hole opens a new universe (capped) outside the existing ones.
+    physics.process_universe_spawns(state)
+    physics.enforce_total_cloud_cap(state)
+
+    # Dark flow: the whole cluster drifts toward its mass-weighted centroid; then
+    # keep universes from overlapping (larger shoves smaller aside).
+    physics.apply_dark_flow(state, delta_time)
+    physics.resolve_barrier_overlaps(state, delta_time)
+
+    # A universe that runs out of matter is removed (its final events and an epitaph
+    # pass to the ticker), freeing a slot for a future spawn.
+    final_events = physics.reap_dead_universes(state)
+    physics.prune_child_links(state)
+
+    # Drain each universe's astrophysical events into the HUD ticker; identical
+    # events landing within a beat coalesce into one line (shown without a count).
+    # Entries are dropped once they've fully faded — no scrollback to preserve them for.
+    logs = [u.event_log for u in state.universes]
+    if final_events:
+        logs.append(final_events)
+    for log in logs:
+        for text in log:
+            if ticker and ticker[-1][0] == text and ticker[-1][1] < 1.0:
+                ticker[-1][2] += 1
+            else:
+                ticker.append([text, 0.0, 1])
+        log.clear()
+    for entry in ticker:
+        entry[1] += delta_time
+    ticker[:] = [e for e in ticker if e[1] < UI_TICKER_LIFETIME]
+
+
 def run_simulation(screen, state):
     try:
         running = True
         clock = pygame.time.Clock()
         current_year = 0.0
         last_frame_time = pygame.time.get_ticks()
+        tick_remainder = 0
+        physics_dt = 1.0 / PHYSICS_HZ
         heat_death_timer = 0.0
         zoom = 1.0
         view_center_x = SCREEN_WIDTH / 2.0
@@ -114,8 +174,8 @@ def run_simulation(screen, state):
 
         while running:
             current_time = pygame.time.get_ticks()
-            delta_time = (current_time - last_frame_time) / 1000.0
-            delta_time = min(delta_time, MAX_DELTA_TIME)
+            elapsed_ms = max(0, current_time - last_frame_time)
+            delta_time = min(elapsed_ms / 1000.0, MAX_DELTA_TIME)
             last_frame_time = current_time
 
             (running, target_zoom, target_center_x, target_center_y,
@@ -149,70 +209,40 @@ def run_simulation(screen, state):
                 if copy_to_clipboard(str(rng_number)):
                     rng_flash = 1.0
 
-            for universe in state.universes:
-                universe.barrier.update_deformation(universe, delta_time)
-                physics.step(universe, universe.barrier, delta_time)
-
-            # Each black-hole birth this step opens a new universe (capped) outside the existing ones.
-            physics.process_universe_spawns(state)
-            physics.enforce_total_cloud_cap(state)
-
-            # Dark flow: the whole cluster drifts toward its mass-weighted centroid; then
-            # keep universes from overlapping (larger shoves smaller aside).
-            physics.apply_dark_flow(state, delta_time)
-            physics.resolve_barrier_overlaps(state, delta_time)
-
-            # A universe that runs out of matter is removed (its final events and an epitaph
-            # pass to the ticker), freeing a slot for a future spawn. The last surviving
-            # universe is never reaped, so multiverse heat death can linger/reset as before.
-            physics.reap_dead_universes(state)
-            physics.prune_child_links(state)
-
-            # Drain each universe's astrophysical events into the HUD ticker; identical
-            # events landing within a beat coalesce into one line (shown without a count).
-            # Entries are dropped once they've fully faded — no scrollback to preserve them for.
-            for universe in state.universes:
-                for text in universe.event_log:
-                    if ticker and ticker[-1][0] == text and ticker[-1][1] < 1.0:
-                        ticker[-1][2] += 1
-                    else:
-                        ticker.append([text, 0.0, 1])
-                universe.event_log.clear()
-            for entry in ticker:
-                entry[1] += delta_time
-            ticker = [e for e in ticker if e[1] < UI_TICKER_LIFETIME]
             rng_flash = max(0.0, rng_flash - 2.0 * delta_time)
 
-            # Fold this frame's trajectory into the entropy pool: OS timing jitter plus
-            # chaotic observables (full state every FULL_FOLD_INTERVAL frames).
-            state.entropy_pool.fold_frame(state, current_time, clock.get_rawtime())
-
-            # Heat death of the whole multiverse (every universe gone) lingers for
-            # HEAT_DEATH_LINGER_DURATION before resetting, so the empty scene isn't a
-            # jump-cut; a manual [R] reset fires the same reset immediately. An age or
-            # metallicity ceiling (a run that's technically still alive but has been going
-            # very long, or is fully chemically enriched) also fires immediately — there's
-            # nothing to linger on, the multiverse just doesn't have anywhere further to go.
-            if not state.universes or state.entity_count() == 0 or state.total_mass() <= 0:
-                heat_death_timer += delta_time
+            ticks, tick_remainder = physics_ticks(elapsed_ms, tick_remainder)
+            reset_reason = None
+            if reset_requested:
+                reset_reason = ("Manual reset", b'manual-reset')
             else:
-                heat_death_timer = 0.0
-            age_limit_reached = current_year >= MAX_SIMULATION_YEARS
-            metallicity_limit_reached = state.mean_metallicity() >= MAX_SIMULATION_METALLICITY
-            if reset_requested or age_limit_reached or metallicity_limit_reached or heat_death_timer >= HEAT_DEATH_LINGER_DURATION:
-                if reset_requested:
-                    reason, fold_tag = "Manual reset", b'manual-reset'
-                elif age_limit_reached:
-                    reason, fold_tag = "Age limit reset", b'age-limit-reset'
-                elif metallicity_limit_reached:
-                    reason, fold_tag = "Metallicity limit reset", b'metallicity-limit-reset'
-                else:
-                    reason, fold_tag = "Reset", b'heat-death-reset'
+                for _ in ticks_within_frame(ticks):
+                    step_multiverse(state, ticker, physics_dt)
+                    year_rate = min(MAX_YEAR_RATE, math.log(10) / COSMIC_DECADE_SECONDS * (current_year + 1000.0))
+                    current_year += physics_dt * year_rate
+                    if not state.universes or state.entity_count() == 0 or state.total_mass() <= 0:
+                        heat_death_timer += physics_dt
+                    else:
+                        heat_death_timer = 0.0
+
+                    if current_year >= MAX_SIMULATION_YEARS:
+                        reset_reason = ("Age limit reset", b'age-limit-reset')
+                    elif state.mean_metallicity() >= MAX_SIMULATION_METALLICITY:
+                        reset_reason = ("Metallicity limit reset", b'metallicity-limit-reset')
+                    elif heat_death_timer >= HEAT_DEATH_LINGER_DURATION:
+                        reset_reason = ("Reset", b'heat-death-reset')
+                    if reset_reason:
+                        break
+
+            state.entropy_pool.fold_frame(state, current_time, clock.get_rawtime())
+            if reset_reason:
+                reason, fold_tag = reset_reason
                 print(f"{reason} at year {current_year}")
                 entropy_pool = state.entropy_pool
                 entropy_pool.fold(fold_tag)
                 state = physics.initialize_state()
                 state.entropy_pool = entropy_pool  # the pool remembers past universes
+                tick_remainder = 0
                 current_year = 0.0
                 zoom = target_zoom = 1.0
                 view_center_x = target_center_x = SCREEN_WIDTH / 2.0
@@ -246,15 +276,6 @@ def run_simulation(screen, state):
                     draw_hotkeys(screen, alpha)
                     draw_elements(screen, state.present_elements(), alpha)
 
-            # Log-time cosmic clock: dy = ln10/decade * (y + 1000) dt integrates to a fixed
-            # wall-time per factor-of-10 of years (see COSMIC_DECADE_SECONDS in config). That
-            # rate has no ceiling on its own — it compounds forever, so it never stops feeling
-            # like it's speeding up. Capping it turns the curve linear once it would exceed the
-            # pace that felt right (reached right around the billions mark), instead of letting
-            # it keep exponentially accelerating for the rest of the session.
-            year_rate = min(MAX_YEAR_RATE, (math.log(10) / COSMIC_DECADE_SECONDS) * (current_year + 1000.0))
-            current_year += delta_time * year_rate
-
             pygame.display.flip()
             clock.tick(TARGET_FPS)
 
@@ -275,7 +296,7 @@ def run_simulation(screen, state):
         pygame.quit()
 
 
-def main():
+def main(initial_state=None):
     pygame.init()
     pygame.display.set_caption("A long time ago in a universe far, far away...")
     # RESIZABLE puts the maximize button in the title bar. Rendering happens at the window's
@@ -284,7 +305,7 @@ def main():
     # SCREEN_WIDTH x SCREEN_HEIGHT is only the initial window size.
     screen = pygame.display.set_mode((SCREEN_WIDTH, SCREEN_HEIGHT), pygame.RESIZABLE)
     print("Populating space with molecular clouds")
-    state = physics.initialize_state()
+    state = initial_state if initial_state is not None else physics.initialize_state()
 
     print("Starting simulation")
     run_simulation(screen, state)

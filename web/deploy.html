@@ -23,10 +23,11 @@ const SPATIAL_HASH_CELL_SIZE = 40;
 const BARNES_HUT_THETA = 0.7;
 const BARNES_HUT_SOFTENING = 2.0;
 const BARNES_HUT_MAX_DEPTH = 28;
-const MAX_DELTA_TIME = 0.05;
 const HEAT_DEATH_LINGER_DURATION = 12.0;
 const MAX_SIMULATION_METALLICITY = 1.0;
 const TARGET_FPS = 60;
+const PHYSICS_HZ = 60;
+const MAX_CATCHUP_STEPS = 8;
 const VELOCITY_DAMPING = 0.999;
 const CMB_PERTURBATION_MODES = 3;
 const CMB_PERTURBATION_SCALE = 0.05;
@@ -41,6 +42,10 @@ const BARRIER_FLASH_COLOR = [0, 184, 106];
 const BARRIER_FLASH_OPACITY = 175;
 const BARRIER_FLASH_DECAY = 4;
 const BARRIER_WAVE_PUSH = 180;
+const BARRIER_PULSE_EXPANSION = 1;
+const BARRIER_PULSE_RIPPLE = 1;
+const BARRIER_PULSE_MAX_FRACTION = 0.35;
+const BARRIER_PULSE_WIDTH = 24;
 const BARRIER_DAMPING = 0.04;
 const BARRIER_TENSION = 7.0;
 const BARRIER_DEFORM_THRESHOLD = 0.1;
@@ -147,6 +152,21 @@ const UNIVERSE_SPAWN_GAP = 4;
 const UNIVERSE_MUTATION_SCALE = 0.03;
 const UNIVERSE_DIAL_MIN = 0.5;
 const UNIVERSE_DIAL_MAX = 2.0;
+const VACUUM_ROOT_SECTOR = 0;
+const VACUUM_MUTATION_CHANCE = 0.15;
+const VACUUM_DRIFT_SPEED = 0.18;
+const VACUUM_DRIFT_EXPONENT = 2;
+const VACUUM_DECAY_RATE = 1 / 600;
+const VACUUM_FRONT_SPEED = 85;
+const VACUUM_FRONT_COLOR = [255, 229, 154];
+// Precomputed by sim.compactification.radial_well for the four fluxes in sim/config.py.
+// Both energy and barrier use the same units, so the browser only needs their ratios.
+const wells = {
+  [-1]: {label: "Negative", color: [242, 110, 65], energy: -1.1041741511867252e-34, barrier: 3.8007709909894267e-34},
+  0: {label: "Neutral", color: BARRIER_COLOR, energy: 2.2272276069761206e-36, barrier: 2.775368468813208e-34},
+  1: {label: "Positive", color: [52, 182, 221], energy: 1.008376302163638e-34, barrier: 1.9013628118894508e-34},
+  2: {label: "Strongly positive", color: [178, 121, 255], energy: 2.9305626770633426e-34, barrier: 3.449492546615248e-35}
+};
 const DARK_FLOW_RATE = 0.01;
 const UNIVERSE_COLLAPSE_RADIUS = 8;
 const BARRIER_REPULSION_RATE = 15.0;
@@ -621,69 +641,48 @@ function gravity(c, multiplier, dt) {
 
 function collide(c, chance, shocked) {
   if (chance <= 0 || c.n < 2) return;
-  const removed = new Uint8Array(c.n);
   const {x, y, mass, size, vx, vy, element, shock} = c;
-  let changed = false;
-  // Each cloud occupies one cell by its top-left corner. Every possible box
-  // overlap fits in the 3×3 neighborhood, since the cells exceed all box sizes.
-  const cell = Math.max(MOLECULAR_CLOUD_START_SIZE +
-    Math.ceil(MOLECULAR_CLOUD_START_MASS * MOLECULAR_CLOUD_GROWTH_RATE),
-    PROTOSTAR_HIGH_SIZE, PROTOSTAR_MEDIUM_SIZE, PROTOSTAR_LOW_SIZE);
-  const grid = new Map();
-  const groups = new Array(c.n);
-  let xmin = x[0], ymin = y[0], ymax = y[0];
-  for (let i = 1; i < c.n; i++) {
-    xmin = Math.min(xmin, x[i]);
-    ymin = Math.min(ymin, y[i]);
-    ymax = Math.max(ymax, y[i]);
+  const rows = shocked ? new Uint32Array(c.n) : null;
+  let n = c.n;
+  if (shocked) {
+    n = 0;
+    for (let i = 0; i < c.n; i++) if (shock[i] > 0) rows[n++] = i;
+    if (n < 2) return;
   }
-  const stride = Math.floor((ymax - ymin) / cell) + 3;
-  const key = (a, b) => a * stride + b;
-  for (let i = 0; i < c.n; i++) {
-    if (size[i] <= 0 || (shocked && shock[i] <= 0)) continue;
-    const a = Math.floor((x[i] - xmin) / cell), b = Math.floor((y[i] - ymin) / cell);
-    const bucket = key(a, b);
-    if (!grid.has(bucket)) grid.set(bucket, {a, b, rows: [], candidates: []});
-    const group = grid.get(bucket);
-    group.rows.push(i);
-    groups[i] = group;
-  }
-  for (const group of grid.values()) {
-    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
-      const neighbor = grid.get(key(group.a + dx, group.b + dy));
-      if (neighbor) group.candidates.push(...neighbor.rows);
-    }
-    if (shocked) group.candidates.sort((a, b) => a - b);
-  }
-  // Sample the gaps between successful Bernoulli rolls in candidate order.
-  // Ineligible pairs can use the same rolls and discard successes. This
-  // preserves the merge probability while skipping the vast majority of
-  // pair tests in dense universes.
+
+  // Geometric waiting times skip failed Bernoulli trials without building a grid.
+  // Ambient pairs are ordered. Shocked pairs get just one roll per unordered pair.
+  const removed = new Uint8Array(c.n);
+  const count = shocked ? n * (n - 1) / 2 : n * n;
   const logFailure = Math.log1p(-Math.min(chance, 1));
   const failures = () => Math.floor(Math.log1p(-Math.random()) / logFailure);
-  for (let i = 0; i < c.n; i++) {
-    const group = groups[i];
-    if (!group || removed[i]) continue;
-    const candidates = group.candidates;
-    for (let k = failures(); k < candidates.length; k += 1 + failures()) {
-      const j = candidates[k];
-      if (i === j || removed[j] || (shocked && j < i)) continue;
-      if (mass[i] < PROTOSTAR_THRESHOLD && mass[j] < PROTOSTAR_THRESHOLD &&
-          Math.abs(element[i] - element[j]) > 1) continue;
-      if (!(x[i] < x[j] + size[j] && x[i] + size[i] > x[j] &&
-            y[i] < y[j] + size[j] && y[i] + size[i] > y[j])) continue;
-      const survivor = element[j] > element[i] ? j : i;
-      const consumed = survivor === i ? j : i;
-      const total = mass[survivor] + mass[consumed];
-      vx[survivor] = (vx[survivor] * mass[survivor] + vx[consumed] * mass[consumed]) / total;
-      vy[survivor] = (vy[survivor] * mass[survivor] + vy[consumed] * mass[consumed]) / total;
-      mass[survivor] = Math.min(total, MOLECULAR_CLOUD_MAX_MASS);
-      size[survivor] = Math.max(MOLECULAR_CLOUD_MIN_SIZE, MOLECULAR_CLOUD_START_SIZE -
-        (mass[survivor] - MOLECULAR_CLOUD_START_MASS) * MOLECULAR_CLOUD_GROWTH_RATE);
-      changed = true;
-      removed[consumed] = 1;
-      if (consumed === i) break;
+  let changed = false;
+  for (let k = failures(); k < count; k += 1 + failures()) {
+    let i, j;
+    if (shocked) {
+      // Row a of the upper triangle starts after a * (2n - a - 1) / 2 pairs.
+      const m = 2 * n - 1;
+      const a = Math.floor((m - Math.sqrt(m * m - 8 * k)) / 2);
+      i = rows[a];
+      j = rows[k - a * (m - a) / 2 + a + 1];
+    } else {
+      i = Math.floor(k / n);
+      j = k % n;
     }
+    if (i === j || removed[i] || removed[j]) continue;
+    if (!(x[i] < x[j] + size[j] && x[i] + size[i] > x[j] &&
+          y[i] < y[j] + size[j] && y[i] + size[i] > y[j])) continue;
+    if (mass[i] < PROTOSTAR_THRESHOLD && mass[j] < PROTOSTAR_THRESHOLD &&
+        Math.abs(element[i] - element[j]) > 1) continue;
+    const survivor = element[j] > element[i] ? j : i;
+    const consumed = survivor === i ? j : i;
+    const total = mass[survivor] + mass[consumed];
+    vx[survivor] = (vx[survivor] * mass[survivor] + vx[consumed] * mass[consumed]) / total;
+    vy[survivor] = (vy[survivor] * mass[survivor] + vy[consumed] * mass[consumed]) / total;
+    mass[survivor] = Math.min(total, MOLECULAR_CLOUD_MAX_MASS);
+    size[survivor] = cloudSize(mass[survivor]);
+    removed[consumed] = 1;
+    changed = true;
   }
   if (changed) c.keep(i => !removed[i]);
 }
@@ -740,10 +739,11 @@ function evolveClouds(u, dt) {
         -COLLAPSE_NS_METALLICITY_BIAS;
       if (Math.random() < NEUTRON_STAR_CHANCE + bias) {
         const magnetar = Math.random() < MAGNETAR_CHANCE;
-        (magnetar ? u.magnetars : u.pulsars).push(body(magnetar ? "magnetar" : "pulsar", c.x[i], c.y[i], mass));
+        const remnant = body(magnetar ? "magnetar" : "pulsar", c.x[i], c.y[i], mass, c.vx[i], c.vy[i]);
+        (magnetar ? u.magnetars : u.pulsars).push(remnant);
         u.events.push(`CORE COLLAPSE — ${name} collapses; a ${magnetar ? "magnetar" : "pulsar"} is born`);
       } else {
-        u.holes.push(body("hole", c.x[i], c.y[i], mass));
+        u.holes.push(body("hole", c.x[i], c.y[i], mass, c.vx[i], c.vy[i]));
         u.events.push(`CORE COLLAPSE — ${name} implodes into a black hole`);
       }
       remove[i] = 1;
@@ -818,11 +818,10 @@ function captureRadius(hole) {
   return Math.max(BLACK_HOLE_MIN_CAPTURE_RADIUS, hole.border * BLACK_HOLE_EVENT_HORIZON_FACTOR);
 }
 
-function swept(dx, dy, vx, vy, radius, dt) {
-  const mx = vx * dt, my = vy * dt;
+function swept(dx, dy, relativeVx, relativeVy, radius, dt) {
+  const mx = relativeVx * dt, my = relativeVy * dt;
   const d2 = mx * mx + my * my;
-  if (d2 < 0.01) return false;
-  const t = clamp((dx * mx + dy * my) / d2, 0, 1);
+  const t = d2 ? clamp((dx * mx + dy * my) / d2, 0, 1) : 0;
   return (dx - t * mx) ** 2 + (dy - t * my) ** 2 < radius * radius;
 }
 
@@ -865,8 +864,8 @@ function updateHole(u, hole, dt, captured, streams, spawns) {
     if (b === hole || b.removed) continue;
     const dx = hole.x - b.x, dy = hole.y - b.y;
     const d = Math.max(1, unit(dx, dy));
-    if (d < horizon + captureRadius(b) &&
-        (hole.mass > b.mass || (hole.mass === b.mass && hole.id > b.id))) {
+    if ((hole.mass > b.mass || (hole.mass === b.mass && hole.id > b.id)) &&
+        swept(dx, dy, b.vx - hole.vx, b.vy - hole.vy, horizon + captureRadius(b), dt)) {
       b.removed = true;
       feed(hole, b.mass, b.vx, b.vy, dx, dy, d, b.angular, b.accretion);
       u.pulses.push([hole.x, hole.y, 0, b.mass]);
@@ -876,11 +875,12 @@ function updateHole(u, hole, dt, captured, streams, spawns) {
     }
   }
 
+  const sweepVx = hole.vx, sweepVy = hole.vy;
   for (let i = 0; i < c.n; i++) {
     if (captured[i]) continue;
     const dx = hole.x - c.x[i], dy = hole.y - c.y[i];
     const d = Math.max(1, unit(dx, dy));
-    if (d >= horizon && !swept(dx, dy, c.vx[i], c.vy[i], horizon, dt)) continue;
+    if (!swept(dx, dy, c.vx[i] - sweepVx, c.vy[i] - sweepVy, horizon, dt)) continue;
     captured[i] = 1;
     if (hole.rip && Math.random() < UNIVERSE_STREAM_FRACTION) {
       sendThrough(c, i, hole.rip);
@@ -923,7 +923,7 @@ function updateHole(u, hole, dt, captured, streams, spawns) {
     if (b.removed) continue;
     const dx = hole.x - b.x, dy = hole.y - b.y;
     const d = Math.max(1, unit(dx, dy));
-    if (d < horizon || swept(dx, dy, b.vx, b.vy, horizon, dt)) {
+    if (swept(dx, dy, b.vx - hole.vx, b.vy - hole.vy, horizon, dt)) {
       b.removed = true;
       feed(hole, b.mass, b.vx, b.vy, dx, dy, d);
     } else {
@@ -963,14 +963,15 @@ function updateHole(u, hole, dt, captured, streams, spawns) {
 function compactCloudGravity(c, b, dt, magnetic = false) {
   const cell = SPATIAL_HASH_CELL_SIZE;
   const cx = Math.floor(b.x / cell), cy = Math.floor(b.y / cell);
+  const left = (cx - 1) * cell, right = (cx + 2) * cell;
+  const top = (cy - 1) * cell, bottom = (cy + 2) * cell;
   const G = magnetic ? MAGNETAR_MAGNETIC_CONSTANT :
     b.type === "dwarf" ? WHITE_DWARF_GRAVITY_CONSTANT : NEUTRON_STAR_GRAVITY_CONSTANT;
   let recoilX = 0, recoilY = 0;
   for (let i = 0; i < c.n; i++) {
     if (magnetic) {
       if (!FERROMAGNETIC_ELEMENTS.includes(c.element[i])) continue;
-    } else if (Math.abs(Math.floor(c.x[i] / cell) - cx) > 1 ||
-               Math.abs(Math.floor(c.y[i] / cell) - cy) > 1) continue;
+    } else if (c.x[i] < left || c.x[i] >= right || c.y[i] < top || c.y[i] >= bottom) continue;
     const dx = c.x[i] - b.x, dy = c.y[i] - b.y;
     const d2 = dx * dx + dy * dy;
     if (d2 < 1 || (magnetic && d2 >= MAGNETAR_FIELD_RADIUS ** 2)) continue;
@@ -1013,11 +1014,49 @@ function compactWave(b, x, y, radius, width, strength, exponent, dt) {
   return push;
 }
 
+// A wave can cross a moving wall on the near side long before reaching the far side.
+function strikeBarrier(r, pulse, speed, dt) {
+  const [x, y, radius, energy] = pulse;
+  if (!pulse.crossed) {
+    pulse.crossed = new Uint8Array(r.radii.length);
+    pulse.launchRadius = sum(r.radii) / r.radii.length;
+  }
+  const width = BARRIER_PULSE_WIDTH;
+  const impulse = BARRIER_WAVE_PUSH * (energy / BLACK_HOLE_PULSE_MASS_SCALE) *
+    (width / speed) * (width / (width + pulse.launchRadius));
+  const damping = BARRIER_DAMPING ** dt;
+  const limit = damping > 0 && damping < 1 ?
+    BARRIER_PULSE_MAX_FRACTION * pulse.launchRadius * (1 - damping) / (dt * damping) : Infinity;
+  let total = 0, finished = true;
+  for (let i = 0; i < r.radii.length; i++) {
+    if (pulse.crossed[i]) continue;
+    const distance = unit(r.x - x + r.radii[i] * cosines[i], r.y - y + r.radii[i] * sines[i]);
+    if (distance > radius + 1e-9) {
+      finished = false;
+      continue;
+    }
+    pulse.crossed[i] = 1;
+    r.flash[i] = Math.max(r.flash[i], 0.9);
+    const kick = Math.min(limit, impulse * width / (width + distance));
+    r.velocity[i] += BARRIER_PULSE_RIPPLE * kick;
+    total += kick;
+  }
+  // Separate the change in mean radius from the local ripple, as in Python.
+  const uniformKick = (BARRIER_PULSE_EXPANSION - BARRIER_PULSE_RIPPLE) * total / r.radii.length;
+  if (uniformKick) {
+    for (let i = 0; i < r.velocity.length; i++) r.velocity[i] += uniformKick;
+  }
+  return finished;
+}
+
 function mergerWaves(u, dt) {
+  if (!u.pulses.length) return;
+  const speed = NEUTRON_STAR_RIPPLE_SPEED * BLACK_HOLE_PULSE_SPEED_MULTIPLIER;
+  const compact = [...u.pulsars, ...u.magnetars];
   const width = NEUTRON_STAR_RIPPLE_EFFECT_WIDTH;
   u.pulses = u.pulses.filter(pulse => {
     const [x, y, before, mass] = pulse;
-    const radius = before + NEUTRON_STAR_RIPPLE_SPEED * BLACK_HOLE_PULSE_SPEED_MULTIPLIER * dt;
+    const radius = before + speed * dt;
     const scale = mass / BLACK_HOLE_PULSE_MASS_SCALE;
     const strength = NEUTRON_STAR_PULSE_STRENGTH * scale * BLACK_HOLE_PULSE_ENTITY_FACTOR;
     let energy = cloudWave(u.clouds, x, y, radius, width * 3, strength * 3, 1.5, dt, mass);
@@ -1025,15 +1064,13 @@ function mergerWaves(u, dt) {
       if (energy <= 0) break;
       energy -= compactWave(b, x, y, radius, width * 4, strength * 2, 2, dt) * 0.01;
     }
-    for (const b of [...u.pulsars, ...u.magnetars]) {
+    for (const b of compact) {
       if (energy <= 0) break;
       energy -= compactWave(b, x, y, radius, width * 3, strength * 2.5, 1.8, dt) * 0.01;
     }
-    const fade = Math.max(0, 1 - radius / u.ring.rest);
-    u.ring.wave(x, y, radius, width * 4, fade * 0.9, BARRIER_WAVE_PUSH * 2 * scale * fade * dt);
     pulse[2] = radius;
     pulse[3] = Math.max(0, energy);
-    return radius <= u.ring.max;
+    return !strikeBarrier(u.ring, pulse, speed, dt);
   });
 }
 
@@ -1052,7 +1089,7 @@ function updatePulsar(u, b, dt, spawns) {
   for (let i = b.pulses.length - 1; i >= 0; i--) {
     const radius = b.pulses[i] + NEUTRON_STAR_RIPPLE_SPEED * dt;
     const fade = Math.max(0, 1 - Math.max(0, radius - u.ring.rest * 0.75) / (u.ring.rest * 0.25));
-    u.ring.wave(b.x, b.y, radius, width * 2, fade * 0.4, BARRIER_WAVE_PUSH * 0.3 * fade * dt);
+    if (fade > 0) u.ring.wave(b.x, b.y, radius, width * 2, fade * 0.4, BARRIER_WAVE_PUSH * 0.3 * fade * dt);
     cloudWave(u.clouds, b.x, b.y, radius, width, NEUTRON_STAR_PULSE_STRENGTH, 0.8, dt);
     for (const h of u.holes) {
       compactWave(h, b.x, b.y, radius, width, NEUTRON_STAR_PULSE_STRENGTH * 0.06, 1.2, dt);
@@ -1129,9 +1166,74 @@ function compactMergers(u, bodies, typeIa, spawns) {
   }
 }
 
+function driftSpeed(sector) {
+  const ratio = (wells[sector].energy - wells[0].energy) / (wells[1].energy - wells[0].energy);
+  return VACUUM_DRIFT_SPEED * Math.sign(ratio) * Math.abs(ratio) ** VACUUM_DRIFT_EXPONENT;
+}
+
+function frontContains(front, x, y) {
+  return (x - front.x) ** 2 + (y - front.y) ** 2 <= front.radius ** 2;
+}
+
+function inheritedSector({sector, front}, x, y) {
+  if (front && frontContains(front, x, y)) sector = front.target;
+  if (Math.random() < VACUUM_MUTATION_CHANCE) {
+    if (!wells[sector - 1]) return sector + 1;
+    if (!wells[sector + 1]) return sector - 1;
+    return sector + (Math.random() < 0.5 ? -1 : 1);
+  }
+  return sector;
+}
+
+function advanceVacuum(u, dt) {
+  const {vacuum, ring: r, clouds: c} = u;
+  const {sector} = vacuum;
+  if (!vacuum.front && wells[sector - 1] && VACUUM_DECAY_RATE > 0 && population(u)) {
+    const rate = VACUUM_DECAY_RATE * wells[0].barrier / wells[sector].barrier;
+    if (Math.random() < -Math.expm1(-rate * dt)) {
+      const angle = uniform(0, TAU);
+      const radius = r.radius(angle) * 0.6 * Math.sqrt(Math.random());
+      vacuum.front = {x: r.x + radius * Math.cos(angle), y: r.y + radius * Math.sin(angle),
+        target: sector - 1, radius: 0};
+      u.events.push(`VACUUM DECAY — ${wells[sector].label} to ${wells[sector - 1].label.toLowerCase()}`);
+    }
+  }
+
+  const front = vacuum.front;
+  const drift = driftSpeed(sector) * dt;
+  if (!front && !drift) return;
+  if (front) front.radius += VACUUM_FRONT_SPEED * dt;
+  const nextDrift = front ? driftSpeed(front.target) * dt : drift;
+  let settled = Boolean(front), oldTotal = 0;
+  r.max = 0;
+  for (let i = 0; i < r.radii.length; i++) {
+    const radius = r.radii[i];
+    oldTotal += radius;
+    const reached = front && frontContains(front, r.x + cosines[i] * radius, r.y + sines[i] * radius);
+    if (!reached) settled = false;
+    r.radii[i] = Math.max(1, radius + (reached ? nextDrift : drift));
+    r.max = Math.max(r.max, r.radii[i]);
+  }
+  if (settled) {
+    vacuum.sector = front.target;
+    vacuum.front = null;
+    u.events.push(`VACUUM SETTLED — ${wells[front.target].label} vacuum fills the universe`);
+  }
+  // Loose gas follows the fractional change in scale without accumulating velocity.
+  const oldMean = oldTotal / r.radii.length;
+  for (let i = 0; i < c.n; i++) {
+    if (c.star[i]) continue;
+    const reached = settled || (front && frontContains(front, c.x[i], c.y[i]));
+    const fraction = (reached ? nextDrift : drift) / oldMean;
+    c.x[i] += (c.x[i] - r.x) * fraction;
+    c.y[i] += (c.y[i] - r.y) * fraction;
+  }
+}
+
 function stepUniverse(u, dt) {
   const c = u.clouds;
   u.ring.deform(u, dt);
+  advanceVacuum(u, dt);
   gravity(c, u.g, dt);
   evolveClouds(u, dt);
   u.ring.contain(u, dt);
@@ -1187,6 +1289,7 @@ function stepUniverse(u, dt) {
 
 function universe(x, y) {
   return {ring: new Barrier(x, y), clouds: new Clouds(), holes: [], pulsars: [], magnetars: [],
+    vacuum: {sector: VACUUM_ROOT_SECTOR, front: null},
     dwarfs: [], pulses: [], ripping: [], events: [], z: 0, g: 1, fusion: 1, collapse: 1};
 }
 
@@ -1239,6 +1342,7 @@ function processRips(universes) {
       if (hole.rip) continue;
       const child = universe(...centerForChild(universes, u, hole));
       child.z = u.z;
+      child.vacuum.sector = inheritedSector(u.vacuum, hole.x, hole.y);
       for (const key of ["g", "fusion", "collapse"]) {
         child[key] = clamp(u[key] * Math.exp(normal() * UNIVERSE_MUTATION_SCALE), UNIVERSE_DIAL_MIN, UNIVERSE_DIAL_MAX);
       }
@@ -1259,7 +1363,7 @@ function processRips(universes) {
       }
       hole.rip = child;
       universes.push(child);
-      u.events.push(`SPACETIME RIP — a child universe opens; its constants drift (G ×${child.g.toFixed(2)}, fusion ×${child.fusion.toFixed(2)}, collapse ×${child.collapse.toFixed(2)})`);
+      u.events.push(`SPACETIME RIP — child universe opens (${wells[child.vacuum.sector].label} vacuum, G ×${child.g.toFixed(2)}, fusion ×${child.fusion.toFixed(2)}, collapse ×${child.collapse.toFixed(2)})`);
     }
     u.ripping.length = 0;
   }
@@ -1280,6 +1384,11 @@ function capClouds(universes) {
 function translate(u, dx, dy) {
   u.ring.x += dx;
   u.ring.y += dy;
+  const front = u.vacuum.front;
+  if (front) {
+    front.x += dx;
+    front.y += dy;
+  }
   for (let i = 0; i < u.clouds.n; i++) {
     u.clouds.x[i] += dx;
     u.clouds.y[i] += dy;
@@ -1360,15 +1469,14 @@ function resolveOverlaps(universes, dt) {
   }
 }
 
-function reap(universes) {
-  if (universes.length < 2) return universes;
+function reap(universes, finalEvents = []) {
   const live = [], dead = [];
   for (const u of universes) {
     const z = u.z.toFixed(2);
     let epitaph;
     if (sum(u.ring.radii) / BARRIER_POINT_COUNT < UNIVERSE_COLLAPSE_RADIUS) {
-      epitaph = `BIG CRUNCH — a universe contracts to a point; nothing gets out (Z ${z})`;
-    } else if (!population(u)) {
+      epitaph = `BIG CRUNCH — ${wells[u.vacuum.sector].label} vacuum (Z ${z})`;
+    } else if (universes.length > 1 && !population(u)) {
       epitaph = u.z >= HEAT_DEATH_Z ?
         `HEAT DEATH — a universe completes its chemistry (Z ${z}) and goes dark` :
         `UNIVERSE LOST — the last of its matter is gone (Z ${z})`;
@@ -1376,29 +1484,38 @@ function reap(universes) {
     if (epitaph) dead.push(...u.events, epitaph);
     else live.push(u);
   }
-  if (dead.length && live.length) live[0].events.push(...dead);
+  // Keep the last empty ring during heat death. A final crunch removes it immediately.
+  if (dead.length) (live.length ? live[0].events : finalEvents).push(...dead);
   const survivors = new Set(live);
   for (const u of live) for (const h of u.holes) if (h.rip && !survivors.has(h.rip)) h.rip = null;
   return live;
 }
 
-// Version 5 of sim/rng.py's little-endian state record.
+// Version 6 of sim/rng.py's little-endian state record.
 function serialize(universes) {
   const counts = ["clouds", "holes", "pulsars", "magnetars", "dwarfs"];
   const totals = counts.map(key => sum(universes.map(u => key === "clouds" ? u.clouds.n : u[key].length)));
   const points = universes.length * BARRIER_POINT_COUNT;
+  const fronts = universes.filter(u => u.vacuum.front).length;
   const bytes = new Uint8Array(29 + 8 * (6 * totals[0] + 7 * totals[1] + 6 * totals[2] +
-    7 * totals[3] + 6 * totals[4] + 2 * points) + 72 * universes.length);
+    7 * totals[3] + 6 * totals[4] + 2 * points) + 74 * universes.length + 25 * fronts);
   const view = new DataView(bytes.buffer);
   let offset = 1;
   const u32 = value => { view.setUint32(offset, value, true); offset += 4; };
   const f64 = value => { view.setFloat64(offset, value, true); offset += 8; };
-  bytes[0] = 5;
+  bytes[0] = 6;
   [universes.length, ...totals, points].forEach(u32);
   for (const u of universes) {
     const c = u.clouds;
     [c.n, u.holes.length, u.pulsars.length, u.magnetars.length, u.dwarfs.length, BARRIER_POINT_COUNT].forEach(u32);
     [u.z, u.g, u.fusion, u.collapse].forEach(f64);
+    const {sector, front} = u.vacuum;
+    view.setInt8(offset++, sector);
+    bytes[offset++] = front ? 1 : 0;
+    if (front) {
+      view.setInt8(offset++, front.target);
+      [front.x, front.y, front.radius].forEach(f64);
+    }
     for (let i = 0; i < c.n; i++) {
       f64(c.x[i]); f64(c.y[i]); f64(c.vx[i]); f64(c.vy[i]); f64(c.mass[i]);
     }
@@ -1632,6 +1749,7 @@ const pool = new EntropyPool();
 pool.draw();
 let emptyTime = 0;
 let previous, nextRender;
+let tickRemainder = 0;
 
 // Return the trajectory number as a string so all 42 digits are preserved.
 window.simcraft = Object.freeze({
@@ -1662,7 +1780,9 @@ function barrierPath(r, radii) {
   ctx.closePath();
 }
 
-function drawBarrier(r) {
+function drawBarrier(u, showBarrier = true) {
+  const {ring: r, vacuum: {sector, front}} = u;
+  const base = wells[sector].color;
   r.drawRadii.set(r.radii);
   let a = r.drawRadii, b = r.smoothed;
   const half = Math.floor(BARRIER_SMOOTHING_WINDOW / 2);
@@ -1676,20 +1796,48 @@ function drawBarrier(r) {
     [a, b] = [b, a];
   }
   barrierPath(r, a);
+  if (front) {
+    // The disc and its luminous edge stop at the same smoothed wall, even when hidden.
+    ctx.save();
+    ctx.clip();
+    ctx.beginPath();
+    ctx.arc(front.x, front.y, front.radius, 0, TAU);
+    ctx.fillStyle = rgb(wells[front.target].color, 18 / 255);
+    ctx.fill();
+    for (const [width, alpha] of [[10, 38], [5, 85], [2, 235]]) {
+      ctx.strokeStyle = rgb(VACUUM_FRONT_COLOR, alpha / 255);
+      ctx.lineWidth = width;
+      ctx.stroke();
+    }
+    ctx.restore();
+    if (!showBarrier) return;
+    barrierPath(r, a);
+  }
   ctx.lineWidth = BARRIER_LINE_WIDTH;
-  ctx.strokeStyle = rgb(BARRIER_COLOR, BARRIER_BASE_OPACITY / 255);
+  ctx.strokeStyle = rgb(base, BARRIER_BASE_OPACITY / 255);
   ctx.stroke();
+
+  // Consecutive wall segments often flash together. Stroke each run in one call.
+  let lastColor = null, lastFlash = -1;
   for (let i = 0; i < BARRIER_POINT_COUNT; i++) {
     const j = (i + 1) % BARRIER_POINT_COUNT;
+    const x = r.x + a[i] * cosines[i], y = r.y + a[i] * sines[i];
     const f = Math.max(r.flash[i], r.flash[j]);
-    if (f <= 0.01) continue;
-    ctx.strokeStyle = rgb(lerpColor(BARRIER_COLOR, BARRIER_FLASH_COLOR, f),
-      (BARRIER_BASE_OPACITY + f * (BARRIER_FLASH_OPACITY - BARRIER_BASE_OPACITY)) / 255);
-    ctx.beginPath();
-    ctx.moveTo(r.x + a[i] * cosines[i], r.y + a[i] * sines[i]);
-    ctx.lineTo(r.x + a[j] * cosines[j], r.y + a[j] * sines[j]);
-    ctx.stroke();
+    const converted = front && frontContains(front, x, y);
+    const color = converted ? wells[front.target].color : f > 0.01 ? base : null;
+    if (color !== lastColor || f !== lastFlash) {
+      if (lastColor) ctx.stroke();
+      lastColor = color;
+      lastFlash = f;
+      if (!color) continue;
+      ctx.strokeStyle = rgb(lerpColor(color, BARRIER_FLASH_COLOR, f),
+        (BARRIER_BASE_OPACITY + f * (BARRIER_FLASH_OPACITY - BARRIER_BASE_OPACITY)) / 255);
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+    }
+    if (color) ctx.lineTo(r.x + a[j] * cosines[j], r.y + a[j] * sines[j]);
   }
+  if (lastColor) ctx.stroke();
 }
 
 // Cache paint values and block patterns so every cloud remains a cheap fill.
@@ -1859,7 +2007,7 @@ function render(now) {
     const r = u.ring, reach = r.max + UNIVERSE_CULL_MARGIN;
     if (r.x + reach < bounds[0] || r.y + reach < bounds[1] ||
         r.x - reach > bounds[2] || r.y - reach > bounds[3]) continue;
-    drawBarrier(r);
+    if (!u.vacuum.front) drawBarrier(u);
     drawClouds(u.clouds, now, bounds);
     for (const d of u.dwarfs) {
       const t = Math.min(1, d.age / WHITE_DWARF_COOL_TIME);
@@ -1876,10 +2024,11 @@ function render(now) {
       circle(m.x, m.y, MAGNETAR_RADIUS, rgb(color));
     }
     drawWaves(u);
+    if (u.vacuum.front) drawBarrier(u);
   }
 }
 
-function step(dt, stamp, raw) {
+function step(dt) {
   for (const u of universes) stepUniverse(u, dt);
   processRips(universes);
   capClouds(universes);
@@ -1887,7 +2036,6 @@ function step(dt, stamp, raw) {
   resolveOverlaps(universes, dt);
   universes = reap(universes);
   for (const u of universes) u.events.length = 0;
-  pool.frame(universes, stamp, raw);
 
   const z = sum(universes.map(u => u.z)) / Math.max(1, universes.length);
   emptyTime = !universes.length || !universes.some(u => population(u)) ||
@@ -1896,11 +2044,28 @@ function step(dt, stamp, raw) {
   if (z >= MAX_SIMULATION_METALLICITY) resetTag = "metallicity-limit-reset";
   else if (emptyTime >= HEAT_DEATH_LINGER_DURATION) resetTag = "heat-death-reset";
   if (resetTag) {
+    pool.fold(serialize(universes));
     pool.fold(encoder.encode(resetTag));
     universes = [bigBang()];
-    emptyTime = 0;
+    emptyTime = tickRemainder = 0;
   }
-  pool.draw();
+  return Boolean(resetTag);
+}
+
+function advancePhysics(raw) {
+  const elapsedTicks = tickRemainder + raw * PHYSICS_HZ / 1000;
+  // Frame timestamps can put an exact tick boundary a few floating-point ulps below an integer.
+  const ticks = Math.floor(elapsedTicks + 1e-9);
+  tickRemainder = elapsedTicks - ticks;
+  let tickStart = performance.now();
+  const deadline = tickStart + 1000 / TARGET_FPS;
+  for (let i = 0; i < Math.min(ticks, MAX_CATCHUP_STEPS); i++) {
+    if (step(1 / PHYSICS_HZ)) break; // Discard pending ticks when a new run starts.
+    const now = performance.now();
+    const tickCost = now - tickStart;
+    if (now + tickCost > deadline) break;
+    tickStart = now;
+  }
 }
 
 function animation(stamp) {
@@ -1909,14 +2074,17 @@ function animation(stamp) {
   const frameLength = 1000 / TARGET_FPS;
   nextRender = nextRender === undefined ? stamp + frameLength :
     nextRender + (1 + Math.floor(Math.max(0, stamp - nextRender) / frameLength)) * frameLength;
-  const raw = previous === undefined ? frameLength : stamp - previous;
+  const raw = previous === undefined ? 0 : Math.max(0, stamp - previous);
   previous = stamp;
-  step(Math.min(raw / 1000, MAX_DELTA_TIME), stamp, raw);
+  advancePhysics(raw);
+  pool.frame(universes, stamp, raw);
+  pool.draw();
   render(stamp / 1000);
 }
 
 document.addEventListener("visibilitychange", () => {
   previous = nextRender = undefined;
+  tickRemainder = 0;
 });
 requestAnimationFrame(animation);
 </script>

@@ -6,6 +6,7 @@ to the full extent of the multiverse, and universes fully outside the view are c
 """
 import math
 import time
+from functools import lru_cache
 
 import numpy as np
 import pygame
@@ -15,13 +16,20 @@ from sim.rng import MAX as RNG_MAX
 
 RNG_DIGITS = len(str(RNG_MAX))  # HUD cell width follows the actual output range
 
-_START_COLOR_LUT = np.array(MOLECULAR_CLOUD_START_COLORS, dtype=float)
-_END_COLOR = np.array(MOLECULAR_CLOUD_END_COLOR, dtype=float)
-# Spectral-class LUTs from config.STAR_CLASSES (descending mass_min order preserved).
-_CLASS_BOUNDS = [c[0] for c in STAR_CLASSES]
-_CLASS_COLORS = np.array([c[2] for c in STAR_CLASSES], dtype=float)
+# Gas color depends only on the element and integer size. Precompute the
+# interpolation from start colors to the terminal color at size four.
+_START_COLORS = np.array(MOLECULAR_CLOUD_START_COLORS, dtype=float)
+_SIZE_FRACTION = 1 - np.maximum(0, np.arange(MOLECULAR_CLOUD_START_SIZE + 1) - 4) / (MOLECULAR_CLOUD_START_SIZE - 4)
+_CLOUD_COLORS = (_START_COLORS + _SIZE_FRACTION[:, None, None] *
+                 (MOLECULAR_CLOUD_END_COLOR - _START_COLORS)).astype(np.int64)
+# Negate descending mass thresholds so searchsorted gives the class index.
+_CLASS_BOUNDS = -np.array([c[0] for c in STAR_CLASSES[:-1]])
+_CLASS_COLORS = np.array([c[2] for c in STAR_CLASSES], dtype=np.int64)
 _CLASS_DRAW_SIZES = np.array([c[3] for c in STAR_CLASSES], dtype=np.int64)
 _CEPHEID_LEVELS = np.array(CEPHEID_LEVELS, dtype=float)
+# Space for complete line segments crossing an edge. Clipping their center
+# lines at the viewport can lose visible pixels of a thick stroke.
+_LAYER_MARGIN = 2 * UNIVERSE_CULL_MARGIN
 
 
 def interpolate_color(start_color, end_color, factor):
@@ -33,20 +41,38 @@ def interpolate_color(start_color, end_color, factor):
 
 # ── Barrier ─────────────────────────────────────────────────────────────────────────────────
 
-def draw_barrier(screen, barrier, offset_x=0, offset_y=0):
+# Repeated moving averages give the same circular convolution each frame.
+# Combine the windows once instead of rolling 42 arrays per visible universe.
+_SMOOTH_KERNEL = np.ones(1)
+for _ in range(BARRIER_SMOOTHING_PASSES):
+    _SMOOTH_KERNEL = np.convolve(_SMOOTH_KERNEL, np.ones(BARRIER_SMOOTHING_WINDOW))
+_SMOOTH_WEIGHT = _SMOOTH_KERNEL.sum()
+
+
+def _draw_vacuum_front(layer, points, center, radius, tint):
+    """A pale leading edge and a faint wash of the new vacuum color behind it.
+    Clip the disc to the same polygon as the visible wall. An off-center front
+    can cross a concave wall several times without leaving a bright outline on it.
+    """
+    pygame.draw.circle(layer, (*tint, 18), center, radius)
+    for width, opacity in ((10, 38), (5, 85), (2, 235)):
+        pygame.draw.circle(layer, (*VACUUM_FRONT_COLOR, opacity), center, radius, width)
+    mask = pygame.Surface(layer.get_size(), pygame.SRCALPHA)
+    pygame.draw.polygon(mask, (255, 255, 255, 255), points)
+    layer.blit(mask, (0, 0), special_flags=pygame.BLEND_RGBA_MULT)
+
+
+def draw_barrier(screen, barrier, offset_x=0, offset_y=0, *, vacuum=None, show_barrier=True):
+    front = vacuum.front if vacuum is not None else None
+    if not show_barrier and front is None:
+        return
     cx = barrier.center[0] + offset_x
     cy = barrier.center[1] + offset_y
-    half_w = BARRIER_SMOOTHING_WINDOW // 2
-    smoothed = barrier.radii.astype(float)
-    for _ in range(BARRIER_SMOOTHING_PASSES):
-        acc = np.roll(smoothed, half_w)
-        for k in range(-half_w + 1, half_w + 1):
-            acc = acc + np.roll(smoothed, -k)
-        smoothed = acc / BARRIER_SMOOTHING_WINDOW
+    padded = np.pad(barrier.radii, len(_SMOOTH_KERNEL) // 2, mode="wrap")
+    smoothed = np.convolve(padded, _SMOOTH_KERNEL, mode="valid") / _SMOOTH_WEIGHT
 
     px = (cx + smoothed * barrier.cos_a).astype(int)
     py = (cy + smoothed * barrier.sin_a).astype(int)
-    points = list(zip(px.tolist(), py.tolist()))
 
     # The alpha surface only needs to cover the barrier itself, not the whole world surface.
     pad = BARRIER_LINE_WIDTH + 1
@@ -54,27 +80,51 @@ def draw_barrier(screen, barrier, offset_x=0, offset_y=0):
     min_y = int(py.min()) - pad
     w = int(px.max()) + pad - min_x
     h = int(py.max()) + pad - min_y
-    if w <= 0 or h <= 0:
+    bounds = pygame.Rect(min_x, min_y, w, h).clip(screen.get_clip().inflate(_LAYER_MARGIN, _LAYER_MARGIN))
+    if not bounds:
         return
-    barrier_surface = pygame.Surface((w, h), pygame.SRCALPHA)
-    local_points = [(p[0] - min_x, p[1] - min_y) for p in points]
+    barrier_surface = pygame.Surface(bounds.size, pygame.SRCALPHA)
+    local_points = list(zip((px - bounds.x).tolist(), (py - bounds.y).tolist()))
 
-    base_color = BARRIER_COLOR + (BARRIER_BASE_OPACITY,)
-    pygame.draw.polygon(barrier_surface, base_color, local_points, BARRIER_LINE_WIDTH)
+    if front is not None:
+        x, y = front.x + offset_x, front.y + offset_y
+        origin = (round(x - bounds.x), round(y - bounds.y))
+        target_color = VACUUM_COLORS[front.target_sector]
+        _draw_vacuum_front(barrier_surface, local_points, origin, round(front.radius), target_color)
+        if not show_barrier:
+            screen.blit(barrier_surface, bounds)
+            return
+        converted = front.contains(px - offset_x, py - offset_y)
+
+    base = VACUUM_COLORS[vacuum.sector] if vacuum is not None else BARRIER_COLOR
+    pygame.draw.polygon(barrier_surface, (*base, BARRIER_BASE_OPACITY), local_points, BARRIER_LINE_WIDTH)
 
     flash = barrier.flash
-    n = barrier.num_points
     seg_flash = np.maximum(flash, np.roll(flash, -1))
-    for i in np.nonzero(seg_flash > 0.01)[0]:
-        flash_val = seg_flash[i]
-        opacity = int(BARRIER_BASE_OPACITY + flash_val * (BARRIER_FLASH_OPACITY - BARRIER_BASE_OPACITY))
-        r = int(BARRIER_COLOR[0] + flash_val * (BARRIER_FLASH_COLOR[0] - BARRIER_COLOR[0]))
-        g = int(BARRIER_COLOR[1] + flash_val * (BARRIER_FLASH_COLOR[1] - BARRIER_COLOR[1]))
-        b = int(BARRIER_COLOR[2] + flash_val * (BARRIER_FLASH_COLOR[2] - BARRIER_COLOR[2]))
-        color = (r, g, b, min(255, opacity))
-        pygame.draw.line(barrier_surface, color, local_points[i], local_points[(i + 1) % n], BARRIER_LINE_WIDTH)
+    redraw = seg_flash > 0.01
+    if front is not None:
+        redraw |= converted
+    if redraw.any():
+        # A pulse often lights hundreds of adjacent segments at the same
+        # intensity. Draw each continuous stretch of matching color in one call.
+        seg_flash[~redraw] = -1
+        changed = seg_flash[:-1] != seg_flash[1:]
+        if front is not None:
+            changed |= converted[:-1] != converted[1:]
+        ends = (np.flatnonzero(changed) + 1).tolist()
+        ends.append(len(local_points))
+        local_points.append(local_points[0])
+        start = 0
+        for end in ends:
+            flash_val = float(seg_flash[start])
+            if flash_val >= 0:
+                opacity = int(BARRIER_BASE_OPACITY + flash_val * (BARRIER_FLASH_OPACITY - BARRIER_BASE_OPACITY))
+                segment = target_color if front is not None and converted[start] else base
+                color = (*interpolate_color(segment, BARRIER_FLASH_COLOR, flash_val), min(255, opacity))
+                pygame.draw.lines(barrier_surface, color, False, local_points[start:end + 1], BARRIER_LINE_WIDTH)
+            start = end
 
-    screen.blit(barrier_surface, (min_x, min_y))
+    screen.blit(barrier_surface, bounds)
 
 
 # ── Clouds ──────────────────────────────────────────────────────────────────────────────────
@@ -84,7 +134,6 @@ def _cloud_visuals(clouds):
     equals the collision size (as always), for stars it comes from the STAR_CLASSES display
     table and is deliberately decoupled from the 2/4/6 collision AABB the merge pass uses —
     richer visuals with bit-identical physics."""
-    n = clouds.n
     mass = clouds.M
     size = clouds.SIZE.astype(np.int64)
     elem = clouds.ELEM
@@ -92,40 +141,34 @@ def _cloud_visuals(clouds):
 
     factor = np.clip((mass - MOLECULAR_CLOUD_START_MASS) / (PROTOSTAR_THRESHOLD - MOLECULAR_CLOUD_START_MASS), 0.0, 1.0)
     opacity = (MOLECULAR_CLOUD_MIN_OPACITY + factor * (MOLECULAR_CLOUD_OPACITY - MOLECULAR_CLOUD_MIN_OPACITY)).astype(np.int64)
-    opacity = np.where(is_star, 255, opacity)
-
-    start = _START_COLOR_LUT[elem]
-    f2 = (1.0 - (size - 4) / (MOLECULAR_CLOUD_START_SIZE - 4))[:, None]
-    color = np.where((size <= 4)[:, None], _END_COLOR, start + f2 * (_END_COLOR - start))
+    opacity[is_star] = 255
+    color = _CLOUD_COLORS[size, elem]
     # Brown dwarfs: heavy not-quite-stars (incl. the whole BH-evaporation cloud band) glow as
     # dim maroon embers instead of element colors — failed stars, visibly so.
     ember = ~is_star & (mass >= BROWN_DWARF_MASS_MIN) & (mass < PROTOSTAR_THRESHOLD)
-    color = np.where(ember[:, None], np.array(BROWN_DWARF_COLOR, dtype=float), color)
+    color[ember] = BROWN_DWARF_COLOR
 
     # Star color/draw-size follow MASS through the spectral-class ladder (M→K→G→F→A→B→O),
     # the real temperature sequence at finer grain than the three fate tiers.
-    cls = np.select([mass >= b for b in _CLASS_BOUNDS[:-1]],
-                    list(range(len(_CLASS_BOUNDS) - 1)), len(_CLASS_BOUNDS) - 1)
-    star_color = _CLASS_COLORS[cls]
-    star_draw = _CLASS_DRAW_SIZES[cls]
+    stars = np.flatnonzero(is_star)
+    cls = np.searchsorted(_CLASS_BOUNDS, -mass[stars])
+    color[stars] = _CLASS_COLORS[cls]
+    size[stars] = _CLASS_DRAW_SIZES[cls]
     # Carbon stars: cool M/K stars made of carbon read far redder than their temperature.
     carbon = is_star & (mass < STAR_TIER_MEDIUM_MASS) & (elem == CARBON_STAR_ELEMENT)
-    star_color = np.where(carbon[:, None], np.array(CARBON_STAR_COLOR, dtype=float), star_color)
+    color[carbon] = CARBON_STAR_COLOR
     # Cepheids: F-band stars ride a stepped three-level light curve (stateless, like the civ
     # flicker: row-index phase + wall-clock bucket; quantized so the sprite cache stays small).
-    cepheid = is_star & (mass >= CEPHEID_MASS_MIN) & (mass < CEPHEID_MASS_MAX)
-    if cepheid.any():
+    cepheid = np.flatnonzero(is_star & (mass >= CEPHEID_MASS_MIN) & (mass < CEPHEID_MASS_MAX))
+    if len(cepheid):
         bucket = int(time.time() / CEPHEID_STEP)
-        level = _CEPHEID_LEVELS[(np.arange(n) * 7 + bucket) % len(_CEPHEID_LEVELS)]
-        star_color = np.where(cepheid[:, None], star_color * level[:, None], star_color)
+        level = _CEPHEID_LEVELS[(cepheid * 7 + bucket) % len(_CEPHEID_LEVELS)]
+        color[cepheid] = color[cepheid] * level[:, None]
     # Red giants override everything: a retiring star swells huge and deep orange-red.
-    giant = clouds.GIANT > 0.0
-    star_color = np.where(giant[:, None], np.array(RED_GIANT_COLOR, dtype=float), star_color)
-    star_draw = np.where(giant, RED_GIANT_DRAW_SIZE, star_draw)
-
-    color = np.where(is_star[:, None], star_color, color).astype(np.int64)
-    draw_size = np.where(is_star, star_draw, size)
-    return draw_size, color, opacity
+    giant = is_star & (clouds.GIANT > 0.0)
+    color[giant] = RED_GIANT_COLOR
+    size[giant] = RED_GIANT_DRAW_SIZE
+    return size, color, opacity
 
 
 # Stars are solid squares: tiny (size, color) cardinality, so their surfaces are shared from
@@ -154,33 +197,36 @@ def draw_clouds(screen, clouds, offset_x=0, offset_y=0):
     keys[:, 0] = size
     keys[:, 1:4] = color
     keys[:, 4] = opacity
-    stale = (keys != clouds.sprite_keys[:n]).any(axis=1)
+    stale = np.flatnonzero((keys != clouds.sprite_keys[:n]).any(axis=1))
     is_star = clouds.IS_STAR
     sprites = clouds.sprites
-    offsets = clouds.offsets
-    for k in np.nonzero(stale)[0]:
-        s = int(size[k])
-        col = (int(color[k, 0]), int(color[k, 1]), int(color[k, 2]))
+    # Cloud blocks reach at most .22s from center plus their .30s half width.
+    # A tight sprite saves the alpha blending of the old transparent 2s border.
+    half = (size + 1) // 2 + 1
+    # Convert coordinates and colors for new sprites in one batch. Thousands of
+    # per-block NumPy scalar reads are costly when shocks churn through the gas.
+    sizes = size[stale, None, None]
+    centers = (sizes + clouds.offsets[stale] * sizes).astype(int)
+    centers -= sizes - half[stale, None, None]
+    for k, (s, r, g, b, a), blocks in zip(stale.tolist(), keys[stale].tolist(), centers.tolist()):
         if is_star[k]:
-            sprites[k] = _star_sprite(s, col)
+            sprites[k] = _star_sprite(s, (r, g, b))
             continue
         # Translucent block-cluster sprite, rebuilt only when size/color/opacity change.
-        surf = pygame.Surface((s * 2, s * 2), pygame.SRCALPHA)
+        side = int(half[k]) * 2
+        surf = pygame.Surface((side, side), pygame.SRCALPHA)
         num_blocks = 3 + (MOLECULAR_CLOUD_START_SIZE - s) // 4
         block_r = max(1, int(s * 0.3))
-        rgba = col + (int(opacity[k]),)
-        for bi in range(min(num_blocks, 7)):
-            ox, oy = offsets[k, bi]
-            bx = int(s + ox * s)
-            by = int(s + oy * s)
+        rgba = (r, g, b, a)
+        for bx, by in blocks[:num_blocks]:
             pygame.draw.rect(surf, rgba, (bx - block_r, by - block_r, block_r * 2, block_r * 2))
         sprites[k] = surf
     clouds.sprite_keys[:n] = keys
-    # Stars blit at their rect corner; clouds center their 2s x 2s sprite as the old path did.
+    # Stars blit at their rect corner. Clouds retain their original center.
     X = clouds.X
     Y = clouds.Y
-    px = np.where(is_star, X + offset_x, (X + size * 0.5 + offset_x).astype(np.int64) - size)
-    py = np.where(is_star, Y + offset_y, (Y + size * 0.5 + offset_y).astype(np.int64) - size)
+    px = np.where(is_star, X + offset_x, (X + size * 0.5 + offset_x).astype(np.int64) - half)
+    py = np.where(is_star, Y + offset_y, (Y + size * 0.5 + offset_y).astype(np.int64) - half)
     screen.blits(zip(sprites[:n], zip(px.astype(np.int64).tolist(), py.astype(np.int64).tolist())),
                  doreturn=False)
 
@@ -216,10 +262,10 @@ def draw_clouds(screen, clouds, offset_x=0, offset_y=0):
     # frame to frame, unlike a row-index hash, which would reshuffle on every keep()/select().
     wr_mask = (is_star & (clouds.M >= WOLF_RAYET_MASS)
                & (clouds.ELEM >= STAR_ENRICHED_ELEMENT_MIN) & (clouds.GIANT <= 0.0))
-    if wr_mask.any():
-        tag = (np.abs(clouds.offsets[:n, :, 0]).sum(axis=1) * 1e4).astype(np.int64)
-        wr_mask &= (tag % WOLF_RAYET_FRACTION) == 0
     wr_idx = np.nonzero(wr_mask)[0]
+    if len(wr_idx):
+        tag = (np.abs(clouds.offsets[wr_idx, :, 0]).sum(axis=1) * 1e4).astype(np.int64)
+        wr_idx = wr_idx[(tag % WOLF_RAYET_FRACTION) == 0]
     if len(wr_idx):
         t = time.time()
         for k in wr_idx:
@@ -237,29 +283,71 @@ def draw_clouds(screen, clouds, offset_x=0, offset_y=0):
 
 # ── Pulses / compact objects ────────────────────────────────────────────────────────────────
 
-def _clip_pulse_points(origin_x, origin_y, pulse_radius, ring, num_pts=PULSE_RENDER_POINT_COUNT, offset_x=0, offset_y=0):
-    """Ring polygon clipped against the barrier only. Waves superpose: rings pass through
-    each other unchanged (gravitational waves are linear — interference adds, it never
-    deflects a wavefront), so there is no ring-vs-ring pass. That pass was also the frame
-    cost that scaled quadratically with ring count once pulse trains made storms dense."""
-    cx = ring.center[0] + offset_x
-    cy = ring.center[1] + offset_y
-    theta = (2 * math.pi / num_pts) * np.arange(num_pts)
-    px = origin_x + pulse_radius * np.cos(theta)
-    py = origin_y + pulse_radius * np.sin(theta)
+_PULSE_ANGLES = (2 * math.pi / PULSE_RENDER_POINT_COUNT) * np.arange(PULSE_RENDER_POINT_COUNT)
+_PULSE_COS = np.cos(_PULSE_ANGLES)
+_PULSE_SIN = np.sin(_PULSE_ANGLES)
 
-    dxc = px - cx
-    dyc = py - cy
-    dist_from_center = np.hypot(dxc, dyc)
-    barrier_angle = np.arctan2(dyc, dxc) % (2 * math.pi)
-    barrier_r = ring.radius_at(barrier_angle)
-    out = (dist_from_center > 0) & (dist_from_center > barrier_r - PULSE_BARRIER_CLIP_MARGIN)
-    if out.any():
-        clip_r = barrier_r[out] - PULSE_BARRIER_CLIP_MARGIN
-        px[out] = cx + clip_r * np.cos(barrier_angle[out])
-        py[out] = cy + clip_r * np.sin(barrier_angle[out])
 
-    return list(zip(px.astype(np.int64).tolist(), py.astype(np.int64).tolist()))
+def _draw_pulses(screen, universe, offset_x, offset_y):
+    """Clip a universe's wavefronts against its deformed wall in one batch."""
+    count = len(universe.black_hole_pulses) + sum(len(ns.active_pulses) for ns in universe.neutron_stars)
+    if not count:
+        return
+    # All rings share an alpha layer. Crossings overwrite and the total number of
+    # coexisting pulses controls brightness, including rings too young to draw.
+    dim = math.sqrt(min(1.0, PULSE_CROWD_REFERENCE / count))
+    merger_color = (*BLACK_HOLE_MERGE_COLOR[:3], int(BLACK_HOLE_MERGE_COLOR[3] * dim))
+    circles = []
+    styles = []
+    for x, y, radius, mass in universe.black_hole_pulses:
+        if radius > 1:
+            circles.append((x + offset_x, y + offset_y, radius))
+            styles.append((merger_color, max(2, int(mass / 20))))
+
+    base_alpha = NEUTRON_STAR_PULSE_COLOR[3] * dim
+    for ns in universe.neutron_stars:
+        for radius in ns.active_pulses:
+            if radius <= 1:
+                continue
+            # Pulsar rings fade over the last 30% of their range.
+            fade = min(1.0, (NEUTRON_STAR_PULSE_RANGE - radius) / (NEUTRON_STAR_PULSE_RANGE * 0.3))
+            alpha = max(0, min(255, int(base_alpha * fade)))
+            if alpha:
+                circles.append((ns.x + offset_x, ns.y + offset_y, radius))
+                styles.append(((*NEUTRON_STAR_PULSE_COLOR[:3], alpha), NEUTRON_STAR_PULSE_WIDTH))
+    if not circles:
+        return
+
+    ring = universe.barrier
+    cx, cy = ring.center[0] + offset_x, ring.center[1] + offset_y
+    x, y, radius = np.asarray(circles, dtype=float).T[:, :, None]
+    px = x + radius * _PULSE_COS
+    py = y + radius * _PULSE_SIN
+    dx, dy = px - cx, py - cy
+    distance = np.hypot(dx, dy)
+    angle = np.arctan2(dy, dx)
+    limit = ring.radius_at(angle) - PULSE_BARRIER_CLIP_MARGIN
+    outside = (distance > 0) & (distance > limit)
+    if outside.any():
+        clipped_angle = angle[outside] % (2 * math.pi)
+        px[outside] = cx + limit[outside] * np.cos(clipped_angle)
+        py[outside] = cy + limit[outside] * np.sin(clipped_angle)
+
+    # A handful of small pulsar rings may occupy only a corner of a large
+    # universe. Only blend the area covered by the visible strokes.
+    pad = PULSE_RENDER_MARGIN + max(width for _, width in styles)
+    px, py = px.astype(int), py.astype(int)
+    left, top = int(px.min()) - pad, int(py.min()) - pad
+    bounds = pygame.Rect(left, top, int(px.max()) + pad - left, int(py.max()) + pad - top)
+    bounds = bounds.clip(screen.get_clip().inflate(_LAYER_MARGIN, _LAYER_MARGIN))
+    if not bounds:
+        return
+    layer = pygame.Surface(bounds.size, pygame.SRCALPHA)
+    xs = (px - bounds.x).tolist()
+    ys = (py - bounds.y).tolist()
+    for xx, yy, (color, width) in zip(xs, ys, styles):
+        pygame.draw.polygon(layer, color, list(zip(xx, yy)), width)
+    screen.blit(layer, bounds)
 
 
 def draw_black_hole(screen, bh, offset_x=0, offset_y=0):
@@ -325,57 +413,34 @@ def draw_white_dwarf(screen, wd, offset_x=0, offset_y=0):
     pygame.draw.circle(screen, color, (int(wd.x + offset_x), int(wd.y + offset_y)), WHITE_DWARF_RADIUS)
 
 
-def _crowd_dim(all_pulses):
-    """Loudness normalization for wave rings: full brightness up to PULSE_CROWD_REFERENCE
-    coexisting rings, then alpha scales by sqrt(reference/count) so storms don't stack to glare."""
-    return math.sqrt(min(1.0, PULSE_CROWD_REFERENCE / max(1, len(all_pulses))))
+@lru_cache(maxsize=4)
+def _jet_sprite(angle, length, color):
+    # Each pulsar toggles between two tilts and two lengths. Rasterizing the
+    # whole beam before clipping keeps its angle stable at the viewport edge.
+    pad = length + NEUTRON_STAR_JET_WIDTH
+    sprite = pygame.Surface((2 * pad + 1, 2 * pad + 1), pygame.SRCALPHA)
+    dx, dy = math.sin(angle) * length, -math.cos(angle) * length
+    pygame.draw.line(sprite, color, (pad - dx, pad - dy), (pad + dx, pad + dy), NEUTRON_STAR_JET_WIDTH)
+    return sprite, pad
 
 
-def draw_neutron_star(screen, ns, ring, all_pulses, offset_x=0, offset_y=0,
-                      pulse_layer=None, layer_x=0, layer_y=0):
+def draw_neutron_star(screen, ns, offset_x=0, offset_y=0):
     draw_x = int(ns.x + offset_x)
     draw_y = int(ns.y + offset_y)
-    pulse_ox = ns.x + offset_x
-    pulse_oy = ns.y + offset_y
     current_color = NEUTRON_STAR_DEAD_COLOR if ns.is_dead else NEUTRON_STAR_COLOR
 
     if not ns.is_dead:  # jets are the beam that dies with the pulsar, not a separate fade
         flashing = ns.pulse_color_state == 1
         jet_color = (255, 255, 255) if flashing else NEUTRON_STAR_COLOR
         jet_length = NEUTRON_STAR_JET_FLASH_LENGTH if flashing else NEUTRON_STAR_JET_LENGTH
-        # Single polar beam line through the center at the star's wobble tilt (flipped once
-        # per flash in update_pulse), so the beam rocks side to side as the pulsar spins.
-        ux = math.sin(ns.jet_angle)
-        uy = -math.cos(ns.jet_angle)
-        pygame.draw.line(screen, jet_color,
-                         (draw_x - ux * jet_length, draw_y - uy * jet_length),
-                         (draw_x + ux * jet_length, draw_y + uy * jet_length),
-                         NEUTRON_STAR_JET_WIDTH)
+        jet, pad = _jet_sprite(ns.jet_angle, jet_length, jet_color)
+        screen.blit(jet, (draw_x - pad, draw_y - pad))
 
     # pygame.draw.circle at radius 1 rasterizes as a 2px blob offset from (draw_x, draw_y),
     # which would visibly throw off the jet's alignment through the core — a symmetric square
     # keeps a true center pixel at (draw_x, draw_y) for the jet line to line up with.
     core_size = ns.radius * 2 + 1
     pygame.draw.rect(screen, current_color, (draw_x - ns.radius, draw_y - ns.radius, core_size, core_size))
-
-    if pulse_layer is None:  # gravity waves hidden this frame
-        return
-    base_alpha = NEUTRON_STAR_PULSE_COLOR[3] * _crowd_dim(all_pulses)
-    if base_alpha < 1:
-        return
-    for pulse_radius in ns.active_pulses:
-        if pulse_radius <= 1:
-            continue
-        # Dissipation: alpha ramps to zero over the last 30% of the ripple's range, so the
-        # ring melts away instead of popping out where physics removes it.
-        fade = min(1.0, (NEUTRON_STAR_PULSE_RANGE - pulse_radius) / (NEUTRON_STAR_PULSE_RANGE * 0.3))
-        alpha = max(0, min(255, int(base_alpha * fade)))
-        if alpha == 0:
-            continue
-        color = (NEUTRON_STAR_PULSE_COLOR[0], NEUTRON_STAR_PULSE_COLOR[1], NEUTRON_STAR_PULSE_COLOR[2], alpha)
-        points = _clip_pulse_points(pulse_ox, pulse_oy, pulse_radius, ring, offset_x=offset_x, offset_y=offset_y)
-        local_points = [(p[0] - layer_x, p[1] - layer_y) for p in points]
-        pygame.draw.polygon(pulse_layer, color, local_points, NEUTRON_STAR_PULSE_WIDTH)
 
 
 def draw_magnetar(screen, mag, offset_x=0, offset_y=0):
@@ -396,51 +461,24 @@ def draw_magnetar(screen, mag, offset_x=0, offset_y=0):
 
 def draw_universe(screen, universe, offset_x=0, offset_y=0, show_barrier=True, show_gravity_waves=True):
     ring = universe.barrier
-    if show_barrier:
-        draw_barrier(screen, ring, offset_x, offset_y)
+    if universe.vacuum.front is None:
+        draw_barrier(screen, ring, offset_x, offset_y, vacuum=universe.vacuum, show_barrier=show_barrier)
     draw_clouds(screen, universe.clouds, offset_x, offset_y)
-
-    all_pulses = []
-    for ns in universe.neutron_stars:
-        for pulse_radius in ns.active_pulses:
-            all_pulses.append((ns.x + offset_x, ns.y + offset_y, pulse_radius))
-    for pulse in universe.black_hole_pulses:
-        all_pulses.append((pulse[0] + offset_x, pulse[1] + offset_y, pulse[2]))
-
-    # All wave rings paint one shared per-universe alpha layer (blitted once at the end)
-    # instead of allocating a surface per ring — the per-ring churn was the top render cost
-    # in wave storms. Within the layer, polygon pixels overwrite rather than blend, so ring
-    # crossings no longer double-brighten; _crowd_dim owns storm loudness.
-    pulse_layer = None
-    layer_x = layer_y = 0
-    if show_gravity_waves and all_pulses:
-        reach = float(ring.radii.max()) + PULSE_RENDER_MARGIN
-        layer_x = int(ring.center[0] + offset_x - reach)
-        layer_y = int(ring.center[1] + offset_y - reach)
-        side = int(2 * reach) + 2
-        pulse_layer = pygame.Surface((side, side), pygame.SRCALPHA)
-        for pulse in universe.black_hole_pulses:
-            x, y, pulse_radius, consumed_mass = pulse
-            if pulse_radius > 1:
-                pulse_width = max(2, int(consumed_mass / 20))
-                points = _clip_pulse_points(x + offset_x, y + offset_y, pulse_radius, ring, offset_x=offset_x, offset_y=offset_y)
-                local_points = [(p[0] - layer_x, p[1] - layer_y) for p in points]
-                merge_color = (*BLACK_HOLE_MERGE_COLOR[:3],
-                               int(BLACK_HOLE_MERGE_COLOR[3] * _crowd_dim(all_pulses)))
-                pygame.draw.polygon(pulse_layer, merge_color, local_points, pulse_width)
 
     for white_dwarf in universe.white_dwarfs:
         draw_white_dwarf(screen, white_dwarf, offset_x, offset_y)
     for black_hole in universe.black_holes:
         draw_black_hole(screen, black_hole, offset_x, offset_y)
     for neutron_star in universe.neutron_stars:
-        draw_neutron_star(screen, neutron_star, ring, all_pulses, offset_x, offset_y,
-                          pulse_layer, layer_x, layer_y)
+        draw_neutron_star(screen, neutron_star, offset_x, offset_y)
     for magnetar in universe.magnetars:
         draw_magnetar(screen, magnetar, offset_x, offset_y)
 
-    if pulse_layer is not None:
-        screen.blit(pulse_layer, (layer_x, layer_y))
+    if show_gravity_waves:
+        _draw_pulses(screen, universe, offset_x, offset_y)
+    # A dense galaxy can completely hide a transition drawn under the clouds.
+    if universe.vacuum.front is not None:
+        draw_barrier(screen, ring, offset_x, offset_y, vacuum=universe.vacuum, show_barrier=show_barrier)
 
 
 # ── World renderer (bounded surface + culling + visible-rect blit) ──────────────────────────
@@ -459,10 +497,8 @@ class WorldRenderer:
         # so the world surface never needs to grow with the multiverse.
         needed_w = min(view_w + screen_w, MULTIVERSE_RENDER_MAX)
         needed_h = min(view_h + screen_h, MULTIVERSE_RENDER_MAX)
-        if needed_w > self.w or needed_h > self.h:
-            self.w = max(self.w, needed_w)
-            self.h = max(self.h, needed_h)
-            self.world_surface = pygame.Surface((self.w, self.h))
+        self.w = max(self.w, needed_w)
+        self.h = max(self.h, needed_h)
 
         # view_w/h can exceed the world surface when the window is wide enough (or zoomed out
         # far enough) that screen_w/zoom + screen_w blows past MULTIVERSE_RENDER_MAX — needed_w
@@ -479,7 +515,19 @@ class WorldRenderer:
         view_top = max(0, min(self.h - view_h, int(ws_cy - view_h / 2)))
         visible_rect = pygame.Rect(view_left, view_top, view_w, view_h)
 
-        self.world_surface.fill(BACKGROUND_COLOR)
+        # At native scale the display is already the viewport. Eliminate the
+        # full-window copy, keeping the same pan limits as for a scaled view.
+        if zoom == 1.0 and visible_rect.size == screen.get_size():
+            target = screen
+            wox -= view_left
+            woy -= view_top
+            visible_rect.topleft = 0, 0
+        else:
+            if self.world_surface is None or self.world_surface.get_size() != (self.w, self.h):
+                self.world_surface = pygame.Surface((self.w, self.h))
+            target = self.world_surface
+            target.set_clip(visible_rect.inflate(_LAYER_MARGIN, _LAYER_MARGIN))
+        target.fill(BACKGROUND_COLOR, visible_rect)
         # LOD: below this zoom a 2px ring line downscales to under a pixel, so wave rings are
         # invisible noise that still costs full-size clipping and polygons on the world
         # surface. Skip them; everything else still draws.
@@ -489,17 +537,19 @@ class WorldRenderer:
             bcx = universe.barrier.center[0] + wox
             bcy = universe.barrier.center[1] + woy
             reach = float(universe.barrier.radii.max()) + UNIVERSE_CULL_MARGIN
-            if (bcx + reach < view_left or bcx - reach > view_left + view_w or
-                    bcy + reach < view_top or bcy - reach > view_top + view_h):
+            if (bcx + reach < visible_rect.left or bcx - reach > visible_rect.right or
+                    bcy + reach < visible_rect.top or bcy - reach > visible_rect.bottom):
                 continue
-            draw_universe(self.world_surface, universe, wox, woy, show_barrier, draw_waves)
+            draw_universe(target, universe, wox, woy, show_barrier, draw_waves)
 
-        if zoom == 1.0:
-            screen.blit(self.world_surface, (0, 0), area=visible_rect)
-        else:
-            visible_area = self.world_surface.subsurface(visible_rect)
-            scaled = pygame.transform.scale(visible_area, (screen_w, screen_h))
-            screen.blit(scaled, (0, 0))
+        if target is self.world_surface:
+            visible_area = target.subsurface(visible_rect)
+            if zoom == 1.0:
+                screen.blit(visible_area, (0, 0))
+            elif target.get_masks() == screen.get_masks():
+                pygame.transform.scale(visible_area, (screen_w, screen_h), screen)
+            else:
+                screen.blit(pygame.transform.scale(visible_area, (screen_w, screen_h)), (0, 0))
 
 
 # ── HUD ─────────────────────────────────────────────────────────────────────────────────────
@@ -701,6 +751,8 @@ _ENTITY_KEY_ROWS = [
     ("magnetar", "Magnetar"),
     ("bh", "Black hole"),
     ("civ", "Dyson Sphere"),
+    ("vacuum", "Vacuum energy"),
+    ("decay", "Vacuum decay"),
 ]
 
 
@@ -791,6 +843,17 @@ def _draw_entity_mini(panel, tag, cx, cy, a):
                                CIVILIZATION_RING_DOT_RADIUS)
         pygame.draw.circle(panel, (*CIVILIZATION_DISC_COLOR, a), (cx, cy),
                            2 + CIVILIZATION_DISC_PADDING)
+    elif tag == "vacuum":
+        font = _get_hotkeys_font()
+        for i, sign in enumerate(("-", "0", "+", "++")):
+            x = cx - 21 + 14 * i
+            glyph = font.render(sign, True, UI_HOTKEYS_TEXT_COLOR)
+            glyph.fill((255, 255, 255, a), special_flags=pygame.BLEND_RGBA_MULT)
+            panel.blit(glyph, glyph.get_rect(center=(x, cy - 2)))
+            pygame.draw.rect(panel, (*VACUUM_COLORS[i - 1], a), (x - 6, cy + 6, 12, 3))
+    elif tag == "decay":
+        pygame.draw.circle(panel, (*VACUUM_FRONT_COLOR, a // 4), (cx, cy), 7)
+        pygame.draw.circle(panel, (*VACUUM_FRONT_COLOR, a), (cx, cy), 7, 2)
 
 
 def hotkeys_alpha(age):

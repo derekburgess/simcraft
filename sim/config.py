@@ -75,7 +75,9 @@ BARNES_HUT_MAX_DEPTH = 28       # Max quadtree depth. Caps recursion when many c
 # instead of 81 s, and the heat-death decade (10^100 years) is hours away, not ~14.5 min.
 COSMIC_DECADE_SECONDS = 9       # Real seconds per factor-of-10 of cosmic years.
 MAX_YEAR_RATE = 2.5e8           # Ceiling (years/sec) on the cosmic clock — growth goes linear past this rate.
-MAX_DELTA_TIME = 0.05          # Maximum physics time step per frame (seconds). Caps dt to prevent instability on lag spikes.
+PHYSICS_HZ = 60                 # Stellar odds and collision rates are tuned per physics tick.
+MAX_CATCHUP_STEPS = 8           # Bound the work after a stall and discard excess whole ticks.
+MAX_DELTA_TIME = 0.05           # Cap camera easing and HUD animations after long frames.
 HEAT_DEATH_LINGER_DURATION = 12.0  # Seconds to display the empty ring after all matter is gone before starting a new universe.
 MAX_SIMULATION_YEARS = 5e11     # Auto-restart the whole multiverse once the cosmic clock passes this age (500 billion years) — a hard ceiling distinct from heat death, so a run that's technically still alive but has run very long doesn't go forever.
 MAX_SIMULATION_METALLICITY = 1.0  # Auto-restart once mean metallicity (Z, the same value shown in the HUD) reaches this — 1.0 is Z's own natural cap, so this fires once the multiverse is fully chemically enriched.
@@ -83,7 +85,7 @@ TARGET_FPS = 60                    # Target frame rate cap for the simulation lo
 
 # ── Physics ──
 GRAVITY_SCALE = 1.0  # Master gravity multiplier applied to all gravitational constants. Increase for stronger gravity everywhere.
-VELOCITY_DAMPING = 0.999        # Per-frame velocity multiplier for all entities. Below 1.0 = energy dissipation. 1.0 = no damping.
+VELOCITY_DAMPING = 0.999        # Per-second velocity multiplier for all entities. Below 1.0 = energy dissipation. 1.0 = no damping.
 
 # ── CMB Perturbations (initial conditions, inspired by real cosmic microwave background) ──
 # These control how the universe looks at the very start of the simulation.
@@ -105,11 +107,17 @@ MOLECULAR_CLOUD_MAX_PER_UNIVERSE = 800  # Hard cap on clouds in a single univers
 MULTIVERSE_MAX_CLOUDS = 16000   # Hard cap on total clouds across ALL universes — bounds the whole frame regardless of how many universes spawn. Lowest-mass clouds are trimmed globally. Also the multiverse's carrying capacity: quenched universes die by losing the global competition for these slots, so raising it stretches the late-game eras. Raised alongside the per-universe cap for the same reason (see above), backed off further.
 BARRIER_INITIAL_SIZE = 32      # Starting diameter of the barrier ring in pixels.
 BARRIER_COLOR = (30, 60, 220)   # RGB color of the barrier ring at rest.
+VACUUM_COLORS = {-1: (242, 110, 65), 0: BARRIER_COLOR, 1: (52, 182, 221), 2: (178, 121, 255)}
+VACUUM_FRONT_COLOR = (255, 229, 154)
 BARRIER_BASE_OPACITY = 120      # Transparency of the barrier at rest (0=invisible, 255=opaque).
 BARRIER_FLASH_COLOR = (0, 184, 106)  # RGB color the barrier flashes when deformed (green).
 BARRIER_FLASH_OPACITY = 175     # Peak opacity during a barrier flash (0-255). Below full: during wave storms many segments flash at once, and at 255 the ring strobes.
 BARRIER_FLASH_DECAY = 4      # How fast barrier flashes fade per second. Higher = faster fade.
-BARRIER_WAVE_PUSH = 180      # Force magnitude when pulses hit the barrier. Higher = more barrier wobble/expansion per merger. Raised from 60 for more visible expansion on mature universes — the newborn-universe blowout this was cut for is about a tiny barrier getting the pulse's whole (fixed-width) effect band at once, not the push value being wrong in general, so there's room to bring some back. Re-verify with pulse_probe.py before pushing further.
+BARRIER_WAVE_PUSH = 180         # Overall strength of wave-driven wall motion.
+BARRIER_PULSE_EXPANSION = 1.0   # Scale the mean radial kick independently of shape.
+BARRIER_PULSE_RIPPLE = 1.0      # Scale the zero-mean part of a merger kick.
+BARRIER_PULSE_MAX_FRACTION = 0.35  # Bound one pulse's settled displacement relative to launch size.
+BARRIER_PULSE_WIDTH = 24.0      # Effective wave width (px) for wall impulse and spreading.
 BARRIER_DAMPING = 0.04          # Damping factor for barrier deformation velocity. Lower = more oscillation.
 BARRIER_TENSION = 7.0           # Membrane tension: per second, each barrier vertex relaxes this strongly toward its neighbours' average radius. Keeps the ring smooth (no spikes/web) — but too high erases contact dents, so kept moderate. 0 = no smoothing.
 BARRIER_DEFORM_THRESHOLD = 0.1  # Minimum radius change (pixels) to trigger a flash effect.
@@ -122,9 +130,9 @@ BARRIER_LINE_WIDTH = 3          # Line width (pixels) for drawing the barrier ri
 
 # ── Barrier Interaction (how different entities interact with the barrier) ──
 # Black holes are pure rotational anchors — no barrier gravity pull, no wall denting (see
-# Barrier.apply_gravity / update_deformation). Expansion comes from merger pulses
-# (BARRIER_WAVE_PUSH); contraction comes from stars, clouds, and magnetars/neutron stars
-# denting the wall inward below. Everything still interacts through containment (enforce()).
+# Barrier.apply_gravity / update_deformation). Pulses expand the wall and nearby
+# stars, clouds, magnetars and neutron stars dent it. Vacuum drift is independent
+# of both effects. Everything still interacts through containment (enforce()).
 BARRIER_CLOUD_GRAVITY_CONSTANT = 0.3  # Outward pull of the barrier on raw (non-star) clouds — the tug-of-war: loose gas drifts toward the wall unless a black hole organizes it into an orbit first. Exempts stars (IS_STAR) entirely, so anything a hole has ignited belongs to the hole from then on, win condition for the black hole.
 MOLECULAR_CLOUD_BARRIER_DEFORM_FACTOR = 0.08   # How strongly massive clouds dent the barrier on approach. Was tuned for the recollapse era at 0.3 (a dead universe packed with evaporation clouds grinds down to its Big Crunch in ~6-7 minutes, at 6 it imploded in seconds) — lowered alongside the other deform factors, so watch Big Crunch pacing if it comes up.
 BARRIER_DEFORM_CLOUD_MASS = 24  # Mass at which a cloud starts denting the barrier. Below PROTOSTAR_THRESHOLD (28) on purpose: the deform gate used to reuse the star threshold, which made this factor dead code — anything heavy enough to dent became a star first. 24 matches the black-hole evaporation clouds ("these are heavy!"), so a dead universe full of them recollapses under its own weight toward the Big Crunch — a closed universe doing what closed universes do.
@@ -148,7 +156,7 @@ MOLECULAR_CLOUD_GROWTH_RATE = 0.06  # How fast clouds visually shrink as they ga
 MOLECULAR_CLOUD_START_MASS = 1  # Initial mass of each cloud.
 MOLECULAR_CLOUD_GRAVITY_CONSTANT = 0.0015 * GRAVITY_SCALE  # Base gravitational attraction for the diffuse cloud/star field. Weak: clouds barely self-organize — they condense onto denser objects (stars, black holes).
 STAR_GRAVITY_MULTIPLIER = 5.0   # Extra gravitational "charge" a star carries beyond its raw mass, making it a moderate condensation seed (a distinct tier between weak clouds and strong black holes).
-MOLECULAR_CLOUD_MERGE_CHANCE = 0.00005  # Probability (0-1) of two colliding clouds merging per frame. Higher = faster merging. Lowered to keep universes cloud-heavy rather than star-heavy — slows mass accumulation toward PROTOSTAR_THRESHOLD without touching that (frozen) threshold itself.
+MOLECULAR_CLOUD_MERGE_CHANCE = 0.00005  # Probability (0-1) of two colliding clouds merging per tick. Higher = faster merging. Lowered to keep universes cloud-heavy rather than star-heavy — slows mass accumulation toward PROTOSTAR_THRESHOLD without touching that (frozen) threshold itself.
 MOLECULAR_CLOUD_MAX_MASS = 48   # Maximum mass a cloud/star can reach. Caps growth.
 MOLECULAR_CLOUD_START_COLORS = [
     (140, 20, 20),   # Hydrogen - Red (H-alpha)
@@ -183,7 +191,7 @@ MOLECULAR_CLOUD_OPACITY = 128   # Maximum opacity for clouds below protostar mas
 MOLECULAR_CLOUD_MIN_OPACITY = 64  # Minimum opacity for the lightest clouds (0-255).
 
 # ── Molecular Cloud Emission (clouds shed daughter clouds) ──
-MOLECULAR_CLOUD_EMISSION_CHANCE = 0.2         # Per-frame chance for eligible clouds to emit
+MOLECULAR_CLOUD_EMISSION_CHANCE = 0.2         # Per-tick chance for eligible clouds to emit
 MOLECULAR_CLOUD_EMISSION_MIN_PARENT_MASS = 1     # Minimum parent mass to emit
 MOLECULAR_CLOUD_EMISSION_MASS_MIN = 1            # Min mass of emitted cloud
 MOLECULAR_CLOUD_EMISSION_MASS_MAX = 4            # Max mass of emitted cloud
@@ -194,7 +202,7 @@ MOLECULAR_CLOUD_EMISSION_COUNT = 10               # Max number of emissions per 
 # ── Supernova (core collapse of massive stars) ──
 # Only high-tier (massive, blue) stars — mass above BLACK_HOLE_THRESHOLD — can supernova,
 # matching the real mass cutoff (~8 solar masses) below which stars end as white dwarfs.
-MOLECULAR_CLOUD_DEFAULT_STATE_CHANCE = 0.03    # Base per-frame chance a massive star goes supernova (resets to gas + ejecta). Raised to shorten stellar lifetimes and push more mass back into the cloud population, complementing the lower merge chances.
+MOLECULAR_CLOUD_DEFAULT_STATE_CHANCE = 0.03    # Base per-tick chance a massive star goes supernova (resets to gas + ejecta). Raised to shorten stellar lifetimes and push more mass back into the cloud population, complementing the lower merge chances.
 SUPERNOVA_LIFETIME_MASS_EXPONENT = 2  # Supernova chance scales as (mass/threshold)^this: heavier stars live faster and die younger.
 SUPERNOVA_EJECTA_COUNT_BASE = 6    # Ejecta pieces from a star right at the collapse threshold.
 SUPERNOVA_EJECTA_COUNT_PER_MASS = 0.6  # Extra ejecta pieces per unit of mass above the threshold (bigger star, bigger blast).
@@ -281,7 +289,7 @@ RED_GIANT_COLOR = (255, 90, 40)   # Deep orange-red, hotter-looking than an M dw
 RED_GIANT_DRAW_SIZE = 8         # Draw size while swollen — visibly bloated past every main-sequence class.
 
 # ── Civilizations (rare Dyson-swarm dimming on stable, non-violent, metal-enriched stars) ──
-CIVILIZATION_CHANCE = 0.0001    # Per-frame chance an eligible medium-tier star develops one, at Z=0.
+CIVILIZATION_CHANCE = 0.0001    # Per-tick chance an eligible medium-tier star develops one, at Z=0.
 CIVILIZATION_Z_BOOST = 4.0      # Multiplier added at Z=1: chance scales by (1 + Z * this), so a fully enriched universe is 5x more likely.
 CIVILIZATION_DISC_COLOR = (225, 225, 235)  # Flat cold white-grey — doesn't appear elsewhere in the palette.
 CIVILIZATION_DISC_PADDING = 1   # Pixels beyond the star's own sprite radius for the opaque occluding disc.
@@ -313,7 +321,7 @@ COLLAPSE_NS_METALLICITY_BIAS = 0.15  # Added to NEUTRON_STAR_CHANCE for enriched
 # ── White Dwarfs (the quiet endpoint of most stars) ──
 # Sub-massive stars (below STAR_TIER_HIGH_MASS) don't explode: they shed a planetary nebula
 # and leave a white dwarf that cools for a long time, fades to a black dwarf, and vanishes.
-WHITE_DWARF_CHANCE = 0.006      # Base per-frame chance a sub-massive star ends its life; scaled by (mass/high-tier)^WHITE_DWARF_LIFETIME_MASS_EXPONENT so sun-like stars retire well before red dwarfs (live fast, die young — gently). Raised alongside the supernova chance for the same reason: faster stellar turnover keeps more mass cycling back through the cloud population.
+WHITE_DWARF_CHANCE = 0.006      # Base per-tick chance a sub-massive star ends its life; scaled by (mass/high-tier)^WHITE_DWARF_LIFETIME_MASS_EXPONENT so sun-like stars retire well before red dwarfs (live fast, die young — gently). Raised alongside the supernova chance for the same reason: faster stellar turnover keeps more mass cycling back through the cloud population.
 WHITE_DWARF_LIFETIME_MASS_EXPONENT = 4  # Steepness of that scaling: at 4, a sun-like star retires ~3x sooner than a red dwarf.
 WHITE_DWARF_MASS_FRACTION = 0.5 # Fraction of the star's mass kept by the white dwarf; the rest blows off as the nebula.
 WHITE_DWARF_GRAVITY_CONSTANT = 1 * GRAVITY_SCALE  # Gravitational pull on clouds. Weaker than a neutron star's — dense, but not exotic-matter dense.
@@ -331,7 +339,7 @@ TYPE_IA_EJECTA_SPREAD = 30      # Max spawn radius (pixels) of Type Ia ejecta.
 
 # ── Black Holes ──
 BLACK_HOLE_THRESHOLD = 42       # Mass above which a star can collapse (kept equal to STAR_TIER_HIGH_MASS: only blue giants die violently).
-BLACK_HOLE_CHANCE = 0.0008      # Base per-frame collapse probability AT the threshold; scales as (mass/threshold)^COLLAPSE_MASS_EXPONENT. Very rare.
+BLACK_HOLE_CHANCE = 0.0008      # Base per-tick collapse probability AT the threshold; scales as (mass/threshold)^COLLAPSE_MASS_EXPONENT. Very rare.
 BLACK_HOLE_MAX_COUNT = 5        # Hard cap on coexisting black holes. Keeps holes sparse (so disks can swirl without being flung) while leaving formation frequent enough to drive the cloud matter cycle. Stars that would collapse past the cap stay stars (and supernova instead); heavy kilonova remnants past the cap leave magnetars instead.
 
 # ── Multiverse (each black-hole birth opens a new universe outside the current ones) ──
@@ -346,10 +354,20 @@ UNIVERSE_SPAWN_GAP = 4          # Minimum gap (pixels) between a newly spawned b
 UNIVERSE_MUTATION_SCALE = 0.03  # σ of the log-normal drift applied to each local dial per generation. Small on purpose: the dynamics is threshold-dense and big jumps fall off bifurcation cliffs.
 UNIVERSE_DIAL_MIN = 0.5         # Hard floor for any local-physics multiplier, however many generations drift accumulates.
 UNIVERSE_DIAL_MAX = 2.0         # Hard ceiling for any local-physics multiplier.
+
+# Vacuum sectors in increasing energy order. The root starts neutral. These are
+# simulation choices using the radial potential in sim/compactification.py.
+VACUUM_ROOT_SECTOR = 0           # -1 contracts, 0 is neutral, 1 expands, 2 expands faster.
+VACUUM_FLUX = {-1: 79632, 0: 79800, 1: 79968, 2: 80400}  # Discrete flux g in steps of eight.
+VACUUM_MUTATION_CHANCE = 0.15   # Chance per rip to move to a neighbouring sector.
+VACUUM_DRIFT_SPEED = 0.18       # px/s of steady radial drift for sector +1. Gas follows the expansion.
+VACUUM_DRIFT_EXPONENT = 2.0     # Amplify strongly positive expansion relative to the mild sectors.
+VACUUM_DECAY_RATE = 1 / 600     # Neutral decay hazard per physics second. Zero turns off nucleation.
+VACUUM_FRONT_SPEED = 85.0       # px/s, independent of display time and of the cosmic year counter.
 DARK_FLOW_RATE = 0.01           # Per-second rate at which every universe drifts toward the multiverse's mass-weighted centroid (exponential approach, ~100 s time constant). The cause of the drift lies outside any universe's own boundary — that's the point.
 UNIVERSE_COLLAPSE_RADIUS = 8    # Mean barrier radius (pixels) below which a universe dies in a Big Crunch, taking everything inside with it. Half the natal radius (BARRIER_INITIAL_SIZE/2 = 16): a latched magnetar squeezes TO natal size and can't crunch a universe alone — sustained grinding (contact denting, mass loading) must finish the job.
 BARRIER_REPULSION_RATE = 15.0   # Per-second rate at which overlapping universes are separated/flattened. Higher = firmer (less overlap).
-BARRIER_RESOLVE_ITERATIONS = 4  # Relaxation passes per frame for barrier contact. More = better convergence when many universes are packed together (prevents residual overlap).
+BARRIER_RESOLVE_ITERATIONS = 4  # Relaxation passes per tick for barrier contact. More = better convergence when many universes are packed together (prevents residual overlap).
 BARRIER_CONTACT_DEFORM = 0.4    # How strongly barriers flatten each other where they press together — the primary no-overlap mechanism at contact. Higher = deeper flattening.
 BARRIER_SEPARATION_SHARE = 0.15  # Of the penetration when two barriers press, this fraction is resolved by pushing them apart; the rest by flattening (denting) the contact faces. Low = balloon-like (they stay in contact and visibly flatten rather than shoving apart).
 MULTIVERSE_RENDER_MAX = 5000    # Max pixels per side of the off-screen surface used to draw the whole multiverse before scaling to the window.
@@ -461,7 +479,7 @@ MAGNETAR_MAGNETIC_CONSTANT = 3.5 * GRAVITY_SCALE  # Magnetic pull on ferromagnet
 MAGNETAR_FIELD_RADIUS = 120     # Reach (pixels) of the magnetic pull.
 MAGNETAR_FIELD_LIFETIME = 15.0  # Seconds before the field dies and the magnetar settles into a plain neutron star.
 MAGNETAR_DECAY_RATE = 1         # Mass lost per second. Slower than NS decay so it survives long enough to settle.
-MAGNETAR_FLARE_CHANCE = 0.003   # Per-frame chance of a giant flare (outward pulse via the BH-merger pulse machinery).
+MAGNETAR_FLARE_CHANCE = 0.003   # Per-tick chance of a giant flare (outward pulse via the BH-merger pulse machinery).
 MAGNETAR_FLARE_ENERGY = 25      # Flare pulse energy budget (same units as BH-merger consumed mass).
 MAGNETAR_FLARE_MASS_COST = 2    # Mass the magnetar loses per giant flare.
 MAGNETAR_RADIUS = 3             # Visual core radius in pixels (larger than a plain neutron star).
@@ -502,7 +520,7 @@ HEAT_DEATH_Z = 0.9              # A universe that dies above this Z earns the he
 # more likely to merge/collapse while the shock lasts — the real mechanism by which star
 # formation propagates in waves through galaxies.
 SHOCK_DURATION = 1.5           # Seconds a cloud stays "shocked" after a wavefront passes it.
-SHOCK_MERGE_CHANCE = 0.012       # Merge probability per frame for overlapping SHOCKED cloud pairs (vs the base rate above). Lowered alongside the base rate — shockwaves are a bigger share of star-forming mergers than steady-state clumping.
+SHOCK_MERGE_CHANCE = 0.012       # Merge probability per tick for overlapping SHOCKED cloud pairs (vs the base rate above). Lowered alongside the base rate — shockwaves are a bigger share of star-forming mergers than steady-state clumping.
 
 # ── Pulse Rendering ──
 PULSE_RENDER_POINT_COUNT = 64   # Number of polygon vertices used to draw each pulse ring.

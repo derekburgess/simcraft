@@ -1,7 +1,7 @@
 """Per-frame simulation step and multiverse mechanics.
 
-Frame order per universe (matches the historical update_simulation_state exactly):
-  barrier deformation → cloud gravity → collisions/entity updates/events → barrier
+Tick order per universe:
+  barrier deformation → vacuum drift → cloud gravity → collisions/entity updates/events → barrier
   gravity+containment → tracer spin → merger pulses → black-hole pass (attract/decay/rip/
   evaporate) → neutron-star pass (gravity/pulses/spin-down/decay) → magnetar pass (gravity/
   magnetism/flares/field decay→settle into NS) → white-dwarf pass (cooling/Type Ia) →
@@ -18,9 +18,11 @@ import numpy as np
 from sim.config import *
 from sim.fields import CloudField, pick_element, blend_abundance
 from sim.barrier import Barrier
-from sim.entities import BlackHole, NeutronStar, Magnetar, WhiteDwarf
+from sim.vacuum import Vacuum
+from sim.entities import BlackHole, NeutronStar, Magnetar, WhiteDwarf, push_pulse_clouds
 from sim.rng import EntropyPool
 from sim import gravity
+from sim import merge_candidates
 
 try:
     from sim import fastphysics as _fastphysics  # compiled hot loops (build: python setup_fastphysics.py build_ext --inplace)
@@ -64,7 +66,12 @@ class Universe:
         self.pending_rip_bhs = []  # black holes in this universe that reached rip mass this step
         self.metallicity = 0.0  # Z in [0,1]: chemical age, ratcheted up by enrichment events
         self.local = LocalPhysics()  # this universe's own constants (mutated at rip, see class)
+        self.vacuum = Vacuum()
         self.event_log = []     # astrophysical events this step, drained into the HUD ticker
+
+    def has_matter(self):
+        return bool(self.clouds.n or self.black_holes or self.neutron_stars
+                    or self.magnetars or self.white_dwarfs)
 
     def star_formation_efficiency(self):
         """Quenching: merge chances scale by (1-Z)^exponent, so the metallicity ratchet
@@ -114,7 +121,7 @@ def _spawn_size(mass):
 
 
 def handle_collisions(universe):
-    """Cloud-cloud merge pass. The compiled path reads/writes the field arrays directly.
+    """Cloud-cloud merge pass. Visit successful random trials in pair order.
     The merge chance carries this universe's fusion dial and its quenching factor."""
     clouds = universe.clouds
     n = clouds.n
@@ -123,14 +130,7 @@ def handle_collisions(universe):
     merge_chance = (MOLECULAR_CLOUD_MERGE_CHANCE * universe.local.fusion
                     * universe.star_formation_efficiency())
     removed = np.zeros(n, dtype=np.uint8)
-    if _fastphysics is not None:
-        _fastphysics.collide(clouds.X, clouds.Y, clouds.SIZE, clouds.M, clouds.VX, clouds.VY,
-                             clouds.ELEM, removed, n,
-                             merge_chance, PROTOSTAR_THRESHOLD, MOLECULAR_CLOUD_MAX_MASS,
-                             MOLECULAR_CLOUD_START_SIZE, MOLECULAR_CLOUD_MIN_SIZE,
-                             MOLECULAR_CLOUD_START_MASS, MOLECULAR_CLOUD_GROWTH_RATE)
-    else:
-        _collide_python(clouds, removed, n, merge_chance)
+    merge_candidates.merge(clouds, removed, merge_chance)
     if removed.any():
         clouds.keep(removed == 0)
 
@@ -169,7 +169,8 @@ def _triggered_mergers(universe):
     """Shock-triggered star formation: clouds a wavefront just compressed (shock timer > 0)
     merge at a much higher rate than the ambient pass — supernova shocks beget the next
     generation of stars. Same overlap/element rules as the base collide, boosted chance,
-    restricted to shocked-shocked pairs (a small set, so the scalar pair loop stays cheap)."""
+    restricted to shocked-shocked pairs. Sparse successful trials avoid the full
+    pair scan during wave storms."""
     clouds = universe.clouds
     n = clouds.n
     if n < 2:
@@ -178,17 +179,9 @@ def _triggered_mergers(universe):
     if len(shocked) < 2:
         return
     merge_chance = SHOCK_MERGE_CHANCE * universe.local.fusion * universe.star_formation_efficiency()
-    if _fastphysics is not None and hasattr(_fastphysics, 'collide_shocked'):
-        # Compiled path: same upper-triangle/one-roll-per-pair statistics as the loop below,
-        # which stays as the semantic reference. Sustained pulse activity can shock hundreds
-        # of clouds at once, and the Python pair loop was the multiverse frame-time leader.
+    if len(shocked) > 24:
         removed_u8 = np.zeros(n, dtype=np.uint8)
-        _fastphysics.collide_shocked(
-            np.ascontiguousarray(shocked), clouds.X, clouds.Y, clouds.SIZE, clouds.M,
-            clouds.VX, clouds.VY, clouds.ELEM, removed_u8, len(shocked),
-            merge_chance, PROTOSTAR_THRESHOLD, MOLECULAR_CLOUD_MAX_MASS,
-            MOLECULAR_CLOUD_START_SIZE, MOLECULAR_CLOUD_MIN_SIZE,
-            MOLECULAR_CLOUD_START_MASS, MOLECULAR_CLOUD_GROWTH_RATE)
+        merge_candidates.merge(clouds, removed_u8, merge_chance, shocked)
         if removed_u8.any():
             clouds.keep(removed_u8 == 0)
         return
@@ -278,14 +271,18 @@ def update_entities(universe, delta_time):
                 # A small fraction of neutron-star births come out as magnetars, so the
                 # black-hole formation rate (which drives the matter cycle) is untouched.
                 if random.random() < MAGNETAR_CHANCE:
-                    universe.magnetars.append(Magnetar(clouds.x[k], clouds.y[k], mass[k]))
+                    remnant = Magnetar(clouds.x[k], clouds.y[k], mass[k])
+                    universe.magnetars.append(remnant)
                     universe.event_log.append(f"CORE COLLAPSE — {star_class_name(mass[k], elem[k])} collapses; a magnetar is born")
                 else:
-                    universe.neutron_stars.append(NeutronStar(clouds.x[k], clouds.y[k], mass[k]))
+                    remnant = NeutronStar(clouds.x[k], clouds.y[k], mass[k])
+                    universe.neutron_stars.append(remnant)
                     universe.event_log.append(f"CORE COLLAPSE — {star_class_name(mass[k], elem[k])} collapses; a pulsar is born")
             else:
-                universe.black_holes.append(BlackHole(clouds.x[k], clouds.y[k], mass[k]))
+                remnant = BlackHole(clouds.x[k], clouds.y[k], mass[k])
+                universe.black_holes.append(remnant)
                 universe.event_log.append(f"CORE COLLAPSE — {star_class_name(mass[k], elem[k])} implodes into a black hole")
+            remnant.vx, remnant.vy = clouds.vx[k], clouds.vy[k]
             to_remove[k] = True
         elif random.random() < MOLECULAR_CLOUD_DEFAULT_STATE_CHANCE * mass_ratio ** SUPERNOVA_LIFETIME_MASS_EXPONENT:
             # Core-collapse supernova: the star resets to a light gas cloud and ejects
@@ -411,16 +408,65 @@ def update_entities(universe, delta_time):
         clouds.select(order)
 
 
+class _MergerPulse(list):
+    """Keep the four pulse fields used by rendering and translation, plus wall contact history."""
+    __slots__ = ("crossed", "launch_radius")
+
+    def __init__(self, pulse, ring):
+        super().__init__(pulse)
+        self.crossed = np.zeros(ring.num_points, dtype=bool)
+        self.launch_radius = float(ring.radii.mean())
+
+    def hit_barrier(self, ring, speed, delta_time):
+        """Kick each vertex once as the wave overtakes it. Return True after the far side."""
+        x, y, radius, energy = self
+        # Integrate the force over one wave width. Geometric spreading weakens distant
+        # impacts continuously, even when an off-center burst hits a nearby wall first.
+        width = BARRIER_PULSE_WIDTH
+        impulse = BARRIER_WAVE_PUSH * (energy / BLACK_HOLE_PULSE_MASS_SCALE) * (width / speed)
+        impulse *= width / (width + self.launch_radius)
+
+        # A velocity kick v travels dt*v*d/(1-d) under the wall's per-tick damping d.
+        # Bound the settled displacement of a newborn ring even for a huge merger.
+        damping = BARRIER_DAMPING ** delta_time
+        limit = math.inf
+        if 0 < damping < 1:
+            limit = BARRIER_PULSE_MAX_FRACTION * self.launch_radius * (1 - damping) / (delta_time * damping)
+
+        offset_x, offset_y = ring.center[0] - x, ring.center[1] - y
+        if hasattr(_fastphysics, 'merger_wall'):
+            return _fastphysics.merger_wall(
+                ring.radii, ring.cos_a, ring.sin_a, ring.radii_vel, ring.flash, self.crossed.view(np.uint8),
+                offset_x, offset_y, radius, width, impulse, limit, BARRIER_PULSE_EXPANSION, BARRIER_PULSE_RIPPLE)
+
+        distance = np.hypot(offset_x + ring.radii * ring.cos_a, offset_y + ring.radii * ring.sin_a)
+        hit = ~self.crossed & (distance <= radius + 1e-9)
+        if not hit.any():
+            return False
+        self.crossed |= hit
+        ring.flash[hit] = np.maximum(ring.flash[hit], 0.9)
+        kicks = np.minimum(impulse * width / (width + distance[hit]), limit)
+
+        # Split the velocity change into a uniform expansion and a zero-mean ripple.
+        # With both multipliers at one, only the vertices touched this tick move.
+        mean = float(kicks.sum()) / ring.num_points
+        ring.radii_vel += (BARRIER_PULSE_EXPANSION - BARRIER_PULSE_RIPPLE) * mean
+        ring.radii_vel[hit] += BARRIER_PULSE_RIPPLE * kicks
+        return self.crossed.all()
+
+
 def _update_bh_pulses(universe, ring, delta_time):
     """Expanding gravitational-wave pulses from BH mergers / kilonovae: push matter in the
-    wavefront band, draining a shared per-pulse energy budget in row order (prefix-sum
-    reproduces the sequential drain exactly), then ripple the barrier."""
+    wavefront band, draining a shared per-pulse energy budget in row order, then ripple the barrier."""
     clouds = universe.clouds
     pulses_to_remove = []
+    speed = NEUTRON_STAR_RIPPLE_SPEED * BLACK_HOLE_PULSE_SPEED_MULTIPLIER
     for i, pulse in enumerate(universe.black_hole_pulses):
+        if not isinstance(pulse, _MergerPulse):
+            pulse = universe.black_hole_pulses[i] = _MergerPulse(pulse, ring)
         x, y, radius, consumed_mass = pulse
-        new_radius = radius + (NEUTRON_STAR_RIPPLE_SPEED * delta_time * BLACK_HOLE_PULSE_SPEED_MULTIPLIER)
-        universe.black_hole_pulses[i] = [x, y, new_radius, consumed_mass]
+        new_radius = radius + speed * delta_time
+        pulse[2] = new_radius
 
         energy_budget = consumed_mass
         mass_scale = consumed_mass / BLACK_HOLE_PULSE_MASS_SCALE
@@ -428,28 +474,9 @@ def _update_bh_pulses(universe, ring, delta_time):
         bh_ew = NEUTRON_STAR_RIPPLE_EFFECT_WIDTH * 3
 
         if clouds.n and energy_budget > 0:
-            dx = clouds.X - x
-            dy = clouds.Y - y
-            dist_sq = dx * dx + dy * dy
-            r_inner = max(0, new_radius - bh_ew)
-            r_outer = new_radius + bh_ew
-            in_annulus = (dist_sq >= r_inner * r_inner) & (dist_sq <= r_outer * r_outer)
-            distance = np.sqrt(np.where(in_annulus, dist_sq, 1.0))
-            ripple = np.abs(distance - new_radius)
-            band = in_annulus & (ripple < bh_ew) & (distance > 0)
-            force = np.where(band,
-                             NEUTRON_STAR_PULSE_STRENGTH * 3 * (1.0 - ripple / bh_ew) * entity_mass_scale
-                             / ((ripple + 1) ** 1.5), 0.0)
-            spent = force * delta_time * 0.01
-            budget_before = energy_budget - (np.cumsum(spent) - spent)
-            apply = band & (budget_before > 0)
-            if apply.any():
-                push = np.where(apply, force * delta_time, 0.0)
-                clouds.VX += (dx / distance) * push
-                clouds.VY += (dy / distance) * push
-                energy_budget -= float(spent[apply].sum())
-                # Compression in the wavefront triggers star formation (see _triggered_mergers).
-                clouds.SHOCK = np.where(apply, SHOCK_DURATION, clouds.SHOCK)
+            energy_budget = push_pulse_clouds(
+                clouds, x, y, new_radius, bh_ew, NEUTRON_STAR_PULSE_STRENGTH * 3 * entity_mass_scale,
+                1.5, delta_time, energy_budget)
 
         for black_hole in universe.black_holes:
             if energy_budget <= 0:
@@ -481,29 +508,63 @@ def _update_bh_pulses(universe, ring, delta_time):
                     neutron_star.vy += (dy / distance) * force * delta_time
                     energy_budget -= force * delta_time * 0.01
 
-        universe.black_hole_pulses[i][3] = max(0, energy_budget)
-
-        # Barrier ripple where the wavefront crosses the ring.
-        cx, cy = ring.center
-        pulse_fade = max(0.0, 1.0 - new_radius / ring.rest_radius)
-        bx = cx + ring.radii * ring.cos_a
-        by = cy + ring.radii * ring.sin_a
-        hit = np.abs(np.hypot(bx - x, by - y) - new_radius) < NEUTRON_STAR_RIPPLE_EFFECT_WIDTH * 4
-        if hit.any():
-            ring.flash[hit] = np.maximum(ring.flash[hit], pulse_fade * 0.9)
-            ring.radii_vel[hit] += BARRIER_WAVE_PUSH * 2.0 * mass_scale * pulse_fade * delta_time
-
-        if new_radius > float(ring.radii.max()):
+        pulse[3] = max(0, energy_budget)
+        if pulse.hit_barrier(ring, speed, delta_time):
             pulses_to_remove.append(i)
 
-    for i in sorted(pulses_to_remove, reverse=True):
-        if i < len(universe.black_hole_pulses):
-            universe.black_hole_pulses.pop(i)
+    for i in reversed(pulses_to_remove):
+        universe.black_hole_pulses.pop(i)
+
+
+def _compact_pairs(bodies, first_dwarf, delta_time):
+    """Apply mutual gravity, then report disjoint collisions in encounter order.
+
+    Neutron stars and magnetars precede white dwarfs. Both groups gravitate
+    together, but each can merge only with members of its own group.
+    """
+    if len(bodies) < 2:
+        return (), ()
+    if hasattr(_fastphysics, 'compact_pairs'):
+        return _fastphysics.compact_pairs(
+            bodies, first_dwarf, NEUTRON_STAR_GRAVITY_CONSTANT, delta_time,
+            KILONOVA_COLLISION_DISTANCE, TYPE_IA_COLLISION_DISTANCE)
+
+    matched = set()
+    dwarfs, neutron_stars = [], []
+    for i in range(len(bodies)):
+        a = bodies[i]
+        for j in range(i + 1, len(bodies)):
+            b = bodies[j]
+            dx = b.x - a.x
+            dy = b.y - a.y
+            separation = math.hypot(dx, dy)
+            distance = max(separation, 1)
+            force = NEUTRON_STAR_GRAVITY_CONSTANT * (a.mass * b.mass) / (distance ** 2)
+            # Newton's 3rd law: equal and opposite impulse, each side's velocity change is that
+            # impulse over its own mass (not the same raw kick applied to both regardless of mass).
+            ux, uy = dx / distance, dy / distance
+            impulse = force * delta_time
+            a.vx += ux * impulse / a.mass
+            a.vy += uy * impulse / a.mass
+            b.vx -= ux * impulse / b.mass
+            b.vy -= uy * impulse / b.mass
+
+            if i in matched or j in matched:
+                continue
+            if i >= first_dwarf and separation < TYPE_IA_COLLISION_DISTANCE:
+                dwarfs.append((a, b))
+            elif j < first_dwarf and separation < KILONOVA_COLLISION_DISTANCE:
+                neutron_stars.append((a, b))
+            else:
+                continue
+            matched.update((i, j))
+    return dwarfs, neutron_stars
 
 
 def step(universe, ring, delta_time):
-    """One physics step for one universe (the old update_simulation_state)."""
+    """Advance one universe after its wall deformation step."""
     clouds = universe.clouds
+    universe.vacuum.advance(universe, delta_time)
 
     # Cloud/star mutual gravity (backend-dispatched: GPU / Barnes-Hut / brute / local).
     # Force is linear in G, so this universe's local gravity dial scales the summed output —
@@ -613,109 +674,66 @@ def step(universe, ring, delta_time):
             ns_to_remove.add(wd)
             universe.event_log.append("BLACK DWARF — a white dwarf finishes cooling, fades from view")
 
-    # ── Mutual gravity: neutron stars, magnetars, and white dwarfs ──
-    # Each of these previously only felt clouds and black holes — nothing pulled two of them
-    # toward EACH OTHER, so kilonovae (NS-NS) and Type Ia (WD-WD) relied entirely on positional
-    # coincidence. Black holes are untouched here — their relationships with these types (and
-    # with each other) already exist and are tuned elsewhere.
-    small_bodies = [b for b in (*universe.neutron_stars, *universe.magnetars, *universe.white_dwarfs)
-                    if b not in ns_to_remove]
-    for i in range(len(small_bodies)):
-        a = small_bodies[i]
-        for j in range(i + 1, len(small_bodies)):
-            b = small_bodies[j]
-            dx = b.x - a.x
-            dy = b.y - a.y
-            distance = max(math.hypot(dx, dy), 1)
-            force = NEUTRON_STAR_GRAVITY_CONSTANT * (a.mass * b.mass) / (distance ** 2)
-            # Newton's 3rd law: equal and opposite impulse, each side's velocity change is that
-            # impulse over its own mass (not the same raw kick applied to both regardless of mass).
-            ux, uy = dx / distance, dy / distance
-            impulse = force * delta_time
-            a.vx += ux * impulse / a.mass
-            a.vy += uy * impulse / a.mass
-            b.vx -= ux * impulse / b.mass
-            b.vy -= uy * impulse / b.mass
+    # All mutual gravity kicks precede the Type Ia and kilonova events.
+    bodies = [ns for ns in (*universe.neutron_stars, *universe.magnetars) if ns not in ns_to_remove]
+    first_dwarf = len(bodies)
+    bodies.extend(wd for wd in universe.white_dwarfs if wd not in ns_to_remove)
+    dwarf_pairs, ns_pairs = _compact_pairs(bodies, first_dwarf, delta_time)
+    for wd_a, wd_b in dwarf_pairs:
+        ns_to_remove.add(wd_a)
+        ns_to_remove.add(wd_b)
+        cx = (wd_a.x + wd_b.x) / 2
+        cy = (wd_a.y + wd_b.y) / 2
+        for _ in range(TYPE_IA_EJECTA_COUNT):
+            offset_angle = random.uniform(0, 2 * math.pi)
+            offset_dist = random.uniform(5, TYPE_IA_EJECTA_SPREAD)
+            ex = cx + offset_dist * math.cos(offset_angle)
+            ey = cy + offset_dist * math.sin(offset_angle)
+            emass = random.uniform(MOLECULAR_CLOUD_START_MASS, PROTOSTAR_THRESHOLD * SUPERNOVA_EJECTA_MAX_MASS_FRACTION)
+            child_elem = pick_element(TYPE_IA_ELEMENTAL_ABUNDANCE)
+            spawns.append((ex, ey, emass, child_elem,
+                           math.cos(offset_angle) * offset_dist * 0.5,
+                           math.sin(offset_angle) * offset_dist * 0.5))
+        universe.black_hole_pulses.append([cx, cy, 0, wd_a.mass + wd_b.mass])
+        universe.metallicity = min(1.0, universe.metallicity + METALLICITY_PER_TYPE_IA)
+        universe.event_log.append("SUPERNOVA (TYPE IA) — white dwarfs detonate, forging iron")
 
-    alive_wd = [wd for wd in universe.white_dwarfs if wd not in ns_to_remove]
-    for i in range(len(alive_wd)):
-        if alive_wd[i] in ns_to_remove:
-            continue
-        for j in range(i + 1, len(alive_wd)):
-            if alive_wd[j] in ns_to_remove:
-                continue
-            wd_a, wd_b = alive_wd[i], alive_wd[j]
-            if math.hypot(wd_a.x - wd_b.x, wd_a.y - wd_b.y) < TYPE_IA_COLLISION_DISTANCE:
-                ns_to_remove.add(wd_a)
-                ns_to_remove.add(wd_b)
-                cx = (wd_a.x + wd_b.x) / 2
-                cy = (wd_a.y + wd_b.y) / 2
-                for _ in range(TYPE_IA_EJECTA_COUNT):
-                    offset_angle = random.uniform(0, 2 * math.pi)
-                    offset_dist = random.uniform(5, TYPE_IA_EJECTA_SPREAD)
-                    ex = cx + offset_dist * math.cos(offset_angle)
-                    ey = cy + offset_dist * math.sin(offset_angle)
-                    emass = random.uniform(MOLECULAR_CLOUD_START_MASS, PROTOSTAR_THRESHOLD * SUPERNOVA_EJECTA_MAX_MASS_FRACTION)
-                    child_elem = pick_element(TYPE_IA_ELEMENTAL_ABUNDANCE)
-                    spawns.append((ex, ey, emass, child_elem,
-                                   math.cos(offset_angle) * offset_dist * 0.5,
-                                   math.sin(offset_angle) * offset_dist * 0.5))
-                universe.black_hole_pulses.append([cx, cy, 0, wd_a.mass + wd_b.mass])
-                universe.metallicity = min(1.0, universe.metallicity + METALLICITY_PER_TYPE_IA)
-                universe.event_log.append("SUPERNOVA (TYPE IA) — white dwarfs detonate, forging iron")
-                break
-
-    # NS-NS Kilonova mergers (magnetars merge like any neutron star)
-    alive_ns = [ns for ns in (*universe.neutron_stars, *universe.magnetars) if ns not in ns_to_remove]
-    merged_ns = set()
-    for i in range(len(alive_ns)):
-        if alive_ns[i] in merged_ns:
-            continue
-        for j in range(i + 1, len(alive_ns)):
-            if alive_ns[j] in merged_ns:
-                continue
-            dx = alive_ns[i].x - alive_ns[j].x
-            dy = alive_ns[i].y - alive_ns[j].y
-            if math.hypot(dx, dy) < KILONOVA_COLLISION_DISTANCE:
-                ns_a, ns_b = alive_ns[i], alive_ns[j]
-                merged_ns.add(ns_a)
-                merged_ns.add(ns_b)
-                ns_to_remove.add(ns_a)
-                ns_to_remove.add(ns_b)
-                cx = (ns_a.x + ns_b.x) / 2
-                cy = (ns_a.y + ns_b.y) / 2
-                combined_mass = ns_a.mass + ns_b.mass
-                for _ in range(KILONOVA_EJECTA_COUNT):
-                    offset_angle = random.uniform(0, 2 * math.pi)
-                    offset_dist = random.uniform(5, KILONOVA_EJECTA_SPREAD)
-                    ex = cx + offset_dist * math.cos(offset_angle)
-                    ey = cy + offset_dist * math.sin(offset_angle)
-                    emass = random.uniform(MOLECULAR_CLOUD_START_MASS, PROTOSTAR_THRESHOLD * SUPERNOVA_EJECTA_MAX_MASS_FRACTION)
-                    child_elem = pick_element(KILONOVA_ELEMENTAL_ABUNDANCE)
-                    spawns.append((ex, ey, emass, child_elem,
-                                   math.cos(offset_angle) * offset_dist * 0.5,
-                                   math.sin(offset_angle) * offset_dist * 0.5))
-                universe.black_hole_pulses.append([cx, cy, 0, combined_mass])
-                universe.metallicity = min(1.0, universe.metallicity + METALLICITY_PER_KILONOVA)
-                # The remnant depends on the combined mass (the GW170817 lesson): light pairs
-                # leave a hypermassive magnetar, heavy pairs collapse straight to a black hole
-                # — unless the hole cap is full, in which case the merger leaves a magnetar
-                # too (the same cap the core-collapse path obeys; without this check kilonova
-                # remnants would quietly break BLACK_HOLE_MAX_COUNT's "hard cap" promise).
-                rem_vx = (ns_a.mass * ns_a.vx + ns_b.mass * ns_b.vx) / combined_mass
-                rem_vy = (ns_a.mass * ns_a.vy + ns_b.mass * ns_b.vy) / combined_mass
-                if (combined_mass < KILONOVA_MAGNETAR_REMNANT_MAX
-                        or len(universe.black_holes) >= BLACK_HOLE_MAX_COUNT):
-                    remnant = Magnetar(cx, cy, combined_mass)
-                    remnant.vx, remnant.vy = rem_vx, rem_vy
-                    universe.magnetars.append(remnant)
-                    universe.event_log.append("KILONOVA — neutron stars merge; gold forged, magnetar left")
-                else:
-                    new_bh = BlackHole(cx, cy, combined_mass)
-                    new_bh.vx, new_bh.vy = rem_vx, rem_vy
-                    universe.black_holes.append(new_bh)
-                    universe.event_log.append("KILONOVA — neutron stars merge; gold forged, black hole left")
-                break
+    for ns_a, ns_b in ns_pairs:
+        ns_to_remove.add(ns_a)
+        ns_to_remove.add(ns_b)
+        cx = (ns_a.x + ns_b.x) / 2
+        cy = (ns_a.y + ns_b.y) / 2
+        combined_mass = ns_a.mass + ns_b.mass
+        for _ in range(KILONOVA_EJECTA_COUNT):
+            offset_angle = random.uniform(0, 2 * math.pi)
+            offset_dist = random.uniform(5, KILONOVA_EJECTA_SPREAD)
+            ex = cx + offset_dist * math.cos(offset_angle)
+            ey = cy + offset_dist * math.sin(offset_angle)
+            emass = random.uniform(MOLECULAR_CLOUD_START_MASS, PROTOSTAR_THRESHOLD * SUPERNOVA_EJECTA_MAX_MASS_FRACTION)
+            child_elem = pick_element(KILONOVA_ELEMENTAL_ABUNDANCE)
+            spawns.append((ex, ey, emass, child_elem,
+                           math.cos(offset_angle) * offset_dist * 0.5,
+                           math.sin(offset_angle) * offset_dist * 0.5))
+        universe.black_hole_pulses.append([cx, cy, 0, combined_mass])
+        universe.metallicity = min(1.0, universe.metallicity + METALLICITY_PER_KILONOVA)
+        # The remnant depends on the combined mass (the GW170817 lesson): light pairs
+        # leave a hypermassive magnetar, heavy pairs collapse straight to a black hole
+        # — unless the hole cap is full, in which case the merger leaves a magnetar
+        # too (the same cap the core-collapse path obeys; without this check kilonova
+        # remnants would quietly break BLACK_HOLE_MAX_COUNT's "hard cap" promise).
+        rem_vx = (ns_a.mass * ns_a.vx + ns_b.mass * ns_b.vx) / combined_mass
+        rem_vy = (ns_a.mass * ns_a.vy + ns_b.mass * ns_b.vy) / combined_mass
+        if (combined_mass < KILONOVA_MAGNETAR_REMNANT_MAX
+                or len(universe.black_holes) >= BLACK_HOLE_MAX_COUNT):
+            remnant = Magnetar(cx, cy, combined_mass)
+            remnant.vx, remnant.vy = rem_vx, rem_vy
+            universe.magnetars.append(remnant)
+            universe.event_log.append("KILONOVA — neutron stars merge; gold forged, magnetar left")
+        else:
+            new_bh = BlackHole(cx, cy, combined_mass)
+            new_bh.vx, new_bh.vy = rem_vx, rem_vy
+            universe.black_holes.append(new_bh)
+            universe.event_log.append("KILONOVA — neutron stars merge; gold forged, black hole left")
 
     # ── Removals, wormhole streams, event spawns ──
     if stream_moves:
@@ -838,7 +856,7 @@ def _find_spawn_center(state, new_radius, source=None, bh=None):
     return (x, y)  # fallback: accept the last candidate even if tight
 
 
-def _rip_universe(source, center):
+def _rip_universe(source, center, birth_site=None):
     """Rip open a new universe by pulling a chunk of the SOURCE universe's clouds through into
     it, keeping the multiverse's total entity count bounded."""
     cx, cy = center
@@ -848,6 +866,7 @@ def _rip_universe(source, center):
     # and the parent's physics, with a small mutation (see LocalPhysics: heredity + variation).
     new_u.metallicity = source.metallicity
     new_u.local = source.local.mutated()
+    new_u.vacuum = source.vacuum.offspring(*(birth_site or source.barrier.center))
     clouds = source.clouds
     move_count = int(clouds.n * UNIVERSE_RIP_TRANSFER_FRACTION)
     if move_count <= 0:
@@ -880,12 +899,12 @@ def process_universe_spawns(state):
                 continue
             if len(state.universes) >= UNIVERSE_MAX_COUNT:
                 break
-            child = _rip_universe(src, _find_spawn_center(state, new_radius, src, bh))
+            child = _rip_universe(src, _find_spawn_center(state, new_radius, src, bh), (bh.x, bh.y))
             bh.child_universe = child
             state.universes.append(child)
             src.event_log.append(
-                f"SPACETIME RIP — a child universe opens; its constants drift "
-                f"(G x{child.local.g:.2f}, fusion x{child.local.fusion:.2f}, collapse x{child.local.collapse:.2f})")
+                f"SPACETIME RIP — child universe opens ({child.vacuum.label} vacuum, "
+                f"G x{child.local.g:.2f}, fusion x{child.local.fusion:.2f}, collapse x{child.local.collapse:.2f})")
 
 
 def _translate_universe(u, dx, dy):
@@ -903,6 +922,10 @@ def _translate_universe(u, dx, dy):
     for p in u.black_hole_pulses:
         p[0] += dx
         p[1] += dy
+    front = u.vacuum.front
+    if front is not None:
+        front.x += dx
+        front.y += dy
 
 
 def _dent_barrier_toward(barrier, tx, ty, amount):
@@ -984,11 +1007,6 @@ def apply_dark_flow(state, delta_time):
         _translate_universe(u, (cx - ux) * pull, (cy - uy) * pull)
 
 
-def _universe_alive(universe):
-    return bool(universe.clouds.n or universe.black_holes or universe.neutron_stars
-                or universe.magnetars or universe.white_dwarfs)
-
-
 def _universe_fate(universe):
     """None while living; otherwise which of the three deaths this universe has met.
     Contraction is a terminal fate, not a resting state: a barrier ground down below
@@ -996,37 +1014,34 @@ def _universe_fate(universe):
     including a hovering near-max black hole, which closes the old absorbing end-state."""
     if float(universe.barrier.radii.mean()) < UNIVERSE_COLLAPSE_RADIUS:
         return "crunch"
-    if not _universe_alive(universe):
+    if not universe.has_matter():
         return "heat" if universe.metallicity >= HEAT_DEATH_Z else "lost"
     return None
 
 
 def reap_dead_universes(state):
-    """Remove universes that met a fate — crunched, emptied young (lost), or emptied
-    chemically complete (heat death) — passing their final events plus an epitaph to a
-    surviving universe's log so the ticker still tells their ending. The last universe is
-    never reaped: multiverse-wide heat death lingers and resets in the main loop, as before."""
-    if len(state.universes) < 2:
+    """Keep the last empty ring during heat death. A final crunch instead
+    removes the ring and returns its events for the ticker during the reset delay."""
+    if len(state.universes) == 1 and _universe_fate(state.universes[0]) != "crunch":
         return
     fates = [(u, _universe_fate(u)) for u in state.universes]
     dead = [(u, f) for u, f in fates if f is not None]
     if not dead:
         return
     state.universes = [u for u, f in fates if f is None]
-    if not state.universes:
-        return  # everything ended at once; the main loop's heat-death reset takes it from here
-    keeper = state.universes[0]
+    events = state.universes[0].event_log if state.universes else []
     for u, f in dead:
-        keeper.event_log.extend(u.event_log)
+        events.extend(u.event_log)
         if f == "crunch":
-            keeper.event_log.append(
-                f"BIG CRUNCH — a universe contracts to a point; nothing gets out (Z {u.metallicity:.2f})")
+            events.append(f"BIG CRUNCH — {u.vacuum.label} vacuum (Z {u.metallicity:.2f})")
         elif f == "heat":
-            keeper.event_log.append(
+            events.append(
                 f"HEAT DEATH — a universe completes its chemistry (Z {u.metallicity:.2f}) and goes dark")
         else:
-            keeper.event_log.append(
+            events.append(
                 f"UNIVERSE LOST — the last of its matter is gone (Z {u.metallicity:.2f})")
+    if not state.universes:
+        return events
 
 
 def enforce_total_cloud_cap(state):

@@ -1,6 +1,5 @@
 /build
 /Simcraft.egg-info
-/sim/__pycache__
-/analysis/__pycache__
+__pycache__/
 .claude
 *.so

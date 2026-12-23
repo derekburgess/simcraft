@@ -6,6 +6,10 @@ import math
 import random
 
 import numpy as np
+try:
+    from sim import fastphysics as _fastphysics
+except ImportError:
+    _fastphysics = None
 
 from sim.config import *
 
@@ -18,19 +22,16 @@ def generate_unique_id():
     return entity_id_counter
 
 
-def check_swept_collision(entity, target_x, target_y, target_radius, delta_time):
-    """Scalar swept-capture check (used for neutron stars; the cloud version is vectorized)."""
-    dx = entity.vx * delta_time
-    dy = entity.vy * delta_time
-    move_dist_sq = dx * dx + dy * dy
-    if move_dist_sq < 0.01:
-        return False
-    fx = target_x - entity.x
-    fy = target_y - entity.y
-    t = max(0.0, min(1.0, (fx * dx + fy * dy) / move_dist_sq))
-    closest_x = entity.x + t * dx
-    closest_y = entity.y + t * dy
-    return (target_x - closest_x) ** 2 + (target_y - closest_y) ** 2 < target_radius * target_radius
+def check_swept_collision(entity, target_x, target_y, target_radius, delta_time,
+                          target_vx=0.0, target_vy=0.0):
+    """Does the relative path enter the target circle during this step?"""
+    dx = target_x - entity.x
+    dy = target_y - entity.y
+    mx = (entity.vx - target_vx) * delta_time
+    my = (entity.vy - target_vy) * delta_time
+    move2 = mx * mx + my * my
+    t = max(0.0, min(1.0, (dx * mx + dy * my) / move2)) if move2 else 0.0
+    return (dx - t * mx) ** 2 + (dy - t * my) ** 2 < target_radius ** 2
 
 
 class BlackHole:
@@ -69,7 +70,9 @@ class BlackHole:
 
                 other_capture = max(BLACK_HOLE_MIN_CAPTURE_RADIUS, black_hole.border_radius * BLACK_HOLE_EVENT_HORIZON_FACTOR)
                 merge_distance = capture_radius + other_capture
-                if self.mass >= black_hole.mass and distance < merge_distance and (self.mass > black_hole.mass or self.id > black_hole.id):
+                if ((self.mass, self.id) > (black_hole.mass, black_hole.id)
+                        and check_swept_collision(black_hole, self.x, self.y, merge_distance,
+                                                  delta_time, self.vx, self.vy)):
                     bh_to_remove.add(black_hole)
                     # Transfer angular momentum from merger
                     rel_vx = black_hole.vx - self.vx
@@ -108,7 +111,8 @@ class BlackHole:
             dx = self.x - entity.x
             dy = self.y - entity.y
             distance = max(math.hypot(dx, dy), 1)
-            captured = distance < capture_radius or check_swept_collision(entity, self.x, self.y, capture_radius, delta_time)
+            captured = check_swept_collision(entity, self.x, self.y, capture_radius,
+                                             delta_time, self.vx, self.vy)
             if captured:
                 ns_to_remove.add(entity)
                 # Transfer angular momentum from off-center accretion
@@ -145,17 +149,23 @@ class BlackHole:
         if clouds.n == 0:
             return
         X, Y, VX, VY, M = clouds.X, clouds.Y, clouds.VX, clouds.VY, clouds.M
-        dx = self.x - X
-        dy = self.y - Y
-        dist = np.maximum(np.hypot(dx, dy), 1.0)
-        # Swept-trajectory capture (tunneling prevention), vectorized
-        mvx = VX * delta_time
-        mvy = VY * delta_time
-        move2 = mvx * mvx + mvy * mvy
-        t = np.clip((dx * mvx + dy * mvy) / np.where(move2 > 0.0, move2, 1.0), 0.0, 1.0)
-        closest2 = (dx - t * mvx) ** 2 + (dy - t * mvy) ** 2
-        swept = (move2 >= 0.01) & (closest2 < capture_radius * capture_radius)
-        captured = alive & ((dist < capture_radius) | swept)
+        compiled = _fastphysics is not None and hasattr(_fastphysics, 'black_hole_captures')
+        if compiled:
+            captured = np.empty(clouds.n, dtype=bool)
+            _fastphysics.black_hole_captures(
+                X, Y, VX, VY, alive.view(np.uint8), captured.view(np.uint8),
+                clouds.n, self.x, self.y, self.vx, self.vy, delta_time, capture_radius)
+        else:
+            dx = self.x - X
+            dy = self.y - Y
+            dist = np.maximum(np.hypot(dx, dy), 1.0)
+            # Swept-trajectory capture (tunneling prevention), vectorized
+            mvx = (VX - self.vx) * delta_time
+            mvy = (VY - self.vy) * delta_time
+            move2 = mvx * mvx + mvy * mvy
+            t = np.clip((dx * mvx + dy * mvy) / np.where(move2 > 0.0, move2, 1.0), 0.0, 1.0)
+            closest2 = (dx - t * mvx) ** 2 + (dy - t * mvy) ** 2
+            captured = alive & (closest2 < capture_radius * capture_radius)
         for k in np.nonzero(captured)[0]:
             alive[k] = False
             if self.child_universe is not None and random.random() < UNIVERSE_STREAM_FRACTION:
@@ -171,10 +181,13 @@ class BlackHole:
                 VY[k] = 0.0
                 stream_moves.append((int(k), self.child_universe))
             else:
+                offset_x = self.x - X[k]
+                offset_y = self.y - Y[k]
+                distance = max(math.hypot(offset_x, offset_y), 1.0)
                 # Transfer angular momentum from off-center accretion: L = r x p
                 rel_vx = VX[k] - self.vx
                 rel_vy = VY[k] - self.vy
-                self.angular_momentum += (dx[k] * rel_vy - dy[k] * rel_vx) * M[k]
+                self.angular_momentum += (offset_x * rel_vy - offset_y * rel_vx) * M[k]
                 # Conserve momentum during accretion
                 total_mass = self.mass + M[k]
                 if total_mass > 0:
@@ -182,9 +195,19 @@ class BlackHole:
                     self.vy = (self.mass * self.vy + M[k] * VY[k]) / total_mass
                 self.accretion_mass += M[k]
                 # Cosmetic: the flare glow points where the meal came from.
-                self.flare_dir_x += (-dx[k] / dist[k]) * M[k]
-                self.flare_dir_y += (-dy[k] / dist[k]) * M[k]
+                self.flare_dir_x += (-offset_x / distance) * M[k]
+                self.flare_dir_y += (-offset_y / distance) * M[k]
         if not alive.any():
+            return
+        if _fastphysics is not None and hasattr(_fastphysics, 'black_hole_cloud_kicks'):
+            recoil_x, recoil_y = _fastphysics.black_hole_cloud_kicks(
+                X, Y, VX, VY, M, alive.view(np.uint8), clouds.n,
+                self.x, self.y, self.vx, self.vy, self.mass, delta_time,
+                swirl_radius, self.angular_momentum, BLACK_HOLE_GRAVITY_CONSTANT,
+                BLACK_HOLE_GRAVITY_SOFTENING, BLACK_HOLE_SWIRL_FALLOFF_EXPONENT,
+                BLACK_HOLE_SWIRL_RATE, BLACK_HOLE_DISK_CIRCULARIZATION)
+            self.vx -= recoil_x
+            self.vy -= recoil_y
             return
         soft_dist = np.sqrt(dist * dist + BLACK_HOLE_GRAVITY_SOFTENING * BLACK_HOLE_GRAVITY_SOFTENING)
         # Acceleration on each cloud, independent of its own mass (equivalence principle) —
@@ -276,6 +299,35 @@ class BlackHole:
         self.border_radius = int(self.mass // BLACK_HOLE_RADIUS)
 
 
+def push_pulse_clouds(clouds, x, y, radius, width, strength, exponent, delta_time, budget=math.inf):
+    """Shock and push clouds in the wavefront. Only merger pulses have a finite budget."""
+    if hasattr(_fastphysics, 'pulse_cloud_kicks'):
+        return _fastphysics.pulse_cloud_kicks(
+            clouds.X, clouds.Y, clouds.VX, clouds.VY, clouds.SHOCK,
+            x, y, radius, width, strength, exponent, delta_time, SHOCK_DURATION, budget)
+
+    dx = clouds.X - x
+    dy = clouds.Y - y
+    distance = np.sqrt(dx * dx + dy * dy)
+    ripple = np.abs(distance - radius)
+    # An exactly coincident cloud has no outward direction. Filter it before dividing.
+    rows = np.flatnonzero((ripple < width) & (distance > 0))
+    if not rows.size:
+        return budget
+    ripple = ripple[rows]
+    kick = strength * (1.0 - ripple / width) / ((ripple + 1.0) ** exponent) * delta_time
+    if budget != math.inf:
+        # Include the cloud that exhausted the budget, then stop in row order.
+        spent = np.cumsum(kick * 0.01)
+        stop = min(np.searchsorted(spent, budget) + 1, rows.size)
+        rows, kick = rows[:stop], kick[:stop]
+        budget -= float(spent[stop - 1])
+    clouds.VX[rows] += dx[rows] / distance[rows] * kick
+    clouds.VY[rows] += dy[rows] / distance[rows] * kick
+    clouds.SHOCK[rows] = SHOCK_DURATION
+    return budget
+
+
 class NeutronStar:
     def __init__(self, x, y, mass):
         self.id = generate_unique_id()
@@ -303,30 +355,15 @@ class NeutronStar:
     def apply_gravity(self, universe, delta_time):
         clouds = universe.clouds
         if clouds.n:
-            # Same neighborhood the spatial hash gave: clouds within the 3x3 grid-cell block.
-            cell = SPATIAL_HASH_CELL_SIZE
-            ncx = int(self.x // cell)
-            ncy = int(self.y // cell)
-            ccx = np.floor(clouds.X / cell).astype(np.int64)
-            ccy = np.floor(clouds.Y / cell).astype(np.int64)
-            dx = clouds.X - self.x
-            dy = clouds.Y - self.y
-            dist_sq = dx * dx + dy * dy
-            near = (np.abs(ccx - ncx) <= 1) & (np.abs(ccy - ncy) <= 1) & (dist_sq >= 1.0)
-            if near.any():
-                d2 = np.where(near, dist_sq, 1.0)
-                distance = np.sqrt(d2)
-                # Acceleration on each cloud, independent of its own mass (equivalence
-                # principle) — self.mass cancels out of F/M, so this is just G*self.mass/d^2.
-                accel = np.where(near, NEUTRON_STAR_GRAVITY_CONSTANT * self.mass / d2, 0.0)
-                kx = (dx / distance) * accel * delta_time
-                ky = (dy / distance) * accel * delta_time
-                clouds.VX -= kx
-                clouds.VY -= ky
-                # Newton's 3rd law with inertia (same convention as BlackHole._attract_clouds):
-                # the star's own recoil uses the impulse (kick * cloud mass), not the kick itself.
-                self.vx += float((kx * clouds.M).sum()) / self.mass
-                self.vy += float((ky * clouds.M).sum()) / self.mass
+            if _fastphysics is not None and hasattr(_fastphysics, 'local_compact_gravity'):
+                rx, ry = _fastphysics.local_compact_gravity(
+                    clouds.X, clouds.Y, clouds.VX, clouds.VY, clouds.M, clouds.n,
+                    self.x, self.y, self.mass, NEUTRON_STAR_GRAVITY_CONSTANT,
+                    delta_time, SPATIAL_HASH_CELL_SIZE)
+                self.vx += rx
+                self.vy += ry
+            else:
+                self._apply_cloud_gravity_numpy(clouds, delta_time)
 
         for black_hole in universe.black_holes:
             # Second half of a double-applied pair: BlackHole.attract already pulled this star
@@ -349,6 +386,33 @@ class NeutronStar:
             black_hole.vx -= ux * impulse / black_hole.mass
             black_hole.vy -= uy * impulse / black_hole.mass
 
+    def _apply_cloud_gravity_numpy(self, clouds, delta_time):
+        # Same neighborhood the spatial hash gave: clouds within the 3x3 grid-cell block.
+        cell = SPATIAL_HASH_CELL_SIZE
+        ncx = int(self.x // cell)
+        ncy = int(self.y // cell)
+        ccx = np.floor(clouds.X / cell).astype(np.int64)
+        ccy = np.floor(clouds.Y / cell).astype(np.int64)
+        dx = clouds.X - self.x
+        dy = clouds.Y - self.y
+        dist_sq = dx * dx + dy * dy
+        near = (np.abs(ccx - ncx) <= 1) & (np.abs(ccy - ncy) <= 1) & (dist_sq >= 1.0)
+        if near.any():
+            d2 = np.where(near, dist_sq, 1.0)
+            distance = np.sqrt(d2)
+            # Acceleration on each cloud, independent of its own mass (equivalence
+            # principle) — self.mass cancels out of F/M, so this is just G*self.mass/d^2.
+            accel = np.where(near, NEUTRON_STAR_GRAVITY_CONSTANT * self.mass / d2, 0.0)
+            kx = (dx / distance) * accel * delta_time
+            ky = (dy / distance) * accel * delta_time
+            clouds.VX -= kx
+            clouds.VY -= ky
+            # Newton's 3rd law with inertia (same convention as BlackHole._attract_clouds):
+            # the star's own recoil uses the impulse (kick * cloud mass), not the kick itself.
+            self.vx += float((kx * clouds.M).sum()) / self.mass
+            self.vy += float((ky * clouds.M).sum()) / self.mass
+
+
     def update_pulse(self, universe, ring, delta_time):
         self.time_since_last_pulse += delta_time
 
@@ -369,6 +433,9 @@ class NeutronStar:
 
         clouds = universe.clouds
         pulses_to_remove = []
+        barrier_dist = None
+        if self.active_pulses:
+            wall_radius = float(ring.radii.max())
         # active_pulses holds one radius per ring: pulses stay fully visible all the way to
         # the barrier (only their physical effect fades, below), so there is no per-pulse
         # fade or age state to carry.
@@ -380,35 +447,21 @@ class NeutronStar:
             self.active_pulses[i] = new_radius
 
             # Barrier ring: flash and push the vertices the wavefront is crossing.
-            cx, cy = ring.center
-            bx = cx + ring.radii * ring.cos_a
-            by = cy + ring.radii * ring.sin_a
-            dist_to_star = np.hypot(bx - self.x, by - self.y)
-            hit = np.abs(dist_to_star - new_radius) < NEUTRON_STAR_RIPPLE_EFFECT_WIDTH * 2
-            if hit.any():
-                ring.flash[hit] = np.maximum(ring.flash[hit], effect_fade * 0.4)
-                ring.radii_vel[hit] += BARRIER_WAVE_PUSH * 0.3 * effect_fade * delta_time
+            if effect_fade > 0:
+                if barrier_dist is None:
+                    cx, cy = ring.center
+                    bx = cx + ring.radii * ring.cos_a
+                    by = cy + ring.radii * ring.sin_a
+                    barrier_dist = np.hypot(bx - self.x, by - self.y)
+                hit = np.abs(barrier_dist - new_radius) < NEUTRON_STAR_RIPPLE_EFFECT_WIDTH * 2
+                if hit.any():
+                    ring.flash[hit] = np.maximum(ring.flash[hit], effect_fade * 0.4)
+                    ring.radii_vel[hit] += BARRIER_WAVE_PUSH * 0.3 * effect_fade * delta_time
 
             # Clouds in the ripple band get pushed outward.
             if clouds.n:
-                dx = clouds.X - self.x
-                dy = clouds.Y - self.y
-                dist_sq = dx * dx + dy * dy
-                r_inner = max(0, new_radius - NEUTRON_STAR_RIPPLE_EFFECT_WIDTH)
-                r_outer = new_radius + NEUTRON_STAR_RIPPLE_EFFECT_WIDTH
-                in_annulus = (dist_sq >= r_inner * r_inner) & (dist_sq <= r_outer * r_outer)
-                if in_annulus.any():
-                    distance = np.sqrt(np.where(in_annulus, dist_sq, 1.0))
-                    ripple = np.abs(distance - new_radius)
-                    apply = in_annulus & (ripple < NEUTRON_STAR_RIPPLE_EFFECT_WIDTH) & (distance > 0)
-                    if apply.any():
-                        effect = 1.0 - ripple / NEUTRON_STAR_RIPPLE_EFFECT_WIDTH
-                        force = np.where(apply, self.pulse_strength * effect / ((ripple + 1) ** 0.8), 0.0)
-                        clouds.VX += (dx / distance) * force * delta_time
-                        clouds.VY += (dy / distance) * force * delta_time
-                        # The wavefront also compresses what it passes: mark these clouds
-                        # shocked so they merge readily (triggered star formation).
-                        clouds.SHOCK = np.where(apply, SHOCK_DURATION, clouds.SHOCK)
+                push_pulse_clouds(clouds, self.x, self.y, new_radius, NEUTRON_STAR_RIPPLE_EFFECT_WIDTH,
+                                  self.pulse_strength, 0.8, delta_time)
 
             for black_hole in universe.black_holes:
                 dx = black_hole.x - self.x
@@ -426,12 +479,11 @@ class NeutronStar:
 
             # Pulsar ripples are local: they dissipate at PULSE_RANGE (or at the wall if the
             # universe is smaller than that). Only BH merger pulses cross the whole universe.
-            if new_radius > float(ring.radii.max()) or new_radius > NEUTRON_STAR_PULSE_RANGE:
+            if new_radius > wall_radius or new_radius > NEUTRON_STAR_PULSE_RANGE:
                 pulses_to_remove.append(i)
 
-        for i in sorted(pulses_to_remove, reverse=True):
-            if i < len(self.active_pulses):
-                self.active_pulses.pop(i)
+        for i in reversed(pulses_to_remove):
+            self.active_pulses.pop(i)
 
         if (not self.is_dead and self.time_since_last_pulse >= self.pulse_rate
                 and len(self.active_pulses) < NEUTRON_STAR_PULSE_TRAIN):
@@ -541,6 +593,14 @@ class WhiteDwarf:
     def apply_gravity(self, universe, delta_time):
         clouds = universe.clouds
         if not clouds.n:
+            return
+        if _fastphysics is not None and hasattr(_fastphysics, 'local_compact_gravity'):
+            rx, ry = _fastphysics.local_compact_gravity(
+                clouds.X, clouds.Y, clouds.VX, clouds.VY, clouds.M, clouds.n,
+                self.x, self.y, self.mass, WHITE_DWARF_GRAVITY_CONSTANT,
+                delta_time, SPATIAL_HASH_CELL_SIZE)
+            self.vx += rx
+            self.vy += ry
             return
         cell = SPATIAL_HASH_CELL_SIZE
         ncx = int(self.x // cell)
