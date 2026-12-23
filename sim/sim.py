@@ -5,6 +5,7 @@ sim.physics (stepping), sim.entities / sim.barrier / sim.fields (state), sim.gra
 import math
 import subprocess
 from time import perf_counter
+
 import pygame
 
 from sim.config import *
@@ -44,7 +45,7 @@ def screen_to_world(screen_x, screen_y, zoom, view_center_x, view_center_y):
     return world_x, world_y
 
 
-def handle_input(zoom, view_center_x, view_center_y, target_zoom, target_center_x, target_center_y):
+def handle_input(zoom, view_center_x, view_center_y, target_zoom, target_center_x, target_center_y, overlay=None):
     """Wheel input adjusts the zoom/center TARGETS; the loop eases the displayed view toward
     them each frame, so rapid ticks accumulate into one continuous glide instead of hard
     cuts. The cursor's world point is computed against the CURRENT (displayed) view — the
@@ -76,6 +77,8 @@ def handle_input(zoom, view_center_x, view_center_y, target_zoom, target_center_
         if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
             if render.RNG_CELL_RECT is not None and render.RNG_CELL_RECT.collidepoint(event.pos):
                 copy_rng = True
+        if overlay is not None and not copy_rng:
+            overlay.handle(event)
         if event.type == pygame.MOUSEWHEEL:
             mouse_sx, mouse_sy = pygame.mouse.get_pos()
             world_x, world_y = screen_to_world(mouse_sx, mouse_sy, zoom, view_center_x, view_center_y)
@@ -151,8 +154,14 @@ def step_multiverse(state, ticker, delta_time):
     ticker[:] = [e for e in ticker if e[1] < UI_TICKER_LIFETIME]
 
 
-def run_simulation(screen, state):
+def run_simulation(screen, state, experiment=None):
     try:
+        from sim.hyperspace.evolution import Experiment
+        from sim.hyperspace.overlay import Overlay
+        if experiment is None:
+            experiment = Experiment('coupled')
+        overlay = Overlay()
+        experiment.attach(state)
         running = True
         clock = pygame.time.Clock()
         current_year = 0.0
@@ -186,7 +195,7 @@ def run_simulation(screen, state):
             (running, target_zoom, target_center_x, target_center_y,
              toggle_ticker, toggle_barrier, toggle_hotkeys, toggle_gravity_waves, toggle_vacuum,
              reset_requested, copy_rng) = handle_input(
-                zoom, view_center_x, view_center_y, target_zoom, target_center_x, target_center_y)
+                zoom, view_center_x, view_center_y, target_zoom, target_center_x, target_center_y, overlay)
             if not running:
                 break
 
@@ -224,9 +233,10 @@ def run_simulation(screen, state):
                 reset_reason = ("Manual reset", b'manual-reset')
             else:
                 for _ in ticks_within_frame(ticks):
-                    step_multiverse(state, ticker, physics_dt)
+                    experiment.step(state, ticker, physics_dt)
                     year_rate = min(MAX_YEAR_RATE, math.log(10) / COSMIC_DECADE_SECONDS * (current_year + 1000.0))
                     current_year += physics_dt * year_rate
+                    overlay.advance_years(state, year_rate)
                     if not state.universes or state.entity_count() == 0 or state.total_mass() <= 0:
                         heat_death_timer += physics_dt
                     else:
@@ -248,6 +258,9 @@ def run_simulation(screen, state):
                 entropy_pool = state.entropy_pool
                 entropy_pool.fold(fold_tag)
                 state = physics.initialize_state()
+                experiment.records.clear()
+                experiment.elapsed = 0.
+                experiment.attach(state)
                 state.entropy_pool = entropy_pool  # the pool remembers past universes
                 tick_remainder = 0
                 current_year = 0.0
@@ -257,7 +270,8 @@ def run_simulation(screen, state):
                 heat_death_timer = 0.0
 
             renderer.render(screen, state, zoom, view_center_x, view_center_y, show_barrier,
-                            show_gravity_waves, inspect_at=pygame.mouse.get_pos() if show_vacuum else None)
+                            show_gravity_waves, inspect_at=pygame.mouse.get_pos() if show_vacuum else None,
+                            overlay=overlay)
 
             # Fresh RNG output every frame, drawn from the running entropy pool
             # (which folds the live state continuously — no full re-serialize here).
@@ -304,7 +318,7 @@ def run_simulation(screen, state):
         pygame.quit()
 
 
-def main(initial_state=None):
+def main(initial_state=None, experiment=None):
     pygame.init()
     pygame.display.set_caption("A long time ago in a universe far, far away...")
     # RESIZABLE puts the maximize button in the title bar. Rendering happens at the window's
@@ -316,7 +330,7 @@ def main(initial_state=None):
     state = initial_state if initial_state is not None else physics.initialize_state()
 
     print("Starting simulation")
-    run_simulation(screen, state)
+    run_simulation(screen, state, experiment)
 
 
 if __name__ == "__main__":

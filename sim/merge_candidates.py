@@ -37,7 +37,7 @@ def _successful_trials(total, chance):
         offset = int(hits[-1]) + 1
 
 
-def merge(clouds, removed, chance, shocked=None):
+def merge(clouds, removed, chance, shocked=None, accept=None):
     """Mutate live cloud arrays and mark removed rows, preserving pair scan order."""
     x, y, mass, size = clouds.X, clouds.Y, clouds.M, clouds.SIZE
     vx, vy, elem = clouds.VX, clouds.VY, clouds.ELEM
@@ -57,7 +57,12 @@ def merge(clouds, removed, chance, shocked=None):
             src, dst = shocked[src], shocked[dst]
         candidate = ((np.abs(x[src] - x[dst]) <= max_size)
                      & (np.abs(y[src] - y[dst]) <= max_size))
-        for i, j in zip(src[candidate].tolist(), dst[candidate].tolist()):
+        src, dst = src[candidate], dst[candidate]
+        if accept is not None and src.size:
+            # Thin envelope trials symmetrically using both clocks.
+            keep = np.random.random(src.size) < accept(src, dst)
+            src, dst = src[keep], dst[keep]
+        for i, j in zip(src.tolist(), dst.tolist()):
             if i == j or removed[i] or removed[j]:
                 continue
             if not (mass[i] >= PROTOSTAR_THRESHOLD or mass[j] >= PROTOSTAR_THRESHOLD

@@ -52,15 +52,17 @@ https://www.bbc.com/news/science-environment-67950749
 
 ## Usage
 
+[Hyperspace](HYPERSPACE.md) runs by default in Python and both browser versions. Each universe has a local clock field that affects stellar evolution, collisions and vacuum decay. In Python and the interactive browser page, press **T** to show or hide the grids and clock panel. Left-click and right-click to place probes A and B in the nearest universe. Hiding the panel leaves the physics running.
+
 Run `python -m pip install .` then `simcraft`. From the repository root, `python -m sim.sim` runs the working copy.
 
 For development, activate the environment you use to run `simcraft` and install with `python -m pip install -e .` from the repository root. The command will then load Python edits from this checkout on restart. After changing `sim/fastphysics.pyx`, rebuild the compiled extension with `python setup_fastphysics.py build_ext --inplace`.
 
 ### Browser simulation
 
-Open [web/index.html](web/index.html) for the interactive simulation or [web/deploy.html](web/deploy.html) for the same physics with the controls hidden. Each file works offline. Press **V** in either page to inspect the nearest ring, then point or tap to select another. The interactive page also has a **Vacuum** button.
+Open [web/index.html](web/index.html) for the interactive simulation. **V** inspects the nearest ring and **T** toggles the grids and clocks. The **Vacuum** and **Clocks** buttons do the same. [web/deploy.html](web/deploy.html) always shows the grids behind the entities and has no overlays or controls. Both files work offline.
 
-Append `?preview=cosmology` to either page URL for the four-universe preview. Use `?flux=80200&inspect=1` to start in the shallowest well with the inspector open. Resets return to the usual neutral Big Bang.
+Append `?preview=cosmology` to either page URL for the four-universe preview. On the interactive page, use `?flux=80200&inspect=1` to start in the shallowest well with the inspector open. Resets return to the usual neutral Big Bang.
 
 Both pages embed the 97 wells and event settings. After changing the Python landscape or tuning the vacuum settings, run `python -m tools.sync_web_landscape` to refresh both files. Run `node --test tests/test_web.mjs` to check both simulation scripts.
 

@@ -415,12 +415,14 @@ class NeutronStar:
 
 
     def update_pulse(self, universe, ring, delta_time):
-        self.time_since_last_pulse += delta_time
+        timeline = universe.timeline
+        elapsed = timeline.at(timeline.dt, self.x, self.y) if timeline and timeline.clocked else delta_time
+        self.time_since_last_pulse += elapsed
 
         # Spin-down: rotational energy leaves with every pulse, so the period grows with age
         # (the real P–Pdot track). Past the death line the pulsar goes dark and quiet — real
         # pulsars end silent, not in an explosion.
-        self.age += delta_time
+        self.age += elapsed
         self.pulse_rate = NEUTRON_STAR_PULSE_RATE * (1.0 + self.age * NEUTRON_STAR_SPINDOWN_RATE)
         if not self.is_dead and self.pulse_rate >= NEUTRON_STAR_DEATH_LINE_PERIOD:
             self.is_dead = True
