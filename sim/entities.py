@@ -168,7 +168,8 @@ class BlackHole:
             captured = alive & (closest2 < capture_radius * capture_radius)
         for k in np.nonzero(captured)[0]:
             alive[k] = False
-            if self.child_universe is not None and random.random() < UNIVERSE_STREAM_FRACTION:
+            if (self.child_universe is not None and self.child_universe.vacuum.escape is None
+                    and random.random() < UNIVERSE_STREAM_FRACTION):
                 # Wormhole: matter falling in emerges in the child universe instead of being
                 # consumed. Position is rewritten now (the row moves to the child after the pass).
                 ccx, ccy = self.child_universe.barrier.center

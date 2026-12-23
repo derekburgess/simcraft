@@ -1,8 +1,8 @@
 """Homogeneous M-theory reference potential from arXiv:2612.30255, §4.
 
 Lengths are in eleven-dimensional Planck units. Energies are V / M4**4,
-with the reference volume fixed at (4.25). The live sim uses only the
-one-dimensional family (4.18), never the visible ring as an internal length.
+with the reference volume fixed at (4.25). The visible ring is never an internal
+length. The live simulation uses the table from tools.build_landscape.
 """
 from dataclasses import dataclass
 from functools import lru_cache
@@ -47,13 +47,18 @@ def _fields(lengths, g, b):
 
 def reference_energy(lengths=LENGTHS, shears=(0., 0., 0.), b=0., g=79968, cutoff=14):
     """Evaluate (4.15) with the other fluxes fixed as in (4.24)."""
+    density = _density(lengths, shears, b, g) - _casimir(*lengths[2:], shears[2], cutoff)
+    return density * (math.prod(LENGTHS) / math.prod(lengths)) / M4_SQUARED
+
+
+def _density(lengths, shears, b, g):
+    """Terms of (4.15) before subtracting the winding sum, scalar or batched."""
     dx, dy, dw = shears
     a, flux, r1, r2, r3 = _fields(lengths, g, b)
     squares = (flux ** 2 * (dx ** 2 + dy ** 2 + dw ** 2)
                + (r1 - flux * dw * dx) ** 2 + (r2 + flux * dw * dy) ** 2
                + (r3 - flux * dx * dy) ** 2)
-    density = a + squares / 4 - _casimir(*lengths[2:], dw, cutoff)
-    return density * (math.prod(LENGTHS) / math.prod(lengths)) / M4_SQUARED
+    return a + squares / 4
 
 
 @dataclass(frozen=True)

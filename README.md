@@ -11,7 +11,9 @@ A zero-player universe simulator, and a small piece of applied metaphysics.
 
 2026 CE //
 
-Vacuum energy and decay pass using `Codex/6.3 Astra Ultra`. We adapted the potential in [De Luca, Silverstein and Torroba’s paper, A Frontier de Sitter model in M theory, §4](https://arxiv.org/pdf/2612.30255) to give Simcraft four vacuum states in both Python and the browser. Their relative energies set how fast a universe expands or contracts. The height of the energy barrier helps determine how long each state lasts. A child universe inherits the vacuum at the black hole that opened it, with a 15% chance of mutation. So two black holes on opposite sides of a golden decay front can pass different vacua to their children, even in the same parent universe.
+**The vacuum landscape (Python and web).** Two cyan rings can share a color and have different expansion rates. Simcraft tracks 97 flux values beneath the four colors. A black hole can pass that exact value to its child. A golden front changes the flux where it passes. Seven pink contours appear when the extra dimensions unfold and the universe disappears. [Try the four-universe preview](#vacuum-energy-and-wave-motion-python).
+
+Vacuum energy and decay pass using `Codex/6.3 Astra Ultra`. We first adapted the potential in [De Luca, Silverstein and Torroba’s paper, A Frontier de Sitter model in M theory, §4](https://arxiv.org/pdf/2612.30255) to give Simcraft four vacuum states in both Python and the browser. Their relative energies set how fast a universe expands or contracts. The height of the energy barrier helps determine how long each state lasts. A child universe inherits the vacuum at the black hole that opened it, with a 15% chance of mutation. So two black holes on opposite sides of a golden decay front can pass different vacua to their children, even in the same parent universe.
 
 Spectral taxonomy pass using `Claude Fable 5`. The three star tiers are now seven spectral classes (M/K/G/F/A/B/O — the real main sequence) plus flavors: Cepheids pulse in the F-band instability strip, cool carbon stars burn ruby-red, the heaviest O stars shed Wolf-Rayet shells in their last moments, and failed stars smolder as brown-dwarf embers. Retiring stars now swell into red giants — engulfing their civilizations, as ours will — before shedding their nebulae. The trick that made it safe: the display ladder is fully decoupled from the fate thresholds and collision sizes, which do not move — mass 42 still decides who dies violently, and the merge pipeline sees the exact same universe it always did. The ticker now names the dead by class.
 
@@ -54,20 +56,47 @@ Run `python -m pip install .` then `simcraft`. From the repository root, `python
 
 For development, activate the environment you use to run `simcraft` and install with `python -m pip install -e .` from the repository root. The command will then load Python edits from this checkout on restart. After changing `sim/fastphysics.pyx`, rebuild the compiled extension with `python setup_fastphysics.py build_ext --inplace`.
 
+### Browser simulation
+
+Open [web/index.html](web/index.html) for the interactive simulation or [web/deploy.html](web/deploy.html) for the same physics with the controls hidden. Each file works offline. Press **V** in either page to inspect the nearest ring, then point or tap to select another. The interactive page also has a **Vacuum** button.
+
+Append `?preview=cosmology` to either page URL for the four-universe preview. Use `?flux=80200&inspect=1` to start in the shallowest well with the inspector open. Resets return to the usual neutral Big Bang.
+
+Both pages embed the 97 wells and event settings. After changing the Python landscape or tuning the vacuum settings, run `python -m tools.sync_web_landscape` to refresh both files. Run `node --test tests/test_web.mjs` to check both simulation scripts.
+
 ### Vacuum energy and wave motion (Python)
 
-Run `python -m tools.stability_probe --preview` to see four universes at once. The upper-right one starts with an amber decay front. The other three receive identical off-center merger pulses. Press **H** for the color key, **L** for events, **R** to return to an ordinary Big Bang, and **Q** to exit.
+Run `python -m tools.stability_probe --cosmology` from the repository root to see a merger pulse at upper left, a decay front at upper right, inflation at lower left and decompactification at lower right. The last two effects start immediately and last a few seconds. For the original pulse comparison, use `python -m tools.stability_probe --preview`.
+
+Press **V** and move the pointer between rings to inspect the nearest universe. The panel shows flux, energy, escape barrier, and the internal volume at the saddle relative to the minimum. During ordinary evolution it also shows drift and the vacuum contribution to cloud fusion. **H** toggles the key, **L** shows events, **R** returns to an ordinary Big Bang and **Q** exits.
 
 | Preview position | Ring | Starting vacuum | Unforced radial drift |
 | --- | --- | --- | ---: |
-| Upper left | Orange | Negative | −0.235 px/s |
+| Upper left | Orange | Negative | −0.292 px/s |
 | Upper right | Blue | Neutral | 0 px/s |
 | Lower left | Cyan | Positive | +0.180 px/s |
-| Lower right | Violet | Strongly positive | +1.566 px/s |
+| Lower right | Violet | Strongly positive | +0.269 px/s |
 
-An ordinary run starts neutral. Loose gas follows the change in scale while stars and compact objects keep their orbital velocities. A child inherits the vacuum at the black hole that opened it, with a 15% chance of moving one sector up or down. A decay bubble moves the local vacuum down one sector as it passes. Negative vacuum is the lowest state. Sustained contraction can end even the last universe in a Big Crunch.
+These are four presets. A normal Big Bang starts at g = 79,856, the sample closest to zero energy. After a brief period of inflation, the ring drifts at a speed proportional to the square root of the absolute energy difference from that baseline. Loose gas follows the change in scale. Stars and compact objects keep their orbital motion.
 
-The calculation in [sim/compactification.py](sim/compactification.py) uses the homogeneous potential in [De Luca, Silverstein and Torroba, §4](https://arxiv.org/pdf/2612.30255#page=33) with a truncated winding sum. For live runs we solve the radial equation (4.19) once per sector, with zero shear and wall amplitude. The internal lengths are separate from the visible ring. We use the energy relative to the near-zero sector to set drift and the height of the radial barrier to weight decay. The four flux choices, speeds, mutation odds and decay rule are simulation settings. The neutral mean waiting time is 600 physics seconds. Set `VACUUM_DECAY_RATE` to zero in [sim/config.py](sim/config.py) to disable spontaneous transitions.
+* **Inheritance.** A child takes the flux at the black hole that opened it. A mutation occurs at 15% of births. Half of mutations change the flux by eight. The rest pick a value in a neighboring color band.
+* **Flux decay.** An amber bubble converts its surroundings to a vacuum in the next lower band. The mean waiting time is 600 physics seconds in each eligible band. The negative band can still end in a Big Crunch.
+* **Decompactification.** A positive vacuum can escape toward larger internal volume at fixed flux. A lower barrier makes escape more likely. At g = 79,968 the escape rate is one per 1,800 physics seconds, competing with ordinary decay. During dissolution matter stops evolving and incoming wormhole transfers cease. After three seconds the ring disappears.
+
+#### What comes from the paper
+
+[De Luca, Silverstein and Torroba, §§4–5](https://arxiv.org/pdf/2612.30255#page=33) give the potential, the flux spacing, and a [fixed-flux escape path](https://arxiv.org/pdf/2612.30255#page=64). [The table builder](tools/build_landscape.py) follows a minimum and a saddle in seven internal lengths, three shears and one wall field. It checks the signs of the eleven static Hessian eigenvalues at both points. At g = 79,968 the calculated energy is about 7.02 × 10⁻³⁵ M₄⁴ and the saddle has 2.19 times the internal volume of the minimum. These internal lengths are separate from the visible ring.
+
+Simcraft samples g = 79,432 through 80,200 in steps of eight. These are numerical solutions of the homogeneous approximation with a truncated winding sum. The paper's full stability analysis covers a specific example. The game reads [precomputed values](sim/landscape.py) so the solver stays outside the physics loop.
+
+The visible speeds, mutation and decay rules, and terminal animation are simulation choices. [Section 6](https://arxiv.org/pdf/2612.30255#page=73) motivates two experiments. A Wilson angle rolls down a periodic potential at birth and briefly accelerates expansion. After a transition settles, a larger six-dimensional wall weakens cloud fusion. Both rules are speculative. In [sim/config.py](sim/config.py), set `INFLATION_H` or `WALL_FUSION_RESPONSE` to zero to disable the corresponding experiment. `VACUUM_DECAY_RATE` and `VACUUM_ESCAPE_RATE` independently control the two spontaneous events.
+
+* `python -m tools.stability_probe --landscape` lists all 97 samples.
+* `python -m tools.stability_probe --flux 80200` starts a Big Bang with the shallowest escape barrier. Use any sampled flux. Resets return to the ordinary neutral start.
+* `python -m tools.compactification_probe` checks the long-axis Fourier profile, reference masses, expansion scale, and first-order changes in the escape barrier from bulk curvature and wall interactions. These diagnostics do not change the simulation.
+* `python -m tools.build_landscape` regenerates the Python table with NumPy.
+
+#### Merger waves
 
 Merger waves strike each moving vertex once, including the far side of an off-center event. The remaining energy, launch size and distance determine the impulse. `BARRIER_PULSE_EXPANSION` controls the change in mean radius and `BARRIER_PULSE_RIPPLE` controls the local variation. Setting either to zero isolates the other effect. At the default gains, the displacement from one wave is capped at 35% of its launch ring's mean radius.
 

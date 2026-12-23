@@ -11,16 +11,14 @@ from unittest.mock import patch
 import numpy as np
 
 from sim import compactification, physics, vacuum
-from sim.config import VACUUM_FLUX
 
 
-def report_wells():
-    print('Radial wells from Eq. (4.19) at zero shear. Energy and escape barrier use units of M4^4.')
-    print('sector   flux g       rho        energy       barrier')
-    for sector, flux in sorted(VACUUM_FLUX.items()):
-        well = vacuum.WELLS[sector]
-        print(f'{sector:6d} {flux:8d} {well.rho:9.6f} {well.energy:13.5e} {well.barrier:13.5e}')
-    # The paper's example has nonzero shears, unlike the radial family above.
+def report_wells(all_flux=False):
+    print('Relaxed wells from Eq. (4.15). Energy and fixed-flux escape barrier in units of M4^4.')
+    print('sector   flux g       energy       barrier   volume ratio     px/s    fusion')
+    for well in (vacuum.BY_FLUX if all_flux else vacuum.WELLS).values():
+        print(f'{well.sector:6d} {well.flux:8d} {well.energy:13.5e} {well.barrier:13.5e}'
+              f' {well.escape_volume:14.5f} {well.speed:8.3f} {well.fusion:9.4f}')
     energy = compactification.reference_energy(shears=(8.83e-8, 9.95e-6, -6.04e-4))
     print(f'Reference energy at the shears in Eq. (4.25) is {energy:.5e} (paper ~7.02e-35).')
     print()
@@ -36,7 +34,7 @@ def make_universe(radius, oval, sector, center=(0, 0)):
     return universe
 
 
-def preview_state(mass):
+def preview_state(mass, cosmology=False):
     """Set up four populated rings. Only the initial conditions are scripted."""
     state = physics.SimulationState()
     for sector, dx, dy in ((-1, -240, -225), (0, 240, -225), (1, -240, 225), (2, 240, 225)):
@@ -50,6 +48,10 @@ def preview_state(mass):
                            abundance=physics.SEED_ELEMENTAL_ABUNDANCE)
         if sector == 0:
             u.vacuum.nucleate(u)
+        elif cosmology and sector == 1:
+            u.vacuum.ignite(u)
+        elif cosmology and sector == 2:
+            u.vacuum.decompactify(u)
         else:
             u.black_hole_pulses.append([x + 90, y, 0, mass])
         state.universes.append(u)
@@ -99,14 +101,27 @@ def main():
     parser = argparse.ArgumentParser(prog='python -m tools.stability_probe', description=__doc__)
     parser.add_argument('--mass', type=float, default=42, help='consumed mass (default 42)')
     parser.add_argument('--seconds', type=float, default=5, help='simulation time per case (default 5)')
-    parser.add_argument('--preview', action='store_true',
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--flux', type=int, metavar='G', help='start a live Big Bang at a sampled flux')
+    mode.add_argument('--landscape', action='store_true', help='list every relaxed flux setting')
+    mode.add_argument('--cosmology', action='store_true',
+                        help='preview inflation, a flux transition and decompactification together')
+    mode.add_argument('--preview', action='store_true',
                         help='open a live four-ring comparison with an immediate decay in the upper right')
     args = parser.parse_args()
     if not math.isfinite(args.mass) or args.mass <= 0:
         parser.error('mass must be finite and positive')
-    if args.preview:
+    if args.landscape:
+        report_wells(True)
+        return
+    if args.flux is not None and args.flux not in vacuum.BY_FLUX:
+        parser.error('unknown flux, run --landscape to list available values')
+    if args.preview or args.cosmology or args.flux is not None:
         from sim.sim import main as launch
-        launch(preview_state(args.mass))
+        if args.flux is not None:
+            launch(physics.initialize_state(flux=args.flux))
+        else:
+            launch(preview_state(args.mass, args.cosmology))
         return
     if not math.isfinite(args.seconds) or args.seconds < 1 / physics.PHYSICS_HZ:
         parser.error('duration must be finite and cover at least one physics tick')

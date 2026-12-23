@@ -355,15 +355,24 @@ UNIVERSE_MUTATION_SCALE = 0.03  # σ of the log-normal drift applied to each loc
 UNIVERSE_DIAL_MIN = 0.5         # Hard floor for any local-physics multiplier, however many generations drift accumulates.
 UNIVERSE_DIAL_MAX = 2.0         # Hard ceiling for any local-physics multiplier.
 
-# Vacuum sectors in increasing energy order. The root starts neutral. These are
-# simulation choices using the radial potential in sim/compactification.py.
-VACUUM_ROOT_SECTOR = 0           # -1 contracts, 0 is neutral, 1 expands, 2 expands faster.
-VACUUM_FLUX = {-1: 79632, 0: 79800, 1: 79968, 2: 80400}  # Discrete flux g in steps of eight.
-VACUUM_MUTATION_CHANCE = 0.15   # Chance per rip to move to a neighbouring sector.
-VACUUM_DRIFT_SPEED = 0.18       # px/s of steady radial drift for sector +1. Gas follows the expansion.
-VACUUM_DRIFT_EXPONENT = 2.0     # Amplify strongly positive expansion relative to the mild sectors.
-VACUUM_DECAY_RATE = 1 / 600     # Neutral decay hazard per physics second. Zero turns off nucleation.
+# Four display bands over the relaxed minima in sim/landscape.py.
+VACUUM_ROOT_SECTOR = 0
+VACUUM_FLUX = {-1: 79632, 0: 79856, 1: 79968, 2: 80160}  # Preview presets. Neutral is closest to zero.
+VACUUM_STRONG_FLUX = 80080
+VACUUM_MUTATION_CHANCE = 0.15   # Chance per rip to change flux.
+VACUUM_FINE_MUTATION = 0.5      # Fraction moving one 8-unit step. Others jump to a neighbouring band.
+VACUUM_DRIFT_SPEED = 0.18       # px/s in the reference de Sitter vacuum.
+VACUUM_DRIFT_EXPONENT = 0.5     # Square-root energy dependence inspired by H in (4.26).
+VACUUM_DECAY_RATE = 1 / 600     # Flux transition hazard per physics second, except in the negative band.
 VACUUM_FRONT_SPEED = 85.0       # px/s, independent of display time and of the cosmic year counter.
+VACUUM_ESCAPE_RATE = 1 / 1800   # Separate fixed-flux escape hazard at g=79968, positive vacua only.
+VACUUM_ESCAPE_SECONDS = 3.0     # Duration of terminal dissolution.
+VACUUM_ESCAPE_COLOR = (255, 94, 203)
+
+# Exploratory section 6 analogues. Zero inflation amplitude or wall response disables each effect.
+INFLATION_H = 0.48              # Peak fractional expansion rate per second at birth.
+INFLATION_ROLL = 2.0            # Relaxation rate of the periodic Wilson line in inverse seconds.
+WALL_FUSION_RESPONSE = 0.5      # Exponent of inverse wall volume in the cloud merger probability.
 DARK_FLOW_RATE = 0.01           # Per-second rate at which every universe drifts toward the multiverse's mass-weighted centroid (exponential approach, ~100 s time constant). The cause of the drift lies outside any universe's own boundary — that's the point.
 UNIVERSE_COLLAPSE_RADIUS = 8    # Mean barrier radius (pixels) below which a universe dies in a Big Crunch, taking everything inside with it. Half the natal radius (BARRIER_INITIAL_SIZE/2 = 16): a latched magnetar squeezes TO natal size and can't crunch a universe alone — sustained grinding (contact denting, mass loading) must finish the job.
 BARRIER_REPULSION_RATE = 15.0   # Per-second rate at which overlapping universes are separated/flattened. Higher = firmer (less overlap).

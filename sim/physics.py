@@ -77,7 +77,8 @@ class Universe:
         """Quenching: merge chances scale by (1-Z)^exponent, so the metallicity ratchet
         doubles as a thermodynamic age. Chemically completed gas stops making stars and a
         universe can die quietly of exhaustion — the arrow of time points at heat death."""
-        return (1.0 - self.metallicity) ** STAR_FORMATION_QUENCH_EXPONENT
+        # The internal wall sets a global coupling once the bubble has settled.
+        return self.vacuum.well.fusion * (1.0 - self.metallicity) ** STAR_FORMATION_QUENCH_EXPONENT
 
 
 class SimulationState:
@@ -565,6 +566,8 @@ def step(universe, ring, delta_time):
     """Advance one universe after its wall deformation step."""
     clouds = universe.clouds
     universe.vacuum.advance(universe, delta_time)
+    if universe.vacuum.escape is not None:
+        return
 
     # Cloud/star mutual gravity (backend-dispatched: GPU / Barnes-Hut / brute / local).
     # Force is linear in G, so this universe's local gravity dial scales the summed output —
@@ -783,11 +786,14 @@ def step(universe, ring, delta_time):
 
 # ── Multiverse mechanics ────────────────────────────────────────────────────────────────────
 
-def spawn_universe(center):
+def spawn_universe(center, *, flux=None):
     """Create a fresh universe: a tiny barrier at `center` seeded with a Big-Bang of clouds."""
     cx, cy = center
     ring = Barrier(center, (BARRIER_INITIAL_SIZE, BARRIER_INITIAL_SIZE), BARRIER_POINT_COUNT)
     universe = Universe(ring)
+    if flux is not None:
+        universe.vacuum = Vacuum(flux=flux)
+    universe.vacuum.ignite(universe)
 
     # Scalar running sums on purpose: bit-identical to the historical init (np.sum's pairwise
     # accumulation differs in the last ulp, enough to flip which weight bucket a draw lands in).
@@ -867,6 +873,7 @@ def _rip_universe(source, center, birth_site=None):
     new_u.metallicity = source.metallicity
     new_u.local = source.local.mutated()
     new_u.vacuum = source.vacuum.offspring(*(birth_site or source.barrier.center))
+    new_u.vacuum.ignite(new_u)
     clouds = source.clouds
     move_count = int(clouds.n * UNIVERSE_RIP_TRANSFER_FRACTION)
     if move_count <= 0:
@@ -1008,10 +1015,12 @@ def apply_dark_flow(state, delta_time):
 
 
 def _universe_fate(universe):
-    """None while living; otherwise which of the three deaths this universe has met.
+    """None while living or dissolving, otherwise the terminal fate.
     Contraction is a terminal fate, not a resting state: a barrier ground down below
     UNIVERSE_COLLAPSE_RADIUS is a Big Crunch and takes everything inside with it —
     including a hovering near-max black hole, which closes the old absorbing end-state."""
+    if universe.vacuum.escape is not None:
+        return "escape" if universe.vacuum.escape >= 1. else None
     if float(universe.barrier.radii.mean()) < UNIVERSE_COLLAPSE_RADIUS:
         return "crunch"
     if not universe.has_matter():
@@ -1020,9 +1029,9 @@ def _universe_fate(universe):
 
 
 def reap_dead_universes(state):
-    """Keep the last empty ring during heat death. A final crunch instead
+    """Keep the last empty ring during heat death. A final crunch or escape
     removes the ring and returns its events for the ticker during the reset delay."""
-    if len(state.universes) == 1 and _universe_fate(state.universes[0]) != "crunch":
+    if len(state.universes) == 1 and _universe_fate(state.universes[0]) not in ("crunch", "escape"):
         return
     fates = [(u, _universe_fate(u)) for u in state.universes]
     dead = [(u, f) for u, f in fates if f is not None]
@@ -1034,6 +1043,8 @@ def reap_dead_universes(state):
         events.extend(u.event_log)
         if f == "crunch":
             events.append(f"BIG CRUNCH — {u.vacuum.label} vacuum (Z {u.metallicity:.2f})")
+        elif f == "escape":
+            events.append(f"DECOMPACTIFICATION — {u.vacuum.label} loses its four-dimensional spacetime")
         elif f == "heat":
             events.append(
                 f"HEAT DEATH — a universe completes its chemistry (Z {u.metallicity:.2f}) and goes dark")
@@ -1071,7 +1082,7 @@ def prune_child_links(state):
                 bh.child_universe = None
 
 
-def initialize_state():
+def initialize_state(*, flux=None):
     state = SimulationState()
-    state.universes.append(spawn_universe((SCREEN_WIDTH // 2, SCREEN_HEIGHT // 2)))
+    state.universes.append(spawn_universe((SCREEN_WIDTH // 2, SCREEN_HEIGHT // 2), flux=flux))
     return state

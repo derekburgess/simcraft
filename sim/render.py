@@ -97,6 +97,8 @@ def draw_barrier(screen, barrier, offset_x=0, offset_y=0, *, vacuum=None, show_b
         converted = front.contains(px - offset_x, py - offset_y)
 
     base = VACUUM_COLORS[vacuum.sector] if vacuum is not None else BARRIER_COLOR
+    if vacuum is not None and vacuum.theta:
+        base = interpolate_color(base, (255, 255, 255), math.sin(vacuum.theta / 2))
     pygame.draw.polygon(barrier_surface, (*base, BARRIER_BASE_OPACITY), local_points, BARRIER_LINE_WIDTH)
 
     flash = barrier.flash
@@ -459,9 +461,34 @@ def draw_magnetar(screen, mag, offset_x=0, offset_y=0):
     pygame.draw.circle(screen, color, (draw_x, draw_y), mag.radius)
 
 
+def _draw_escape(screen, universe, offset_x, offset_y):
+    """Fade matter inside the actual wall. Seven receding contours mark the internal dimensions."""
+    ring = universe.barrier
+    progress = universe.vacuum.escape
+    x, y = ring.center[0] + offset_x, ring.center[1] + offset_y
+    radius = math.ceil(ring.radii.max()) + 2
+    bounds = pygame.Rect(round(x) - radius, round(y) - radius, 2 * radius, 2 * radius)
+    bounds = bounds.clip(screen.get_clip())
+    if not bounds:
+        return
+    layer = pygame.Surface(bounds.size, pygame.SRCALPHA)
+    center = (x - bounds.x, y - bounds.y)
+    edges = np.column_stack((ring.radii * ring.cos_a, ring.radii * ring.sin_a))
+    wall = (edges + center).astype(int).tolist()
+    pygame.draw.polygon(layer, (*BACKGROUND_COLOR, round(255 * progress)), wall)
+    for i in range(7):
+        scale = 1 - (progress + i / 7) % 1
+        alpha = round(255 * progress + 230 * (1 - progress) * scale)
+        bright = interpolate_color(VACUUM_ESCAPE_COLOR, (255, 255, 255), scale**5)
+        color = interpolate_color(bright, BACKGROUND_COLOR, progress)
+        contour = (edges * scale + center).astype(int).tolist()
+        pygame.draw.lines(layer, (*color, alpha), True, contour, 2)
+    screen.blit(layer, bounds)
+
+
 def draw_universe(screen, universe, offset_x=0, offset_y=0, show_barrier=True, show_gravity_waves=True):
     ring = universe.barrier
-    if universe.vacuum.front is None:
+    if universe.vacuum.front is None and universe.vacuum.escape is None:
         draw_barrier(screen, ring, offset_x, offset_y, vacuum=universe.vacuum, show_barrier=show_barrier)
     draw_clouds(screen, universe.clouds, offset_x, offset_y)
 
@@ -477,7 +504,9 @@ def draw_universe(screen, universe, offset_x=0, offset_y=0, show_barrier=True, s
     if show_gravity_waves:
         _draw_pulses(screen, universe, offset_x, offset_y)
     # A dense galaxy can completely hide a transition drawn under the clouds.
-    if universe.vacuum.front is not None:
+    if universe.vacuum.escape is not None:
+        _draw_escape(screen, universe, offset_x, offset_y)
+    elif universe.vacuum.front is not None:
         draw_barrier(screen, ring, offset_x, offset_y, vacuum=universe.vacuum, show_barrier=show_barrier)
 
 
@@ -489,7 +518,8 @@ class WorldRenderer:
         self.w = 0
         self.h = 0
 
-    def render(self, screen, state, zoom, view_center_x, view_center_y, show_barrier=True, show_gravity_waves=True):
+    def render(self, screen, state, zoom, view_center_x, view_center_y, show_barrier=True,
+               show_gravity_waves=True, inspect_at=None):
         screen_w, screen_h = screen.get_size()
         view_w = int(screen_w / zoom)
         view_h = int(screen_h / zoom)
@@ -532,6 +562,8 @@ class WorldRenderer:
         # invisible noise that still costs full-size clipping and polygons on the world
         # surface. Skip them; everything else still draws.
         draw_waves = show_gravity_waves and zoom >= PULSE_LOD_MIN_ZOOM
+        selected = None
+        nearest = math.inf
         for universe in state.universes:
             # Cull universes entirely outside the view — off-screen universes cost nothing.
             bcx = universe.barrier.center[0] + wox
@@ -541,6 +573,13 @@ class WorldRenderer:
                     bcy + reach < visible_rect.top or bcy - reach > visible_rect.bottom):
                 continue
             draw_universe(target, universe, wox, woy, show_barrier, draw_waves)
+            if inspect_at is not None:
+                point = ((bcx - visible_rect.left) * screen_w / view_w,
+                         (bcy - visible_rect.top) * screen_h / view_h)
+                distance = math.dist(point, inspect_at)
+                if distance < nearest:
+                    nearest = distance
+                    selected = universe.vacuum, point
 
         if target is self.world_surface:
             visible_area = target.subsurface(visible_rect)
@@ -550,6 +589,38 @@ class WorldRenderer:
                 pygame.transform.scale(visible_area, (screen_w, screen_h), screen)
             else:
                 screen.blit(pygame.transform.scale(visible_area, (screen_w, screen_h)), (0, 0))
+
+        if selected:
+            draw_vacuum_info(screen, *selected)
+
+
+def draw_vacuum_info(screen, vacuum, point):
+    """Keep text at screen resolution, including when the user zooms out."""
+    well = vacuum.well
+    color = VACUUM_COLORS[well.sector]
+    if vacuum.escape is not None:
+        color = VACUUM_ESCAPE_COLOR
+        status = f"Decompactifying   {vacuum.escape:.0%}"
+    elif vacuum.front:
+        status = f"Decay toward g={vacuum.front.target.flux}"
+    elif vacuum.theta:
+        status = f"Inflating   {vacuum.theta:.2f} rad"
+    else:
+        status = f"Drift {well.speed:+.3f} px/s    Fusion x{well.fusion:.3f}"
+    lines = [vacuum.label, status, f"Energy   {well.energy:+.3e} M4^4",
+             f"Escape barrier   {well.barrier:.3e} M4^4",
+             f"Internal volume at saddle   x{well.escape_volume:.3f}"]
+    font = _get_hotkeys_font()
+    rows = [font.render(line, True, UI_HOTKEYS_KEY_COLOR if i == 0 else UI_HOTKEYS_TEXT_COLOR)
+            for i, line in enumerate(lines)]
+    height = font.get_linesize() + 2
+    panel = pygame.Surface((max(row.get_width() for row in rows) + 26, height * len(rows) + 16))
+    panel.fill(BACKGROUND_COLOR)
+    pygame.draw.rect(panel, color, (0, 0, 3, panel.get_height()))
+    for i, row in enumerate(rows):
+        panel.blit(row, (14, 8 + i * height))
+    pygame.draw.circle(screen, color, point, 6, 2)
+    screen.blit(panel, (UI_HOTKEYS_MARGIN, UI_HOTKEYS_MARGIN))
 
 
 # ── HUD ─────────────────────────────────────────────────────────────────────────────────────
@@ -731,6 +802,7 @@ _HOTKEY_ROWS = [
     ("L", "Toggle event log"),
     ("B", "Toggle universe barriers"),
     ("G", "Toggle gravitational waves"),
+    ("V", "Inspect nearest vacuum"),
     ("SCROLL", "Zoom in and out"),
     ("CLICK", "Copy RNG output"),
 ]
@@ -753,6 +825,7 @@ _ENTITY_KEY_ROWS = [
     ("civ", "Dyson Sphere"),
     ("vacuum", "Vacuum energy"),
     ("decay", "Vacuum decay"),
+    ("escape", "Decompactification"),
 ]
 
 
@@ -851,6 +924,9 @@ def _draw_entity_mini(panel, tag, cx, cy, a):
             glyph.fill((255, 255, 255, a), special_flags=pygame.BLEND_RGBA_MULT)
             panel.blit(glyph, glyph.get_rect(center=(x, cy - 2)))
             pygame.draw.rect(panel, (*VACUUM_COLORS[i - 1], a), (x - 6, cy + 6, 12, 3))
+    elif tag == "escape":
+        for radius in (3, 5, 8):
+            pygame.draw.circle(panel, (*VACUUM_ESCAPE_COLOR, a), (cx, cy), radius, 1)
     elif tag == "decay":
         pygame.draw.circle(panel, (*VACUUM_FRONT_COLOR, a // 4), (cx, cy), 7)
         pygame.draw.circle(panel, (*VACUUM_FRONT_COLOR, a), (cx, cy), 7, 2)

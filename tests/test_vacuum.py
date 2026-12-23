@@ -31,11 +31,13 @@ class CompactificationTests(unittest.TestCase):
 
     def test_wells_are_local_minima_of_the_radial_family(self):
         energies = []
-        for sector, well in vacuum.WELLS.items():
+        for flux in vacuum.VACUUM_FLUX.values():
+            well = model.radial_well(flux)
+
             def potential(rho):
                 lengths = [length * rho ** (2.5 if i < 2 else 1)
                            for i, length in enumerate(model.LENGTHS)]
-                return model.reference_energy(lengths, g=vacuum.VACUUM_FLUX[sector])
+                return model.reference_energy(lengths, g=flux)
 
             self.assertGreater(well.barrier, 0)
             self.assertAlmostEqual(potential(well.rho) / well.energy, 1., places=8)
@@ -69,7 +71,7 @@ class VacuumTests(unittest.TestCase):
         u = world(2)
         u.clouds.spawn(60, 0, 1)
         u.clouds.spawn(0, 60, physics.PROTOSTAR_THRESHOLD)
-        with patch.object(vacuum, 'VACUUM_DECAY_RATE', 0):
+        with patch.multiple(vacuum, VACUUM_DECAY_RATE=0, VACUUM_ESCAPE_RATE=0):
             u.vacuum.advance(u, 1)
         self.assertGreater(u.clouds.X[0], 60)
         self.assertAlmostEqual(u.clouds.X[0] / u.barrier.radii.mean(), 0.5)
@@ -134,7 +136,7 @@ class VacuumTests(unittest.TestCase):
 
     def test_mutations_are_bounded_adjacent_and_independent(self):
         self.assertEqual(physics.Universe(None).vacuum.sector, VACUUM_ROOT_SECTOR)
-        with patch.object(vacuum, 'VACUUM_MUTATION_CHANCE', 1):
+        with patch.multiple(vacuum, VACUUM_MUTATION_CHANCE=1, VACUUM_FINE_MUTATION=0):
             for sector in vacuum.WELLS:
                 parent = vacuum.Vacuum(sector)
                 child = parent.offspring(0, 0)

@@ -1,0 +1,130 @@
+"""Rebuild Simcraft's homogeneous flux table offline with NumPy.
+
+Solve for the minimum and the adjacent larger-volume saddle independently
+at every g. The seven log lengths, three shears and wall mode use the
+coordinates of (4.27). We check the inertia of the full static Hessian.
+"""
+import math
+from functools import lru_cache
+
+import numpy as np
+
+from sim.compactification import LENGTHS, KAPPA_SQUARED, M4_SQUARED, _density
+
+
+@lru_cache(maxsize=1)
+def windings(radius):
+    """Columns of the quadratic form in (4.16), inside a fixed reference ellipsoid.
+
+    Use the same windings at every Newton iterate to keep derivatives smooth.
+    Simultaneous (s,t) reversal and u,v,z reflections give multiplicity 16.
+    """
+    u, v, f, w, z = LENGTHS[2:]
+
+    def positive(length):
+        return np.arange(0.5, radius / length)
+
+    axes = [positive(length) * length for length in (u, v, z)]
+    base = np.array(np.meshgrid(*axes)).reshape(3, -1)**2
+    norm = base.sum(axis=0)
+    blocks = []
+    for s in positive(w):
+        shift = 5 * s / 6
+        for i in range(math.floor(shift - radius/f), math.ceil(shift + radius/f)):
+            a, b = f * (i + 0.5 - shift), w * s
+            xyz = base[:, norm + a*a + b*b <= radius**2]
+            if xyz.size:
+                twist = np.broadcast_to([[a*a], [b*b], [2*a*b]], xyz.shape)
+                blocks.append(np.vstack((xyz, twist)))
+    return np.ascontiguousarray(np.hstack(blocks))
+
+
+def potential(fields, g, radius):
+    """Value, gradient and Hessian of Vref/M4^4 in units of 1e-35.
+
+    Differentiate the large winding sum analytically in its six coefficients.
+    The second-order Taylor polynomial is exact through the derivatives needed
+    here. This leaves just the small algebraic expression for the difference
+    stencil, independent of the number of lattice points.
+    """
+    # Symmetric differences in (4.27), batched across the 11 fields.
+    step = 2e-5
+    eye = np.eye(11) * step
+    i, j = np.triu_indices(11, 1)
+    points = np.vstack((fields, fields + eye, fields - eye,
+                        fields + eye[i] + eye[j], fields - eye[i] - eye[j],
+                        fields + eye[i] - eye[j], fields - eye[i] + eye[j]))
+    scales = np.exp(points[:, :7]).T
+    _, _, u, v, f, w, z = scales
+    dx, dy, dw, b = points[:, 7:].T
+    coeff = np.column_stack((u*u, v*v, z*z, f*f, w*w*(1+dw*dw), f*w*dw))
+    basis = windings(radius)
+    q = coeff[0] @ basis
+    weight = 16 * 128 * KAPPA_SQUARED * math.gamma(5.5) / math.pi**5.5 * q**-5.5
+    grad = basis @ (-5.5 * weight / q)
+    hess = (basis * (5.5 * 6.5 * weight / q**2)) @ basis.T
+    dc = coeff - coeff[0]
+    casimir = weight.sum() + dc @ grad + 0.5 * ((dc @ hess) * dc).sum(axis=1)
+    lengths = scales * np.asarray(LENGTHS)[:, None]
+    density = _density(lengths, (dx, dy, dw), b, g) - casimir
+    values = density / scales.prod(axis=0) / (M4_SQUARED * 1e-35)
+    value = values[0]
+    plus, minus = np.split(values[1:23], 2)
+    gradient = (plus - minus) / (2 * step)
+    matrix = np.diag((plus + minus - 2 * value) / step**2)
+    pp, mm, pm, mp = np.split(values[23:], 4)
+    matrix[i, j] = matrix[j, i] = (pp + mm - pm - mp) / (4 * step**2)
+    return value, gradient, matrix
+
+
+def solve(g, seed, negative, radius=2400):
+    fields = np.array(seed, dtype=float)
+    for _ in range(25):
+        value, gradient, hessian = potential(fields, g, radius)
+        change = np.linalg.solve(hessian, gradient)
+        if np.max(abs(change)) < 1e-8:
+            eigenvalues = np.linalg.eigvalsh(hessian)
+            if (eigenvalues < 0).sum() != negative or min(abs(eigenvalues)) < 1e-4:
+                raise ValueError(f'Wrong stationary point at g={g}')
+            return fields, value, eigenvalues
+        if np.max(abs(change)) > 0.25:
+            break
+        fields -= change
+    raise ValueError(f'No convergence at g={g}')
+
+
+MINIMUM = np.array([0.] * 7 + [8.83e-8, 9.95e-6, -6.04e-4, 0.])
+# Follow the soft length mode (Table 1) to the volume ratio in (5.46).
+SADDLE = MINIMUM + 0.345 * np.array([.778, .253, .269, .206, .173, .375, .212, 0, -.000009, .000384, 0])
+
+
+def scan():
+    """Continue both branches outward from the paper's example."""
+    for steps in (range(79968, 80201, 8), range(79960, 79431, -8)):
+        minimum, saddle = MINIMUM, SADDLE
+        for g in steps:
+            minimum, energy, _ = solve(g, minimum, 0)
+            saddle, top, _ = solve(g, saddle, 1)
+            volume_ratio = math.exp(sum(saddle[:7] - minimum[:7]))
+            if not (top > energy and volume_ratio > 1):
+                raise ValueError(f'Invalid escape path at g={g}')
+            # The HW wall spans the first six internal directions, excluding z.
+            wall_volume = math.exp(sum(minimum[:6]))
+            yield g, energy * 1e-35, (top - energy) * 1e-35, volume_ratio, wall_volume
+
+
+def build():
+    rows = sorted(scan())
+    lines = ['"""Generated by python -m tools.build_landscape. See arXiv:2612.30255 (4.15), (5.46).',
+             '', 'g maps to minimum energy and escape height in M4^4, saddle/minimum volume',
+             'and six-dimensional wall volume relative to the reference lengths.', '"""',
+             'LANDSCAPE = {']
+    for g, energy, barrier, ratio, wall in rows:
+        lines.append(f'    {g}: ({energy:.7e}, {barrier:.7e}, {ratio:.7f}, {wall:.7f}),')
+    return '\n'.join(lines + ['}', ''])
+
+
+if __name__ == '__main__':
+    from pathlib import Path
+    path = Path(__file__).resolve().parents[1] / 'sim' / 'landscape.py'
+    path.write_text(build(), encoding='utf-8')

@@ -54,6 +54,7 @@ def handle_input(zoom, view_center_x, view_center_y, target_zoom, target_center_
     toggle_barrier = False
     toggle_hotkeys = False
     toggle_gravity_waves = False
+    toggle_vacuum = False
     reset_requested = False
     copy_rng = False
 
@@ -68,6 +69,8 @@ def handle_input(zoom, view_center_x, view_center_y, target_zoom, target_center_
             toggle_hotkeys = True
         if event.type == pygame.KEYDOWN and event.key == pygame.K_g:
             toggle_gravity_waves = True
+        if event.type == pygame.KEYDOWN and event.key == pygame.K_v:
+            toggle_vacuum = True
         if event.type == pygame.KEYDOWN and event.key == pygame.K_r:
             reset_requested = True
         if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
@@ -86,7 +89,7 @@ def handle_input(zoom, view_center_x, view_center_y, target_zoom, target_center_
                 target_center_y = world_y
 
     return (running, target_zoom, target_center_x, target_center_y,
-            toggle_ticker, toggle_barrier, toggle_hotkeys, toggle_gravity_waves,
+            toggle_ticker, toggle_barrier, toggle_hotkeys, toggle_gravity_waves, toggle_vacuum,
             reset_requested, copy_rng)
 
 
@@ -112,7 +115,8 @@ def ticks_within_frame(ticks):
 def step_multiverse(state, ticker, delta_time):
     """Advance the interacting universes and collect events for one physics tick."""
     for universe in state.universes:
-        universe.barrier.update_deformation(universe, delta_time)
+        if universe.vacuum.escape is None:
+            universe.barrier.update_deformation(universe, delta_time)
         physics.step(universe, universe.barrier, delta_time)
 
     # A sufficiently massive black hole opens a new universe (capped) outside the existing ones.
@@ -166,6 +170,7 @@ def run_simulation(screen, state):
         show_ticker = False  # start quiet; [L] brings the event log up
         show_barrier = True
         show_gravity_waves = True
+        show_vacuum = False
         show_hotkeys = True
         hotkeys_age = 0.0  # seconds since last shown; drives the fade in hotkeys_alpha()
         ticker = []  # [text, age, count] event lines, newest last; dropped once faded (no scrollback)
@@ -179,7 +184,7 @@ def run_simulation(screen, state):
             last_frame_time = current_time
 
             (running, target_zoom, target_center_x, target_center_y,
-             toggle_ticker, toggle_barrier, toggle_hotkeys, toggle_gravity_waves,
+             toggle_ticker, toggle_barrier, toggle_hotkeys, toggle_gravity_waves, toggle_vacuum,
              reset_requested, copy_rng) = handle_input(
                 zoom, view_center_x, view_center_y, target_zoom, target_center_x, target_center_y)
             if not running:
@@ -201,6 +206,8 @@ def run_simulation(screen, state):
                 show_barrier = not show_barrier
             if toggle_gravity_waves:
                 show_gravity_waves = not show_gravity_waves
+            if toggle_vacuum:
+                show_vacuum = not show_vacuum
             if toggle_hotkeys:
                 show_hotkeys = not show_hotkeys
                 if show_hotkeys:
@@ -249,7 +256,8 @@ def run_simulation(screen, state):
                 view_center_y = target_center_y = SCREEN_HEIGHT / 2.0
                 heat_death_timer = 0.0
 
-            renderer.render(screen, state, zoom, view_center_x, view_center_y, show_barrier, show_gravity_waves)
+            renderer.render(screen, state, zoom, view_center_x, view_center_y, show_barrier,
+                            show_gravity_waves, inspect_at=pygame.mouse.get_pos() if show_vacuum else None)
 
             # Fresh RNG output every frame, drawn from the running entropy pool
             # (which folds the live state continuously — no full re-serialize here).

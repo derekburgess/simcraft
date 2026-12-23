@@ -43,7 +43,7 @@ import numpy as np
 MIN = 10 ** 41              # Lower bound of RNG output range (42-digit minimum)
 MAX = 10 ** 42 - 1          # Upper bound of RNG output range (42-digit maximum)
 
-SERIALIZE_VERSION = 6
+SERIALIZE_VERSION = 7
 _HKDF_INFO = b'simcraft-rng-v1'       # domain separation for output derivation
 _POOL_PERSON = b'simcraft-pool-v1'    # blake2b personalization (16-byte max)
 _HEADER = struct.Struct('<B7I')       # version, n_universes, mc, bh, ns, mag, wd, barrier_pts
@@ -63,7 +63,8 @@ def serialize_state(state_obj):
       frame     — '<6I' n_clouds, n_holes, n_stars, n_magnetars, n_white_dwarfs, n_barrier_points
       physics   — '<4d' metallicity Z + local dials (g, fusion, collapse): dynamical state
                   that shapes the future (v4)
-      vacuum    — '<b?' sector and front present, then '<b3d' target, x, y, radius if active (v6)
+      vacuum    — '<Idd?' flux, Wilson angle, escape progress (-1 when compact), front present,
+                  then '<I3d' target flux, x, y, radius if active (v7)
       clouds    — (n, 5) float64 [x, y, vx, vy, mass] + (n,) int64 element indices
       holes     — per hole '<7d' x, y, vx, vy, mass, angular_momentum, accretion_mass
       stars     — per star '<6d' x, y, vx, vy, mass, time_since_last_pulse
@@ -95,9 +96,11 @@ def serialize_state(state_obj):
                                  len(u.magnetars), len(u.white_dwarfs), len(u.barrier.radii)))
         parts.append(struct.pack('<4d', u.metallicity, u.local.g, u.local.fusion, u.local.collapse))
         front = u.vacuum.front
-        parts.append(struct.pack('<b?', u.vacuum.sector, front is not None))
+        escape = u.vacuum.escape
+        parts.append(struct.pack('<Idd?', u.vacuum.well.flux, u.vacuum.theta,
+                                 -1. if escape is None else escape, front is not None))
         if front is not None:
-            parts.append(struct.pack('<b3d', front.target_sector, front.x, front.y, front.radius))
+            parts.append(struct.pack('<I3d', front.target.flux, front.x, front.y, front.radius))
         if c.n:
             block = np.empty((c.n, 5))
             block[:, 0] = c.X

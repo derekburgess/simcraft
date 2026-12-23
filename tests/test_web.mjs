@@ -10,7 +10,7 @@ for (const file of ["index.html", "deploy.html"]) {
   const core = source.slice(0, source.indexOf("const canvas ="));
   const sim = runInNewContext(core + `
     ({universe, body, mergerWaves, advanceVacuum, translate, processRips, reap, serialize,
-      collide, driftSpeed, Math, dt: 1 / PHYSICS_HZ})
+      collide, preset, byFlux, inheritedWell, nucleate, initialWorlds, stepUniverse, Math, dt: 1 / PHYSICS_HZ})
   `, {navigator: {hardwareConcurrency: 4}, TextEncoder});
   const {dt} = sim;
 
@@ -40,7 +40,7 @@ for (const file of ["index.html", "deploy.html"]) {
     u.clouds.add(60, 0, 1, 0);
     u.clouds.add(-60, 0, 1, 0);
     u.clouds.add(60, 0, 40, 0);
-    u.vacuum.front = {x: 60, y: 0, radius: 70, target: -1};
+    u.vacuum.front = {x: 60, y: 0, radius: 70, target: sim.byFlux.get(79704)};
     sim.translate(u, 11, 32);
     sim.advanceVacuum(u, dt);
     assert.equal(u.vacuum.front.x, 71);
@@ -60,15 +60,115 @@ for (const file of ["index.html", "deploy.html"]) {
     } finally {
       sim.Math.random = original;
     }
-    assert.equal(h.rip.vacuum.sector, -1);
+    assert.equal(h.rip.vacuum.well.flux, 79704);
+    assert.ok(h.rip.vacuum.theta > 0);
     assert.equal(h.rip.vacuum.front, null);
     const record = sim.serialize(worlds);
-    assert.equal(record[0], 6);
+    assert.equal(record[0], 7);
+    const view = new DataView(record.buffer);
+    const offset = 29 + 24 + 32;
+    assert.equal(view.getUint32(offset, true), 79856);
+    assert.equal(view.getFloat64(offset + 12, true), -1);
+    assert.equal(view.getUint32(offset + 21, true), 79704);
     sim.advanceVacuum(u, 2);
-    assert.equal(u.vacuum.sector, -1);
+    assert.equal(u.vacuum.well.flux, 79704);
     assert.equal(u.vacuum.front, null);
-    assert.equal(record.length - sim.serialize(worlds).length, 25);
-    assert.ok(Math.abs(sim.driftSpeed(2) - 1.5656784751189656) < 1e-12);
+    assert.equal(record.length - sim.serialize(worlds).length, 28);
+    assert.ok(Math.abs(sim.preset(2).speed - 0.26948369536509914) < 1e-12);
+  });
+
+  test(file + " — all 97 relaxed wells order energy, escape barrier and drift", () => {
+    assert.equal(sim.byFlux.size, 97);
+    for (let g = 79432; g <= 80200; g += 8) {
+      const well = sim.byFlux.get(g);
+      assert.ok(well.escapeVolume > 1 && well.barrier > 0 && well.fusion > 0);
+      if (g === 79432) continue;
+      const before = sim.byFlux.get(g - 8);
+      assert.ok(before.energy < well.energy && before.speed < well.speed);
+      assert.ok(before.barrier > well.barrier && before.fusion > well.fusion);
+    }
+    assert.equal(sim.preset(0).flux, 79856);
+    assert.equal(sim.preset(0).speed, 0);
+    assert.equal(sim.preset(1).speed, 0.18);
+    assert.equal(sim.byFlux.get(79968).energy, 7.0189788e-35);
+  });
+
+  test(file + " — local flux, fine mutations and band jumps survive a rip", () => {
+    const v = sim.universe(0, 0, sim.byFlux.get(80200)).vacuum;
+    v.front = {x: 30, y: 0, radius: 10, target: sim.byFlux.get(79976)};
+    const original = sim.Math.random;
+    try {
+      sim.Math.random = () => 0.5;
+      assert.equal(sim.inheritedWell(v, 30, 0).flux, 79976);
+      assert.equal(sim.inheritedWell(v, 0, 0).flux, 80200);
+      sim.Math.random = () => 0;
+      assert.equal(sim.inheritedWell(v, 0, 0).flux, 80192);
+      assert.equal(sim.inheritedWell(v, 30, 0).flux, 79968);
+      const draws = [0, 0.9, 0, 0];
+      sim.Math.random = () => draws.shift();
+      assert.equal(sim.inheritedWell(v, 30, 0).flux, 79856);
+      assert.equal(v.well.flux, 80200);
+    } finally {
+      sim.Math.random = original;
+    }
+  });
+
+  test(file + " — inflation scales loose gas, ends once and preserves orbits", () => {
+    const u = sim.universe(0, 0);
+    u.ring.radii.fill(60);
+    u.vacuum.theta = 2;
+    u.clouds.add(30, 0, 1, 0);
+    u.clouds.add(0, 30, 40, 0);
+    sim.advanceVacuum(u, 4);
+    assert.equal(u.vacuum.theta, 0);
+    assert.equal(u.clouds.y[1], 30);
+    assert.ok(u.clouds.x[0] > 30);
+    assert.ok(Math.abs(u.clouds.x[0] / u.ring.max - 0.5) < 1e-12);
+    assert.match(u.events.at(-1), /INFLATION ENDS/);
+  });
+
+  test(file + " — escape competes with decay and dissolves the last ring", () => {
+    const deep = sim.universe(0, 0, sim.preset(1)), shallow = sim.universe(0, 0, sim.byFlux.get(80200));
+    const original = sim.Math.random;
+    try {
+      sim.Math.random = () => 0.05;
+      for (const u of [deep, shallow]) {
+        u.clouds.add(0, 0, 1, 0);
+        sim.advanceVacuum(u, 1);
+      }
+    } finally {
+      sim.Math.random = original;
+    }
+    assert.equal(deep.vacuum.escape, null);
+    assert.equal(shallow.vacuum.escape, 0);
+    sim.nucleate(shallow);
+    assert.equal(shallow.vacuum.front, null);
+    const record = sim.serialize([shallow]);
+    for (let i = 0; i < 179; i++) sim.stepUniverse(shallow, dt);
+    assert.equal(sim.reap([shallow]).length, 1);
+    assert.notDeepEqual(sim.serialize([shallow]), record);
+    sim.stepUniverse(shallow, dt);
+    const log = [];
+    assert.equal(sim.reap([shallow], log).length, 0);
+    assert.match(log.at(-1), /DECOMPACTIFICATION/);
+    const h = sim.body("hole", 0, 0, 100);
+    h.rip = shallow;
+    deep.holes.push(h);
+    assert.equal(sim.reap([deep, shallow]).length, 1);
+    assert.equal(h.rip, null);
+  });
+
+  test(file + " — custom Big Bang and preview match the Python presets", () => {
+    const [custom] = sim.initialWorlds(new URLSearchParams("flux=80200"));
+    assert.equal(custom.vacuum.well.flux, 80200);
+    assert.ok(custom.vacuum.theta > 0);
+    const [ordinary] = sim.initialWorlds(new URLSearchParams("flux=bad"));
+    assert.equal(ordinary.vacuum.well.flux, 79856);
+    const [pulse, decay, inflation, escape] = sim.initialWorlds(new URLSearchParams("preview=cosmology"));
+    assert.equal(pulse.pulses.length, 1);
+    assert.equal(decay.vacuum.front.target.sector, -1);
+    assert.ok(inflation.vacuum.theta > 0);
+    assert.equal(escape.vacuum.escape, 0);
   });
 
   test(file + " — the last empty ring lingers unless it crunches", () => {
