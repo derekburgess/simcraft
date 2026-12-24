@@ -167,8 +167,13 @@ class Barrier:
                 sy = float(by[near_i]) - m.y
                 sd = max(math.hypot(sx, sy), 1e-9)
                 ramp = 1.0 - sd / MAGNETAR_FIELD_RADIUS
+                if universe.budget:
+                    from sim.accounting import body
+                    before = body(m)
                 m.vx += (sx / sd) * MAGNETAR_WALL_STICK * ramp * delta_time
                 m.vy += (sy / sd) * MAGNETAR_WALL_STICK * ramp * delta_time
+                if universe.budget:
+                    universe.budget.impulse('magnetic_grip', body(m) - before)
             latched = vdist < proximity_threshold
             m.latched = bool(latched.any())  # read by Magnetar.update_field (suppresses flares)
             if m.latched:

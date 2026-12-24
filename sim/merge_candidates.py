@@ -37,7 +37,7 @@ def _successful_trials(total, chance):
         offset = int(hits[-1]) + 1
 
 
-def merge(clouds, removed, chance, shocked=None, accept=None):
+def merge(clouds, removed, chance, shocked=None, accept=None, *, budget=None):
     """Mutate live cloud arrays and mark removed rows, preserving pair scan order."""
     x, y, mass, size = clouds.X, clouds.Y, clouds.M, clouds.SIZE
     vx, vy, elem = clouds.VX, clouds.VY, clouds.ELEM
@@ -72,6 +72,9 @@ def merge(clouds, removed, chance, shocked=None, accept=None):
                     and y[i] < y[j] + size[j] and y[i] + size[i] > y[j]):
                 continue
             survivor, consumed = (j, i) if elem[j] > elem[i] else (i, j)
+            if budget:
+                from sim.accounting import rows
+                before = rows(clouds, [survivor, consumed])
             combined = mass[survivor] + mass[consumed]
             if combined > 0:
                 vx[survivor] = (mass[survivor] * vx[survivor]
@@ -83,3 +86,6 @@ def merge(clouds, removed, chance, shocked=None, accept=None):
                                  MOLECULAR_CLOUD_START_SIZE - int((mass[survivor]
                                  - MOLECULAR_CLOUD_START_MASS) * MOLECULAR_CLOUD_GROWTH_RATE))
             removed[consumed] = 1
+            if budget:
+                name = 'cloud_merge' if shocked is None else 'shock_merge'
+                budget.event(name, before, rows(clouds, survivor))

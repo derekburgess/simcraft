@@ -114,6 +114,70 @@ The local rate is $(1+\lambda D)^{-\beta}$ for depth $D$. Accumulated age integr
 
 Relational clocks accumulate the four-neighbor power mean of absolute depth changes with order $2\alpha$, multiplied by `--relational-scale`. The root makes the increment proportional to change under uniform subdivision. Static fields produce no time. Field evolution itself uses an external scheduler, so this is a feedback experiment. The covariance dimension in the run output describes the shape of matter on the imposed plane.
 
+## Entity clocks and matter accounting
+
+Python and both web pages track elapsed simulation seconds on each cloud
+or star (`clouds.TAU` in Python, `clouds.tau[i]` on the web) and compact
+object (`body.tau`). Each tick samples the local
+duration at the starting position, falling back to coordinate time without
+a clock field. Transfers and surviving rows keep their history. New objects
+start at zero and advance next tick. These passive clocks are independent
+of grid age, display years and wall time. They model local history without
+assuming relativistic proper time.
+
+Both cloud merger passes use the participants’ current local increments at
+collision time. Set `Experiment(interaction_rule='geometric')` to change
+the arithmetic default. Other options are `harmonic`, `slowest` and
+`fastest`. Local durations also govern stellar event probabilities, giant
+countdowns, white dwarf cooling and pulsar timing. Vacuum event trials use
+the mean duration. Motion, gravity, barrier dynamics, shock and pulse
+lifetimes, compact mass decay, accretion and vacuum front propagation use
+coordinate time.
+
+Matter diagnostics are off by default. To inspect a tick in Python, run
+
+```python
+from sim import physics
+from sim.accounting import Ledger
+from sim.hyperspace.evolution import Experiment
+
+state = physics.initialize_state()
+run = Experiment('coupled', accounting=Ledger(strict=True))
+run.attach(state)
+run.step(state, [], 1/60)
+report = run.accounting.snapshot()
+print(report['global_balance']['residual'], report['universes'][0]['lifetime'])
+```
+
+On either `web/index.html` or `web/deploy.html`, append `?accounting=1`
+to enable diagnostics or `?accounting=strict` to stop on a mass breach.
+The optional `interactionRule` parameter works independently, for example
+`?accounting=1&interactionRule=geometric`. After the first physics tick,
+inspect a copy in the browser console with
+
+```js
+const report = window.simcraft.getAccounting();
+console.log(report.global_balance.residual, report.universes.map(u => u.lifetime));
+```
+
+Use `window.simcraft.getAccounting(true)` for the last report before a
+reset. An unavailable report returns `null`. Neither page adds an overlay.
+
+The snapshot includes local and global totals, flows by cause, residuals
+and peaks. After attaching a fresh state, `snapshot(previous=True)` returns
+the prior final report. Strict mode raises on a mass discrepancy above
+`1e-9 + 1e-12 * max(1, abs(opening), abs(closing), total absolute flow)`
+in simulation mass units. Boosts use net retained mass. Accretion waiting
+outside the live inventory leaves at capture and returns as retained mass.
+Transfers cancel globally, with remapping recorded separately.
+
+Momentum, orbital angular momentum about world pixel (0, 0), and kinetic
+energy use simulation masses, pixels and seconds. These budgets are partial.
+Solver recoil includes internal exchanges. Gameplay spin lacks consistent
+physical units, and the force laws lack a shared potential. Heat, radiation
+and field energy are excluded, so kinetic changes cannot establish total
+energy conservation.
+
 ## Comparing force lookups
 
 The [PR 10 audit](experiments/force_audit/README.md) separates interpolation error from the powered spline's response to a constant gradient. Python and both browser pages now differentiate the spline directly at each particle by default. The 19×19 clock and display grid stays unchanged. To try the previous sampled method, a denser grid or a direct headless run, use one of the following.

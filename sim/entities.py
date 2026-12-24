@@ -12,6 +12,7 @@ except ImportError:
     _fastphysics = None
 
 from sim.config import *
+from sim.accounting import body, rows
 
 entity_id_counter = 0
 
@@ -41,6 +42,7 @@ class BlackHole:
         self.y = y
         self.vx = 0.0
         self.vy = 0.0
+        self.tau = 0.
         self.mass = min(mass, BLACK_HOLE_MAX_MASS)
         self.accretion_mass = 0.0
         self.border_radius = int(self.mass // BLACK_HOLE_RADIUS)
@@ -74,6 +76,8 @@ class BlackHole:
                         and check_swept_collision(black_hole, self.x, self.y, merge_distance,
                                                   delta_time, self.vx, self.vy)):
                     bh_to_remove.add(black_hole)
+                    if universe.budget:
+                        universe.budget.retire('hole_merger_capture', black_hole)
                     # Transfer angular momentum from merger
                     rel_vx = black_hole.vx - self.vx
                     rel_vy = black_hole.vy - self.vy
@@ -115,6 +119,8 @@ class BlackHole:
                                              delta_time, self.vx, self.vy)
             if captured:
                 ns_to_remove.add(entity)
+                if universe.budget:
+                    universe.budget.retire('compact_capture', entity)
                 # Transfer angular momentum from off-center accretion
                 rel_vx = entity.vx - self.vx
                 rel_vy = entity.vy - self.vy
@@ -176,10 +182,14 @@ class BlackHole:
                 rr = self.child_universe.barrier.rest_radius
                 ang = random.uniform(0, 2 * math.pi)
                 rad = math.sqrt(random.random()) * rr
+                if universe.budget:
+                    before = rows(clouds, k)
                 X[k] = ccx + rad * math.cos(ang)
                 Y[k] = ccy + rad * math.sin(ang)
                 VX[k] = 0.0
                 VY[k] = 0.0
+                if universe.budget:
+                    universe.budget.stream_remap += rows(clouds, k) - before
                 stream_moves.append((int(k), self.child_universe))
             else:
                 offset_x = self.x - X[k]
@@ -288,11 +298,20 @@ class BlackHole:
             # meaningful multiplier (several x for a large meal) without being instantaneous.
             effective_rate = BLACK_HOLE_GROWTH_RATE * (1.0 + BLACK_HOLE_GROWTH_BACKLOG_FACTOR * math.sqrt(self.accretion_mass))
             growth = min(effective_rate * throttle * delta_time, self.accretion_mass)
+            if universe.budget:
+                before = body(self)
             self.mass = min(self.mass + growth, BLACK_HOLE_MAX_MASS)
+            if universe.budget:
+                universe.budget.event('accretion_growth', before, body(self),
+                                      clipped_mass=max(0., before[0] + growth - self.mass))
             self.accretion_mass = max(0.0, self.accretion_mass - growth)
+        if universe.budget:
+            before = body(self)
         rate = BLACK_HOLE_DECAY_RATE * (BLACK_HOLE_DECAY_THRESHOLD / self.mass) ** 2
         self.mass -= rate * delta_time
         self.accretion_mass = max(0.0, self.accretion_mass - rate * delta_time)
+        if universe.budget:
+            universe.budget.event('hole_decay', before, body(self))
         self._prev_accretion_mass = self.accretion_mass
         # Refreshed here, in physics, so the capture radius (attract reads border_radius) never
         # depends on whether this hole's universe was drawn this frame — the renderer culls
@@ -336,6 +355,7 @@ class NeutronStar:
         self.y = y
         self.vx = 0.0
         self.vy = 0.0
+        self.tau = 0.
         self.mass = mass
         self.radius = NEUTRON_STAR_RADIUS
         self.angular_momentum = 0.0  # Spin from formation/interactions
@@ -586,6 +606,7 @@ class WhiteDwarf:
         self.y = y
         self.vx = 0.0
         self.vy = 0.0
+        self.tau = 0.
         self.mass = mass
         self.age = 0.0
 

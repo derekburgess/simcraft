@@ -8,7 +8,8 @@ import numpy as np
 
 from .geometry import Projection
 from .force import ForceLookup
-from .temporal import interpolate, local_rate, neighbors, probability, relational_increment
+from .temporal import (PAIR_RULES, check_duration, interpolate,
+                       local_rate, neighbors, probability, relational_increment)
 
 
 PRESETS = {
@@ -155,16 +156,28 @@ class Timeline:
 
     def collisions(self, clouds, chance):
         durations = self.at(self.dt, clouds.X, clouds.Y)
-        upper = float(probability(chance, durations.max()))
+        check_duration(durations)
+        upper = float(probability(chance, durations.max(initial=0.)))
+
         def accept(i, j):
-            return probability(chance, .5*(durations[i]+durations[j])) / upper
+            if not upper:
+                return np.zeros_like(durations[i])
+            elapsed = self.run.interaction_duration(durations[i], durations[j])
+            return probability(chance, elapsed) / upper
         return upper, accept
 
 
 class Experiment:
     def __init__(self, preset='local', *, flags=None, n=19, grading=1., mode='sqrt2',
                  parameters=Parameters(), seed=None, sigma=.03, clock=local_rate, period=1/30,
-                 force_method=None, force_samples=None):
+                 force_method=None, force_samples=None, interaction_rule='arithmetic',
+                 accounting=None):
+        self.accounting = accounting
+        if interaction_rule not in PAIR_RULES:
+            raise ValueError(f'Unknown interaction rule: {interaction_rule}')
+        self.interaction_rule = interaction_rule
+        # Each pass validates the full duration vector once before thinning.
+        self.interaction_duration = PAIR_RULES[interaction_rule]
         self.force = ForceLookup(force_method, force_samples)
         self.flags = set(PRESETS[preset] if flags is None else flags)
         if self.flags - set().union(*PRESETS.values()) or {'local','relational'} <= self.flags:
@@ -180,6 +193,11 @@ class Experiment:
         self.records = []
 
     def attach(self, state):
+        self.records.clear()
+        self.elapsed = 0.
+        state.ledger = self.accounting
+        if self.accounting is not None:
+            self.accounting.reset()
         for u in state.universes:
             u.timeline = Timeline(self, u, self.parameters)
 
@@ -188,11 +206,7 @@ class Experiment:
         old = list(state.universes)
         if not math.isfinite(dt) or dt <= 0:
             raise ValueError('Expected positive finite dt')
-        self.elapsed += dt
-        for u in old:
-            if u.timeline:
-                u.timeline.observe(u, dt)
-        step_multiverse(state, ticker, dt)
+        step_multiverse(state, ticker, dt, experiment=self)
         for u in old:
             if u.timeline and u not in state.universes:
                 u.timeline.record['alive'] = False

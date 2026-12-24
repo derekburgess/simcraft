@@ -16,6 +16,7 @@ import random
 import numpy as np
 
 from sim.config import *
+from sim.accounting import body, ejecta, inventory, rows
 from sim.fields import CloudField, pick_element, blend_abundance
 from sim.barrier import Barrier
 from sim.vacuum import Vacuum
@@ -67,6 +68,7 @@ class Universe:
         self.metallicity = 0.0  # Z in [0,1]: chemical age, ratcheted up by enrichment events
         self.local = LocalPhysics()  # this universe's own constants (mutated at rip, see class)
         self.vacuum = Vacuum()
+        self.budget = None
         self.timeline = None  # Attached by the interactive simulation or experiment runner
         self.event_log = []     # astrophysical events this step, drained into the HUD ticker
 
@@ -87,6 +89,7 @@ class SimulationState:
     their barriers push/deform each other."""
     def __init__(self):
         self.universes = []
+        self.ledger = None
         self.entropy_pool = EntropyPool()
 
     def entity_count(self):
@@ -134,9 +137,9 @@ def handle_collisions(universe):
     removed = np.zeros(n, dtype=np.uint8)
     if universe.timeline and universe.timeline.clocked:
         merge_chance, accept = universe.timeline.collisions(clouds, merge_chance)
-        merge_candidates.merge(clouds, removed, merge_chance, accept=accept)
+        merge_candidates.merge(clouds, removed, merge_chance, accept=accept, budget=universe.budget)
     else:
-        merge_candidates.merge(clouds, removed, merge_chance)
+        merge_candidates.merge(clouds, removed, merge_chance, budget=universe.budget)
     if removed.any():
         clouds.keep(removed == 0)
 
@@ -191,7 +194,7 @@ def _triggered_mergers(universe):
         accept = None
         if clocked:
             merge_chance, accept = universe.timeline.collisions(clouds, merge_chance)
-        merge_candidates.merge(clouds, removed_u8, merge_chance, shocked, accept)
+        merge_candidates.merge(clouds, removed_u8, merge_chance, shocked, accept, budget=universe.budget)
         if removed_u8.any():
             clouds.keep(removed_u8 == 0)
         return
@@ -215,6 +218,8 @@ def _triggered_mergers(universe):
             if random.random() >= merge_chance:
                 continue
             surv, cons = (j, i) if elem[j] > elem[i] else (i, j)
+            if universe.budget:
+                before = rows(clouds, [surv, cons])
             merged = mass[surv] + mass[cons]
             if merged > 0:
                 vx[surv] = (mass[surv] * vx[surv] + mass[cons] * vx[cons]) / merged
@@ -222,6 +227,8 @@ def _triggered_mergers(universe):
             mass[surv] = min(merged, MOLECULAR_CLOUD_MAX_MASS)
             size[surv] = _spawn_size(mass[surv])
             removed[cons] = True
+            if universe.budget:
+                universe.budget.event("shock_merge", before, rows(clouds, surv))
             if cons == i:
                 break
     if removed.any():
@@ -248,7 +255,8 @@ def update_entities(universe, delta_time):
         clouds.size[giant_rows] = -1e9
     handle_collisions(universe)
     _triggered_mergers(universe)
-    clouds.refresh()
+    budget = universe.budget
+    clouds.refresh(budget)
 
     # The old scalar loop rolled `random.random()` per cloud per frame. Restructured into
     # three candidate passes with the same per-cloud Bernoulli statistics: heavy stars stay
@@ -305,6 +313,8 @@ def update_entities(universe, delta_time):
                     universe.timeline.formation(remnant)
                 universe.event_log.append(f"CORE COLLAPSE — {star_class_name(mass[k], elem[k])} implodes into a black hole")
             remnant.vx, remnant.vy = clouds.vx[k], clouds.vy[k]
+            if budget:
+                budget.event('core_collapse', rows(clouds, k), body(remnant))
             to_remove[k] = True
         elif random.random() < nova:
             # Core-collapse supernova: the star resets to a light gas cloud and ejects
@@ -312,6 +322,8 @@ def update_entities(universe, delta_time):
             ejecta_count = SUPERNOVA_EJECTA_COUNT_BASE + int((mass[k] - BLACK_HOLE_THRESHOLD) * SUPERNOVA_EJECTA_COUNT_PER_MASS)
             sn_abundance = blend_abundance(EJECTA_ELEMENTAL_ABUNDANCE,
                                            BLACK_HOLE_DECAY_ELEMENTAL_ABUNDANCE, universe.metallicity)
+            if budget:
+                before, start = rows(clouds, k), len(spawns)
             for _ in range(ejecta_count):
                 offset_angle = random.uniform(0, 2 * math.pi)
                 offset_dist = random.uniform(5, SUPERNOVA_EJECTA_SPREAD)
@@ -330,6 +342,9 @@ def update_entities(universe, delta_time):
                 universe.event_log.append("CIVILIZATION LOST — vaporized by its star's supernova")
             universe.event_log.append(f"SUPERNOVA (TYPE II) — {star_class_name(mass[k], elem[k])} explodes, seeding metals")
             mass[k] = MOLECULAR_CLOUD_START_MASS
+            if budget:
+                debris = ejecta(spawns, start)
+                budget.event('supernova_ii', before, rows(clouds, k) + debris, ejecta_mass=debris[0])
             clouds.is_star[k] = False
             clouds.giant[k] = 0.0
             clouds.size[k] = MOLECULAR_CLOUD_START_SIZE
@@ -383,6 +398,10 @@ def update_entities(universe, delta_time):
         wd = WhiteDwarf(clouds.x[k], clouds.y[k], mass[k] * WHITE_DWARF_MASS_FRACTION)
         wd.vx, wd.vy = clouds.vx[k], clouds.vy[k]
         universe.white_dwarfs.append(wd)
+        if budget:
+            debris = ejecta(spawns, len(spawns) - PLANETARY_NEBULA_EJECTA_COUNT)
+            budget.event('stellar_retirement', rows(clouds, k), body(wd) + debris,
+                         retained_mass=wd.mass, ejecta_mass=debris[0])
         to_remove[k] = True
         universe.metallicity = min(1.0, universe.metallicity + METALLICITY_PER_NEBULA)
         universe.event_log.append("PLANETARY NEBULA — the giant sheds its envelope; a white dwarf remains")
@@ -415,6 +434,7 @@ def update_entities(universe, delta_time):
         if timeline:
             emission = probability(emission, local_dt[c_idx])
         c_idx = c_idx[np.random.random(len(c_idx)) < emission]
+    emission_start = len(spawns)
     for k in c_idx:
         emit_mass = random.uniform(MOLECULAR_CLOUD_EMISSION_MASS_MIN, MOLECULAR_CLOUD_EMISSION_MASS_MAX)
         offset_angle = random.uniform(0, 2 * math.pi)
@@ -426,6 +446,8 @@ def update_entities(universe, delta_time):
                        clouds.vy[k] + math.sin(offset_angle) * MOLECULAR_CLOUD_EMISSION_VELOCITY))
         clouds.emission_count[k] += 1
 
+    if budget and len(spawns) > emission_start:
+        budget.event('emission', after=ejecta(spawns, emission_start))
     if to_remove.any():
         clouds.keep(~to_remove)
     clouds.spawn_batch(spawns)
@@ -434,6 +456,10 @@ def update_entities(universe, delta_time):
     # lowest-mass clouds when over the cap (rows end up mass-sorted, as the old list.sort did).
     if clouds.n > MOLECULAR_CLOUD_MAX_PER_UNIVERSE:
         order = np.argsort(-clouds.M, kind='stable')[:MOLECULAR_CLOUD_MAX_PER_UNIVERSE]
+        if budget:
+            drop = np.ones(clouds.n, dtype=bool)
+            drop[order] = False
+            budget.event('local_trim', before=rows(clouds, drop))
         clouds.select(order)
 
 
@@ -590,10 +616,18 @@ def _compact_pairs(bodies, first_dwarf, delta_time):
     return dwarfs, neutron_stars
 
 
-def step(universe, ring, delta_time):
+def step(universe, ring, delta_time, *, clocks_advanced=False):
     """Advance one universe after its wall deformation step."""
+    if not clocks_advanced:
+        from sim.hyperspace.temporal import advance_lifetimes
+        advance_lifetimes((universe,), delta_time)
     clouds = universe.clouds
+    budget = universe.budget
+    if budget:
+        before = inventory(universe)
     universe.vacuum.advance(universe, delta_time)
+    if budget:
+        budget.impulse('vacuum', inventory(universe) - before)
     if universe.vacuum.escape is not None:
         return
 
@@ -602,15 +636,31 @@ def step(universe, ring, delta_time):
     # no backend needs to know about it.
     if clouds.n >= 2:
         fx, fy = gravity.cloud_forces(clouds.X, clouds.Y, clouds.M, clouds.IS_STAR)
+        if budget:
+            before = inventory(universe)
         clouds.VX += fx * (universe.local.g * delta_time)
         clouds.VY += fy * (universe.local.g * delta_time)
+        if budget:
+            budget.impulse('cloud_gravity', inventory(universe) - before)
 
     if universe.timeline:
+        if budget:
+            before = inventory(universe)
         universe.timeline.kick(clouds, delta_time)
+        if budget:
+            budget.impulse('geometry', inventory(universe) - before)
     update_entities(universe, delta_time)
 
+    if budget:
+        before = inventory(universe)
     ring.apply_gravity(universe, delta_time)
+    if budget:
+        budget.impulse('wall_gravity', inventory(universe) - before)
+    if budget:
+        before = inventory(universe)
     ring.enforce(universe, delta_time)
+    if budget:
+        budget.impulse('boundary', inventory(universe) - before)
 
     for black_hole in universe.black_holes:
         # Tracer rotation driven by angular momentum (with base rotation)
@@ -619,7 +669,11 @@ def step(universe, ring, delta_time):
         # Gradually dissipate angular momentum
         black_hole.angular_momentum *= BLACK_HOLE_ANGULAR_MOMENTUM_DISSIPATION ** delta_time
 
+    if budget:
+        before = inventory(universe)
     _update_bh_pulses(universe, ring, delta_time)
+    if budget:
+        budget.impulse('merger_waves', inventory(universe) - before)
 
     # ── Black-hole pass ──
     alive = np.ones(clouds.n, dtype=bool)
@@ -631,7 +685,14 @@ def step(universe, ring, delta_time):
     for black_hole in universe.black_holes:
         if black_hole in bh_to_remove:
             continue
+        if budget:
+            before = inventory(universe)
+            budget.stream_remap.fill(0.)
         black_hole.attract(universe, delta_time, alive, stream_moves, ns_to_remove, bh_to_remove)
+        if budget:
+            budget.impulse('hole_gravity_and_recoil', inventory(universe) - before - budget.stream_remap)
+            if budget.stream_remap.any():
+                budget.impulse('stream_remap', budget.stream_remap)
         black_hole.decay(delta_time, universe)
         # A hole that grows to near-max "rips" open a new universe and then streams matter into it.
         # It only rips once (while it has a child); if that child later dies, it can rip again.
@@ -652,13 +713,29 @@ def step(universe, ring, delta_time):
                                math.cos(offset_angle) * offset_dist * 0.5,
                                math.sin(offset_angle) * offset_dist * 0.5))
 
+            if budget:
+                budget.retire('evaporation', black_hole,
+                             ejecta(spawns, len(spawns) - BLACK_HOLE_DECAY_CLOUD_COUNT))
+
     # ── Neutron-star pass (sees captured clouds, as the object version did) ──
     for neutron_star in universe.neutron_stars:
         if neutron_star in ns_to_remove:
             continue
+        if budget:
+            before = inventory(universe)
         neutron_star.apply_gravity(universe, delta_time)
+        if budget:
+            budget.impulse('compact_gravity', inventory(universe) - before)
+        if budget:
+            before = inventory(universe)
         neutron_star.update_pulse(universe, ring, delta_time)
+        if budget:
+            budget.impulse('pulsar_waves', inventory(universe) - before)
+        if budget:
+            before = body(neutron_star)
         neutron_star.decay(delta_time)
+        if budget:
+            budget.event('pulsar_decay', before, body(neutron_star))
         if neutron_star.mass <= NEUTRON_STAR_DECAY_THRESHOLD:
             # A dead pulsar dissipates QUIETLY — a few cold clouds, no pulse, no fireworks.
             # (Kilonovae are exclusively mergers now, as in reality; this slow crumble is the
@@ -677,14 +754,34 @@ def step(universe, ring, delta_time):
                                math.cos(offset_angle) * offset_dist * 0.3,
                                math.sin(offset_angle) * offset_dist * 0.3))
 
+            if budget:
+                budget.retire('pulsar_dissipation', neutron_star,
+                             ejecta(spawns, len(spawns) - PULSAR_REMNANT_CLOUD_COUNT))
+
     # ── Magnetar pass ──
     for magnetar in universe.magnetars:
         if magnetar in ns_to_remove:
             continue
+        if budget:
+            before = inventory(universe)
         magnetar.apply_gravity(universe, delta_time)
+        if budget:
+            budget.impulse('compact_gravity', inventory(universe) - before)
+        if budget:
+            before = inventory(universe)
         magnetar.apply_magnetism(universe, delta_time)
+        if budget:
+            budget.impulse('magnetism', inventory(universe) - before)
+        if budget:
+            before = body(magnetar)
         magnetar.update_field(universe, delta_time)
+        if budget:
+            budget.event('magnetar_flare', before, body(magnetar))
+        if budget:
+            before = body(magnetar)
         magnetar.decay(delta_time)
+        if budget:
+            budget.event('magnetar_decay', before, body(magnetar))
         if magnetar.field_time <= 0 or magnetar.mass <= NEUTRON_STAR_DECAY_THRESHOLD:
             # The field dies: the magnetar settles into a plain neutron star. (If mass is
             # already below the NS decay threshold, the NS pass quietly dissipates it into
@@ -693,6 +790,8 @@ def step(universe, ring, delta_time):
             settled = NeutronStar(magnetar.x, magnetar.y, magnetar.mass)
             settled.vx, settled.vy = magnetar.vx, magnetar.vy
             universe.neutron_stars.append(settled)
+            if budget:
+                budget.event('magnetar_settlement', body(magnetar), body(settled))
 
     # ── White-dwarf pass ──
     # White dwarfs cool and pull on nearby gas. Once fully cooled they are black dwarfs —
@@ -701,18 +800,28 @@ def step(universe, ring, delta_time):
     for wd in universe.white_dwarfs:
         if wd in ns_to_remove:
             continue
+        if budget:
+            before = inventory(universe)
         wd.apply_gravity(universe, delta_time)
+        if budget:
+            budget.impulse('compact_gravity', inventory(universe) - before)
         timeline = universe.timeline
         wd.age += timeline.at(timeline.dt, wd.x, wd.y) if timeline and timeline.clocked else delta_time
         if wd.age >= WHITE_DWARF_COOL_TIME:
             ns_to_remove.add(wd)
+            if budget:
+                budget.retire('dwarf_cooling', wd)
             universe.event_log.append("BLACK DWARF — a white dwarf finishes cooling, fades from view")
 
     # All mutual gravity kicks precede the Type Ia and kilonova events.
     bodies = [ns for ns in (*universe.neutron_stars, *universe.magnetars) if ns not in ns_to_remove]
     first_dwarf = len(bodies)
     bodies.extend(wd for wd in universe.white_dwarfs if wd not in ns_to_remove)
+    if budget:
+        before = inventory(universe)
     dwarf_pairs, ns_pairs = _compact_pairs(bodies, first_dwarf, delta_time)
+    if budget:
+        budget.impulse('compact_pairs', inventory(universe) - before)
     for wd_a, wd_b in dwarf_pairs:
         ns_to_remove.add(wd_a)
         ns_to_remove.add(wd_b)
@@ -728,6 +837,9 @@ def step(universe, ring, delta_time):
             spawns.append((ex, ey, emass, child_elem,
                            math.cos(offset_angle) * offset_dist * 0.5,
                            math.sin(offset_angle) * offset_dist * 0.5))
+        if budget:
+            budget.event('type_ia', body(wd_a) + body(wd_b),
+                         ejecta(spawns, len(spawns) - TYPE_IA_EJECTA_COUNT))
         universe.black_hole_pulses.append([cx, cy, 0, wd_a.mass + wd_b.mass])
         universe.metallicity = min(1.0, universe.metallicity + METALLICITY_PER_TYPE_IA)
         universe.event_log.append("SUPERNOVA (TYPE IA) — white dwarfs detonate, forging iron")
@@ -767,9 +879,16 @@ def step(universe, ring, delta_time):
             new_bh = BlackHole(cx, cy, combined_mass)
             new_bh.vx, new_bh.vy = rem_vx, rem_vy
             universe.black_holes.append(new_bh)
+            remnant = new_bh
             if universe.timeline:
                 universe.timeline.formation(new_bh)
             universe.event_log.append("KILONOVA — neutron stars merge; gold forged, black hole left")
+
+        if budget:
+            debris = ejecta(spawns, len(spawns) - KILONOVA_EJECTA_COUNT)
+            budget.event('kilonova', body(ns_a) + body(ns_b), body(remnant) + debris,
+                         retained_mass=remnant.mass, ejecta_mass=debris[0],
+                         clipped_mass=combined_mass - remnant.mass)
 
     # ── Removals, wormhole streams, event spawns ──
     if stream_moves:
@@ -779,10 +898,20 @@ def step(universe, ring, delta_time):
         by_dst = {}
         for row, dst in stream_moves:
             by_dst.setdefault(id(dst), (dst, []))[1].append(row)
-        for _, (dst, rows) in by_dst.items():
-            clouds.copy_rows(dst.clouds, rows)
+        for _, (dst, indices) in by_dst.items():
+            if budget:
+                budget.transfer('stream', dst.budget, rows(clouds, indices))
+            clouds.copy_rows(dst.clouds, indices)
     if not alive.all():
+        if budget:
+            captured = ~alive
+            for k, _ in stream_moves:
+                captured[k] = False
+            if captured.any():
+                budget.event('cloud_capture', before=rows(clouds, captured))
         clouds.keep(alive)
+    if budget:
+        budget.settle()
     if bh_to_remove:
         universe.black_holes = [bh for bh in universe.black_holes if bh not in bh_to_remove]
     if ns_to_remove:
@@ -794,6 +923,8 @@ def step(universe, ring, delta_time):
     # ── Integration (semi-implicit Euler, kick→drift: damp velocity, then move with the new
     # velocity). Not symplectic — that's a property of Hamiltonian systems and this one is
     # dissipative by design: structure comes from damping and attractors, not conserved energy. ──
+    if budget:
+        before = inventory(universe)
     damping = VELOCITY_DAMPING ** delta_time
     clouds.VX *= damping
     clouds.VY *= damping
@@ -815,6 +946,8 @@ def step(universe, ring, delta_time):
         ns.vy *= ns_damping * damping
         ns.x += ns.vx * delta_time
         ns.y += ns.vy * delta_time
+    if budget:
+        budget.impulse('damping_and_drift', inventory(universe) - before)
 
 
 # ── Multiverse mechanics ────────────────────────────────────────────────────────────────────
@@ -907,6 +1040,9 @@ def _rip_universe(source, center, birth_site=None):
     new_u.local = source.local.mutated()
     new_u.vacuum = source.vacuum.offspring(*(birth_site or source.barrier.center))
     new_u.vacuum.ignite(new_u)
+    if source.budget:
+        source.budget.ledger.register(new_u, newborn=True)
+        new_u.budget.event('child_seed', after=inventory(new_u))
     clouds = source.clouds
     move_count = int(clouds.n * UNIVERSE_RIP_TRANSFER_FRACTION)
     if move_count <= 0:
@@ -916,6 +1052,9 @@ def _rip_universe(source, center, birth_site=None):
     clouds.select(np.asarray(order))
     moved_rows = list(range(move_count))
     rr = ring.rest_radius
+    if source.budget:
+        incoming = rows(clouds, moved_rows)
+        source.budget.transfer('rip', new_u.budget, incoming)
     dst_rows = clouds.move_rows(new_u.clouds, moved_rows)
     for k in dst_rows:
         ang = random.uniform(0, 2 * math.pi)
@@ -924,6 +1063,8 @@ def _rip_universe(source, center, birth_site=None):
         new_u.clouds.y[k] = cy + rad * math.sin(ang)
         new_u.clouds.vx[k] = 0.0
         new_u.clouds.vy[k] = 0.0
+    if source.budget:
+        new_u.budget.impulse('rip_remap', rows(new_u.clouds, dst_rows) - incoming)
     return new_u
 
 
@@ -949,8 +1090,10 @@ def process_universe_spawns(state):
                 f"G x{child.local.g:.2f}, fusion x{child.local.fusion:.2f}, collapse x{child.local.collapse:.2f})")
 
 
-def _translate_universe(u, dx, dy):
+def _translate_universe(u, dx, dy, cause='overlap'):
     """Move a whole universe rigidly — barrier center and every entity/pulse."""
+    if u.budget:
+        before = inventory(u)
     bx, by = u.barrier.center
     u.barrier.center = (bx + dx, by + dy)
     u.clouds.X += dx
@@ -968,6 +1111,8 @@ def _translate_universe(u, dx, dy):
     if front is not None:
         front.x += dx
         front.y += dy
+    if u.budget:
+        u.budget.impulse(cause, inventory(u) - before)
 
 
 def _dent_barrier_toward(barrier, tx, ty, amount):
@@ -1046,7 +1191,7 @@ def apply_dark_flow(state, delta_time):
     pull = min(1.0, DARK_FLOW_RATE * delta_time)
     for u in universes:
         ux, uy = u.barrier.center
-        _translate_universe(u, (cx - ux) * pull, (cy - uy) * pull)
+        _translate_universe(u, (cx - ux) * pull, (cy - uy) * pull, 'dark_flow')
 
 
 def _universe_fate(universe):
@@ -1075,6 +1220,8 @@ def reap_dead_universes(state):
     state.universes = [u for u, f in fates if f is None]
     events = state.universes[0].event_log if state.universes else []
     for u, f in dead:
+        if u.budget:
+            u.budget.event('reap_' + f, before=inventory(u))
         events.extend(u.event_log)
         if f == "crunch":
             events.append(f"BIG CRUNCH — {u.vacuum.label} vacuum (Z {u.metallicity:.2f})")
@@ -1103,7 +1250,10 @@ def enforce_total_cloud_cap(state):
     pos = 0
     for u in state.universes:
         n0 = u.clouds.n
-        u.clouds.keep(keep_flat[pos:pos + n0])
+        keep = keep_flat[pos:pos + n0]
+        if u.budget and not keep.all():
+            u.budget.event('global_trim', before=rows(u.clouds, ~keep))
+        u.clouds.keep(keep)
         pos += n0
 
 

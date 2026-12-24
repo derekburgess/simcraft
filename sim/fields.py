@@ -47,7 +47,7 @@ class CloudField:
     by doubling. Compaction (`keep`) preserves order, matching the list-filter semantics the
     object version had."""
 
-    __slots__ = ('n', 'cap', 'x', 'y', 'vx', 'vy', 'mass', 'elem', 'emission_count',
+    __slots__ = ('n', 'cap', 'x', 'y', 'vx', 'vy', 'mass', 'tau', 'elem', 'emission_count',
                  'is_star', 'has_civ', 'size', 'shock', 'giant', 'offsets', 'sprites', 'sprite_keys')
 
     def __init__(self, cap=256):
@@ -58,6 +58,7 @@ class CloudField:
         self.vx = np.zeros(cap)
         self.vy = np.zeros(cap)
         self.mass = np.zeros(cap)
+        self.tau = np.zeros(cap)
         self.elem = np.zeros(cap, dtype=np.int64)
         self.emission_count = np.zeros(cap, dtype=np.int64)
         self.is_star = np.zeros(cap, dtype=bool)
@@ -91,6 +92,8 @@ class CloudField:
     @property
     def M(self): return self.mass[:self.n]
     @property
+    def TAU(self): return self.tau[:self.n]
+    @property
     def ELEM(self): return self.elem[:self.n]
     @property
     def SIZE(self): return self.size[:self.n]
@@ -114,7 +117,7 @@ class CloudField:
         new_cap = self.cap
         while new_cap < need:
             new_cap *= 2
-        for name in ('x', 'y', 'vx', 'vy', 'mass', 'elem', 'emission_count', 'is_star', 'has_civ', 'size', 'shock', 'giant'):
+        for name in ('x', 'y', 'vx', 'vy', 'mass', 'tau', 'elem', 'emission_count', 'is_star', 'has_civ', 'size', 'shock', 'giant'):
             old = getattr(self, name)
             grown = np.zeros(new_cap, dtype=old.dtype)
             grown[:self.n] = old[:self.n]
@@ -151,6 +154,7 @@ class CloudField:
         self.vx[k] = vx
         self.vy[k] = vy
         self.mass[k] = mass
+        self.tau[k] = 0.
         self.elem[k] = el
         self.emission_count[k] = 0
         self.is_star[k] = mass >= PROTOSTAR_THRESHOLD
@@ -183,6 +187,7 @@ class CloudField:
         self.vx[k0:k1] = vxs
         self.vy[k0:k1] = vys
         self.mass[k0:k1] = ms
+        self.tau[k0:k1] = 0.
         self.elem[k0:k1] = els.astype(np.int64)
         self.emission_count[k0:k1] = 0
         is_star = ms >= PROTOSTAR_THRESHOLD
@@ -216,7 +221,7 @@ class CloudField:
         return max(MOLECULAR_CLOUD_MIN_SIZE,
                    MOLECULAR_CLOUD_START_SIZE - int((mass - MOLECULAR_CLOUD_START_MASS) * MOLECULAR_CLOUD_GROWTH_RATE))
 
-    def refresh(self):
+    def refresh(self, budget=None):
         """Vectorized twin of the old MolecularCloud.update(): clamp mass, apply the one-time
         protostar mass boost on threshold crossing, derive is_star and visual/collision size."""
         n = self.n
@@ -224,14 +229,25 @@ class CloudField:
             return
         mass = self.mass[:n]
         elem = self.elem[:n]
+        if budget:
+            from sim.accounting import rows
+            clipped = mass > MOLECULAR_CLOUD_MAX_MASS
+            if clipped.any():
+                before = rows(self, clipped)
         np.minimum(mass, MOLECULAR_CLOUD_MAX_MASS, out=mass)
+        if budget and clipped.any():
+            budget.event('cloud_clip', before, rows(self, clipped))
         newly = (mass >= PROTOSTAR_THRESHOLD) & ~self.is_star[:n]
         if newly.any():
             # Ignition boost by the cloud's own metallicity: pristine H/He gas fragments less
             # and ignites as giants (Population III); enriched gas ignites smaller stars.
             boost = np.where(elem < STAR_ENRICHED_ELEMENT_MIN,
                              PROTOSTAR_PRISTINE_MASS_BOOST, PROTOSTAR_ENRICHED_MASS_BOOST)
+            if budget:
+                before = rows(self, newly)
             mass[newly] = np.minimum(mass[newly] + boost[newly], MOLECULAR_CLOUD_MAX_MASS)
+            if budget:
+                budget.event('protostar_net_boost', before, rows(self, newly))
         self.is_star[:n] = mass >= PROTOSTAR_THRESHOLD
         # Non-star size: START - trunc((mass-START_MASS)*GROWTH), floored at MIN (same int() trunc)
         shrink = ((mass - MOLECULAR_CLOUD_START_MASS) * MOLECULAR_CLOUD_GROWTH_RATE).astype(np.int64)
@@ -254,7 +270,7 @@ class CloudField:
         n = self.n
         idx = np.asarray(idx, dtype=np.int64)
         m = len(idx)
-        for name in ('x', 'y', 'vx', 'vy', 'mass', 'elem', 'emission_count', 'is_star', 'has_civ', 'size', 'shock', 'giant'):
+        for name in ('x', 'y', 'vx', 'vy', 'mass', 'tau', 'elem', 'emission_count', 'is_star', 'has_civ', 'size', 'shock', 'giant'):
             arr = getattr(self, name)
             arr[:m] = arr[:n][idx]
         self.offsets[:m] = self.offsets[:n][idx]
@@ -291,6 +307,7 @@ class CloudField:
             dst.vx[k] = self.vx[r]
             dst.vy[k] = self.vy[r]
             dst.mass[k] = self.mass[r]
+            dst.tau[k] = self.tau[r]
             dst.elem[k] = self.elem[r]
             dst.emission_count[k] = self.emission_count[r]
             dst.is_star[k] = self.is_star[r]

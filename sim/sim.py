@@ -115,12 +115,22 @@ def ticks_within_frame(ticks):
         tick_start = now
 
 
-def step_multiverse(state, ticker, delta_time):
+def step_multiverse(state, ticker, delta_time, *, experiment=None):
     """Advance the interacting universes and collect events for one physics tick."""
+    from sim.hyperspace.temporal import advance_lifetimes
+    if state.ledger is not None:
+        state.ledger.begin(state)
+    if experiment is not None:
+        for universe in state.universes:
+            if universe.timeline:
+                universe.timeline.observe(universe, delta_time)
+    advance_lifetimes(state.universes, delta_time)
+    if experiment is not None:
+        experiment.elapsed += delta_time
     for universe in state.universes:
         if universe.vacuum.escape is None:
             universe.barrier.update_deformation(universe, delta_time)
-        physics.step(universe, universe.barrier, delta_time)
+        physics.step(universe, universe.barrier, delta_time, clocks_advanced=True)
 
     # A sufficiently massive black hole opens a new universe (capped) outside the existing ones.
     physics.process_universe_spawns(state)
@@ -135,6 +145,8 @@ def step_multiverse(state, ticker, delta_time):
     # pass to the ticker), freeing a slot for a future spawn.
     final_events = physics.reap_dead_universes(state)
     physics.prune_child_links(state)
+    if state.ledger is not None:
+        state.ledger.finish(state, delta_time, experiment=experiment)
 
     # Drain each universe's astrophysical events into the HUD ticker; identical
     # events landing within a beat coalesce into one line (shown without a count).
@@ -258,8 +270,6 @@ def run_simulation(screen, state, experiment=None):
                 entropy_pool = state.entropy_pool
                 entropy_pool.fold(fold_tag)
                 state = physics.initialize_state()
-                experiment.records.clear()
-                experiment.elapsed = 0.
                 experiment.attach(state)
                 state.entropy_pool = entropy_pool  # the pool remembers past universes
                 tick_remainder = 0

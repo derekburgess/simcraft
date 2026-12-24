@@ -531,6 +531,7 @@ class Timeline {
     this.depth = fieldArray();
     this.rate = fieldArray();
     this.years = fieldArray();
+    this.elapsed = 0;
     this.gx = fieldArray();
     this.gy = fieldArray();
     this.rho = fieldArray();
@@ -641,7 +642,244 @@ function localChance(p, ticks) {
   return ticks <= 0 ? 0 : -Math.expm1(Math.log1p(-Math.min(p, 1)) * ticks);
 }
 
-const cloudColumns = ["x", "y", "vx", "vy", "mass", "element", "emissions", "star", "civ", "size", "shock", "giant", "pattern", "localTicks"];
+// Lifetime seconds are passive. Collision durations use the current field in ticks.
+const interactionRules = new Map([
+  ["arithmetic", (a, b) => Number.isFinite(a + b) ? (a + b) / 2 : a / 2 + b / 2],
+  ["geometric", (a, b) => a === b ? a : Math.sqrt(a) * Math.sqrt(b)],
+  ["harmonic", (a, b) => a && b ? Math.min(a, b) / (.5 * (1 + Math.min(a, b) / Math.max(a, b))) : 0],
+  ["slowest", Math.min],
+  ["fastest", Math.max]
+]);
+let interactionRule = "arithmetic", interactionDuration = interactionRules.get(interactionRule);
+let ledger = null;
+
+function configurePhysics(params) {
+  const rule = params.get("interactionRule") ?? "arithmetic";
+  if (!interactionRules.has(rule)) throw new RangeError("Unknown interaction rule: " + rule);
+  interactionRule = rule;
+  interactionDuration = interactionRules.get(rule);
+  const mode = params.get("accounting");
+  ledger = mode === "1" || mode === "strict" ? new Ledger(mode === "strict") : null;
+}
+
+const groups = ["holes", "pulsars", "magnetars", "dwarfs"];
+
+function duration(value) {
+  if (!Number.isFinite(value) || value < 0) throw new RangeError("Expected finite nonnegative duration");
+  return value;
+}
+
+function advanceLifetimes(worlds, dt, yearStep = 0) {
+  duration(dt);
+  // Validate the entire starting population before committing any ages.
+  for (const u of worlds) {
+    const {timeline: t, clouds: c, ring: r} = u;
+    if (worlds.length > 1) {
+      // A stream can still enter a later world before its physics turn.
+      (t.priorDepth ??= fieldArray()).set(t.depth);
+      (t.priorYears ??= fieldArray()).set(t.years);
+      t.priorRadius = t.radius;
+    }
+    t.observe(u, dt, yearStep);
+    t.startCount = c.n;
+    if (!t.increments || t.increments.length < population(u)) {
+      t.increments = new Float64Array(Math.max(c.capacity, population(u) * 2));
+    }
+    let k = 0;
+    for (; k < c.n; k++) {
+      t.increments[k] = duration(dt * sampleField(t.rate, (c.x[k] - r.x) / t.radius, (c.y[k] - r.y) / t.radius));
+    }
+    for (const group of groups) for (const b of u[group]) {
+      t.increments[k++] = duration(dt * t.localRate(r, b));
+    }
+  }
+  for (const u of worlds) {
+    const {timeline: t, clouds: c} = u;
+    t.elapsed += dt;
+    let k = 0;
+    for (; k < c.n; k++) c.tau[k] += t.increments[k];
+    for (const group of groups) for (const b of u[group]) b.tau += t.increments[k++];
+  }
+}
+
+// Matter inventory in world pixels, simulation seconds and mass units.
+const quantities = ["mass", "px", "py", "orbital_lz", "kinetic"];
+const zero = () => ({mass: 0, px: 0, py: 0, orbital_lz: 0, kinetic: 0});
+
+function addMatter(v, m, x, y, vx, vy) {
+  v.mass += m;
+  v.px += m * vx;
+  v.py += m * vy;
+  v.orbital_lz += m * (x * vy - y * vx);
+  v.kinetic += .5 * m * (vx * vx + vy * vy);
+  return v;
+}
+
+function row(c, i, v = zero(), m = c.mass[i]) {
+  return addMatter(v, m, c.x[i], c.y[i], c.vx[i], c.vy[i]);
+}
+
+function compactBody(b, v = zero()) {
+  return addMatter(v, b.mass, b.x, b.y, b.vx, b.vy);
+}
+
+function ejecta(spawns, start, v = zero()) {
+  for (let i = start; i < spawns.length; i++) {
+    const [x, y, m, , vx, vy] = spawns[i];
+    addMatter(v, m, x, y, vx, vy);
+  }
+  return v;
+}
+
+function inventory(u, v = zero()) {
+  for (let i = 0; i < u.clouds.n; i++) row(u.clouds, i, v);
+  for (const group of groups) for (const b of u[group]) compactBody(b, v);
+  return v;
+}
+
+function totalInventory(worlds) {
+  const v = zero();
+  for (const u of worlds) inventory(u, v);
+  v.mass = sum(worlds.map(universeMass));
+  return v;
+}
+
+function lifetime(u) {
+  let count = 0, total = 0, min = Infinity, max = 0;
+  function record(age) {
+    count++;
+    total += age;
+    min = Math.min(min, age);
+    max = Math.max(max, age);
+  }
+  if (u) {
+    for (let i = 0; i < u.clouds.n; i++) record(u.clouds.tau[i]);
+    for (const group of groups) for (const b of u[group]) record(b.tau);
+  }
+  return {count, minimum: count ? min : null, mean: count ? total / count : null, maximum: count ? max : null};
+}
+
+function combine(target, causes) {
+  for (const [name, values] of Object.entries(causes)) {
+    const entry = target[name] ??= {};
+    for (const [key, value] of Object.entries(values)) entry[key] = (entry[key] ?? 0) + value;
+  }
+}
+
+class Budget {
+  constructor(opening) {
+    this.opening = opening;
+    this.causes = {};
+  }
+
+  event(name, before = zero(), after = zero(), transfer = false) {
+    const entry = this.causes[name] ??= {...zero(), created: 0, removed: 0, imported: 0, exported: 0};
+    for (const k of quantities) {
+      entry[k] += after[k] - before[k];
+      entry["input_" + k] = (entry["input_" + k] ?? 0) + before[k];
+      entry["output_" + k] = (entry["output_" + k] ?? 0) + after[k];
+    }
+    const dm = after.mass - before.mass;
+    const key = transfer ? (dm >= 0 ? "imported" : "exported") : (dm >= 0 ? "created" : "removed");
+    entry[key] += Math.abs(dm);
+    return entry;
+  }
+
+  transfer(name, dest, matter) {
+    this.event(name, matter, zero(), true);
+    dest.event(name, zero(), matter, true);
+  }
+
+  // Force measurements can never explain away a mass discrepancy.
+  impulse(name, before, after) {
+    const entry = this.causes[name] ??= zero();
+    for (const k of quantities) if (k !== "mass") entry[k] += after[k] - before[k];
+  }
+}
+
+function historyRecord() {
+  return {totals: {}, peak: zero(), first_offending_tick: null};
+}
+
+class Ledger {
+  constructor(strict = false) {
+    this.strict = strict;
+    this.reset();
+  }
+
+  reset() {
+    this.previous = this.latest ?? null;
+    this.latest = null;
+    this.tick = this.elapsed = this.nextId = 0;
+    this.global = historyRecord();
+    this.local = new WeakMap();
+    this.active = new Set();
+  }
+
+  register(u, newborn = false) {
+    if (!this.local.has(u)) this.local.set(u, {...historyRecord(), id: this.nextId++});
+    this.active.add(u);
+    u.budget = new Budget(newborn ? zero() : inventory(u));
+  }
+
+  begin(worlds) {
+    this.opening = totalInventory(worlds);
+    for (const u of worlds) this.register(u);
+  }
+
+  report(opening, closing, causes, record) {
+    combine(record.totals, causes);
+    const entries = Object.values(causes);
+    const amount = k => sum(entries.map(e => e[k] ?? 0));
+    const created = amount("created"), removed = amount("removed");
+    const imported = amount("imported"), exported = amount("exported");
+    const tolerance = 1e-9 + 1e-12 * Math.max(1, Math.abs(opening.mass), Math.abs(closing.mass),
+      created + removed + imported + exported);
+    const residual = zero();
+    for (const k of quantities) {
+      const delta = k === "mass" ? created - removed + imported - exported : amount(k);
+      residual[k] = closing[k] - opening[k] - delta;
+      record.peak[k] = Math.max(record.peak[k], Math.abs(residual[k]));
+    }
+    const breached = !Number.isFinite(residual.mass) || Math.abs(residual.mass) > tolerance;
+    if (breached) record.first_offending_tick ??= this.tick;
+    return {...record, opening, closing, causes, created, removed, imported, exported, tolerance, residual, breached};
+  }
+
+  finish(worlds, dt) {
+    this.tick++;
+    this.elapsed += dt;
+    const causes = {}, universes = [];
+    for (const u of this.active) {
+      const alive = worlds.includes(u), b = u.budget;
+      if (!alive) b.event("reap", inventory(u));
+      combine(causes, b.causes);
+      const report = this.report(b.opening, alive ? inventory(u) : zero(), b.causes, this.local.get(u));
+      universes.push({...report, alive, elapsed: u.timeline.elapsed, lifetime: lifetime(alive ? u : null)});
+      u.budget = null;
+    }
+    this.active.clear();
+    const global = this.report(this.opening, totalInventory(worlds), causes, this.global);
+    const local = sum(universes.map(r => r.residual.mass));
+    const mismatch = global.residual.mass - local;
+    const breached = global.breached || universes.some(r => r.breached) || Math.abs(mismatch) > global.tolerance;
+    if (breached) global.first_offending_tick = this.global.first_offending_tick ??= this.tick;
+    this.latest = {tick: this.tick, elapsed: this.elapsed, interaction_rule: interactionRule,
+      global_balance: global, universes, local_mass_residual: local, mass_crosscheck: mismatch, breached,
+      coverage: {mass: "modeled sources and sinks", momentum: "partial, grouped solver recoil and internal exchanges",
+        orbital_lz: "partial, world origin without spin exchange", kinetic: "partial, excludes heat, radiation and fields",
+        intrinsic: "unavailable, inconsistent gameplay spin units", potential: "unavailable, no shared potential"}};
+    if (breached && this.strict) throw new Error("Mass balance failed at tick " + this.tick);
+  }
+}
+
+function getAccounting(previous = false) {
+  const report = previous ? ledger?.previous : ledger?.latest;
+  return report ? JSON.parse(JSON.stringify(report)) : null;
+}
+
+
+const cloudColumns = ["x", "y", "vx", "vy", "mass", "element", "emissions", "star", "civ", "size", "shock", "giant", "pattern", "localTicks", "tau"];
 
 class Clouds {
   constructor(capacity = 256) {
@@ -664,6 +902,7 @@ class Clouds {
     this.reserve(this.n + 1);
     const i = this.n++;
     this.localTicks[i] = 1;
+    this.tau[i] = 0;
     this.x[i] = x;
     this.y[i] = y;
     this.vx[i] = vx;
@@ -701,13 +940,18 @@ class Clouds {
     this.n = indices.length;
   }
 
-  refresh() {
+  refresh(budget) {
     for (let i = 0; i < this.n; i++) {
+      const old = this.mass[i];
       if (this.mass[i] >= PROTOSTAR_THRESHOLD && !this.star[i]) {
         this.mass[i] += this.element[i] < STAR_ENRICHED_ELEMENT_MIN ?
           PROTOSTAR_PRISTINE_MASS_BOOST : PROTOSTAR_ENRICHED_MASS_BOOST;
       }
       this.mass[i] = Math.min(this.mass[i], MOLECULAR_CLOUD_MAX_MASS);
+      if (budget && old !== this.mass[i]) {
+        budget.event(old > this.mass[i] ? "cloud_clip" : "protostar_net_boost",
+          row(this, i, zero(), old), row(this, i));
+      }
       this.star[i] = +(this.mass[i] >= PROTOSTAR_THRESHOLD);
       this.size[i] = entitySize(this.mass[i]);
     }
@@ -966,7 +1210,7 @@ function gravity(c, multiplier, dt) {
   }
 }
 
-function collide(c, chance, shocked) {
+function collide(c, chance, shocked, budget) {
   if (chance <= 0 || c.n < 2) return;
   const {x, y, mass, size, vx, vy, element, shock} = c;
   const rows = shocked ? new Uint32Array(c.n) : null;
@@ -983,7 +1227,7 @@ function collide(c, chance, shocked) {
   const count = shocked ? n * (n - 1) / 2 : n * n;
   // Thin candidate pairs by the symmetric local duration after overlap testing.
   let maxTicks = 0;
-  for (let i = 0; i < c.n; i++) maxTicks = Math.max(maxTicks, c.localTicks[i]);
+  for (let i = 0; i < c.n; i++) maxTicks = Math.max(maxTicks, duration(c.localTicks[i]));
   const upper = localChance(chance, maxTicks);
   if (!upper) return;
   const logFailure = Math.log1p(-upper);
@@ -1006,14 +1250,16 @@ function collide(c, chance, shocked) {
           y[i] < y[j] + size[j] && y[i] + size[i] > y[j])) continue;
     if (mass[i] < PROTOSTAR_THRESHOLD && mass[j] < PROTOSTAR_THRESHOLD &&
         Math.abs(element[i] - element[j]) > 1) continue;
-    const ticks = (c.localTicks[i] + c.localTicks[j]) / 2;
+    const ticks = interactionDuration(c.localTicks[i], c.localTicks[j]);
     if (ticks < maxTicks && Math.random() * upper >= localChance(chance, ticks)) continue;
     const survivor = element[j] > element[i] ? j : i;
     const consumed = survivor === i ? j : i;
+    const inputs = budget && row(c, i, row(c, j));
     const total = mass[survivor] + mass[consumed];
     vx[survivor] = (vx[survivor] * mass[survivor] + vx[consumed] * mass[consumed]) / total;
     vy[survivor] = (vy[survivor] * mass[survivor] + vy[consumed] * mass[consumed]) / total;
     mass[survivor] = Math.min(total, MOLECULAR_CLOUD_MAX_MASS);
+    if (budget) budget.event(shocked ? "shock_merge" : "cloud_merge", inputs, row(c, survivor));
     size[survivor] = cloudSize(mass[survivor]);
     removed[consumed] = 1;
     changed = true;
@@ -1029,7 +1275,7 @@ function starClass(mass, element) {
 let nextBodyId = 0;
 function body(type, x, y, mass, vx = 0, vy = 0) {
   if (type === "hole") mass = Math.min(mass, BLACK_HOLE_MAX_MASS);
-  return {id: ++nextBodyId, type, x, y, mass, vx, vy, age: 0, angle: uniform(0, TAU), angular: 0, accretion: 0,
+  return {id: ++nextBodyId, type, x, y, mass, vx, vy, tau: 0, age: 0, angle: uniform(0, TAU), angular: 0, accretion: 0,
     previousAccretion: 0, flare: 0, flareX: 0, flareY: 0, flaring: false, rip: null,
     border: Math.floor(mass / BLACK_HOLE_RADIUS), elapsed: 0, pulseFlash: 0,
     pulses: [], wobble: Math.random() < 0.5 ? -1 : 1, dead: false, removed: false,
@@ -1054,9 +1300,9 @@ function evolveClouds(u, dt) {
   const c = u.clouds;
   const fusion = u.fusion * u.vacuum.well.fusion * (1 - u.z) ** STAR_FORMATION_QUENCH_EXPONENT;
   for (let i = 0; i < c.n; i++) if (c.giant[i] > 0) c.size[i] = -1e9;
-  collide(c, MOLECULAR_CLOUD_MERGE_CHANCE * fusion, false);
-  collide(c, SHOCK_MERGE_CHANCE * fusion, true);
-  c.refresh();
+  collide(c, MOLECULAR_CLOUD_MERGE_CHANCE * fusion, false, u.budget);
+  collide(c, SHOCK_MERGE_CHANCE * fusion, true, u.budget);
+  c.refresh(u.budget);
   const remove = new Uint8Array(c.n);
   const heavy = new Uint8Array(c.n);
   const spawns = [];
@@ -1069,19 +1315,24 @@ function evolveClouds(u, dt) {
     const name = starClass(mass, c.element[i]);
     if (Math.random() < localChance(BLACK_HOLE_CHANCE * u.collapse * ratio ** COLLAPSE_MASS_EXPONENT, c.localTicks[i])) {
       if (c.civ[i]) u.events.push("CIVILIZATION LOST — its star collapses in an instant");
+      let product;
       const bias = c.element[i] >= STAR_ENRICHED_ELEMENT_MIN ? COLLAPSE_NS_METALLICITY_BIAS :
         -COLLAPSE_NS_METALLICITY_BIAS;
       if (Math.random() < NEUTRON_STAR_CHANCE + bias) {
         const magnetar = Math.random() < MAGNETAR_CHANCE;
         const remnant = body(magnetar ? "magnetar" : "pulsar", c.x[i], c.y[i], mass, c.vx[i], c.vy[i]);
         (magnetar ? u.magnetars : u.pulsars).push(remnant);
+        product = remnant;
         u.events.push(`CORE COLLAPSE — ${name} collapses; a ${magnetar ? "magnetar" : "pulsar"} is born`);
       } else {
         u.holes.push(body("hole", c.x[i], c.y[i], mass, c.vx[i], c.vy[i]));
+        product = u.holes.at(-1);
         u.events.push(`CORE COLLAPSE — ${name} implodes into a black hole`);
       }
+      if (u.budget) u.budget.event("core_collapse", row(c, i), compactBody(product));
       remove[i] = 1;
     } else if (Math.random() < localChance(MOLECULAR_CLOUD_DEFAULT_STATE_CHANCE * ratio ** SUPERNOVA_LIFETIME_MASS_EXPONENT, c.localTicks[i])) {
+      const start = spawns.length;
       eject(spawns, c.x[i], c.y[i], SUPERNOVA_EJECTA_COUNT_BASE +
         Math.trunc((mass - BLACK_HOLE_THRESHOLD) * SUPERNOVA_EJECTA_COUNT_PER_MASS),
         5, SUPERNOVA_EJECTA_SPREAD, MOLECULAR_CLOUD_START_MASS,
@@ -1090,6 +1341,7 @@ function evolveClouds(u, dt) {
       c.civ[i] = c.star[i] = c.giant[i] = 0;
       u.events.push(`SUPERNOVA (TYPE II) — ${name} explodes, seeding metals`);
       c.mass[i] = MOLECULAR_CLOUD_START_MASS;
+      if (u.budget) u.budget.event("supernova_ii", row(c, i, zero(), mass), ejecta(spawns, start, row(c, i)));
       c.size[i] = MOLECULAR_CLOUD_START_SIZE;
       enrich(u, METALLICITY_PER_SUPERNOVA);
     }
@@ -1111,10 +1363,12 @@ function evolveClouds(u, dt) {
     c.giant[i] = Math.max(0, c.giant[i] - c.localTicks[i] / PHYSICS_HZ);
     if (c.giant[i] > 0 || c.mass[i] >= STAR_TIER_HIGH_MASS) continue;
     const m = c.mass[i];
+    const start = spawns.length;
     eject(spawns, c.x[i], c.y[i], PLANETARY_NEBULA_EJECTA_COUNT, 4, PLANETARY_NEBULA_SPREAD,
       MOLECULAR_CLOUD_START_MASS, m * (1 - WHITE_DWARF_MASS_FRACTION) / PLANETARY_NEBULA_EJECTA_COUNT * 2,
       EJECTA_ELEMENTAL_ABUNDANCE, 0.4);
     u.dwarfs.push(body("dwarf", c.x[i], c.y[i], m * WHITE_DWARF_MASS_FRACTION, c.vx[i], c.vy[i]));
+    if (u.budget) u.budget.event("stellar_retirement", row(c, i), ejecta(spawns, start, compactBody(u.dwarfs.at(-1))));
     remove[i] = 1;
     enrich(u, METALLICITY_PER_NEBULA);
     u.events.push("PLANETARY NEBULA — the giant sheds its envelope; a white dwarf remains");
@@ -1130,6 +1384,7 @@ function evolveClouds(u, dt) {
     }
     u.events.push(`RED GIANT — ${starClass(c.mass[i], c.element[i])} swells off the main sequence`);
   }
+  const emissionStart = spawns.length;
   for (let i = 0; i < c.n; i++) {
     if (remove[i] || heavy[i] || c.giant[i] > 0 || c.mass[i] < MOLECULAR_CLOUD_EMISSION_MIN_PARENT_MASS ||
         c.emissions[i] >= MOLECULAR_CLOUD_EMISSION_COUNT || Math.random() >= localChance(MOLECULAR_CLOUD_EMISSION_CHANCE, c.localTicks[i])) continue;
@@ -1140,10 +1395,14 @@ function evolveClouds(u, dt) {
       c.vx[i] + ux * MOLECULAR_CLOUD_EMISSION_VELOCITY, c.vy[i] + uy * MOLECULAR_CLOUD_EMISSION_VELOCITY]);
     c.emissions[i]++;
   }
+  if (u.budget && spawns.length > emissionStart) u.budget.event("emission", zero(), ejecta(spawns, emissionStart));
   if (remove.includes(1)) c.keep(i => !remove[i]);
   for (const spawn of spawns) c.add(...spawn);
   if (c.n > MOLECULAR_CLOUD_MAX_PER_UNIVERSE) {
     const rows = Array.from({length: c.n}, (_, i) => i).sort((a, b) => c.mass[b] - c.mass[a]);
+    if (u.budget) for (let i = MOLECULAR_CLOUD_MAX_PER_UNIVERSE; i < rows.length; i++) {
+      u.budget.event("local_trim", row(c, rows[i]));
+    }
     c.select(rows.slice(0, MOLECULAR_CLOUD_MAX_PER_UNIVERSE));
   }
 }
@@ -1192,6 +1451,7 @@ function sendThrough(c, i, u) {
 }
 
 function updateHole(u, hole, dt, captured, streams, spawns) {
+  let before = u.budget && inventory(u);
   const c = u.clouds;
   const horizon = captureRadius(hole);
   for (const b of u.holes) {
@@ -1201,6 +1461,7 @@ function updateHole(u, hole, dt, captured, streams, spawns) {
     if ((hole.mass > b.mass || (hole.mass === b.mass && hole.id > b.id)) &&
         swept(dx, dy, b.vx - hole.vx, b.vy - hole.vy, horizon + captureRadius(b), dt)) {
       b.removed = true;
+      if (u.budget) b.retirement = "hole_merger_capture";
       feed(hole, b.mass, b.vx, b.vy, dx, dy, d, b.angular, b.accretion);
       u.pulses.push([hole.x, hole.y, 0, b.mass]);
       u.events.push("BLACK HOLE MERGER — gravitational waves ripple out");
@@ -1217,7 +1478,14 @@ function updateHole(u, hole, dt, captured, streams, spawns) {
     if (!swept(dx, dy, c.vx[i] - sweepVx, c.vy[i] - sweepVy, horizon, dt)) continue;
     captured[i] = 1;
     if (hole.rip && hole.rip.vacuum.escape === null && Math.random() < UNIVERSE_STREAM_FRACTION) {
+      const original = u.budget && row(c, i);
       sendThrough(c, i, hole.rip);
+      if (u.budget) {
+        const mapped = row(c, i);
+        u.budget.impulse("stream_remap", original, mapped);
+        // Exclude the coordinate change from the gravity and recoil measurement.
+        for (const k of quantities) before[k] += mapped[k] - original[k];
+      }
       streams.push([i, hole.rip]);
     } else {
       feed(hole, c.mass[i], c.vx[i], c.vy[i], dx, dy, d);
@@ -1259,12 +1527,14 @@ function updateHole(u, hole, dt, captured, streams, spawns) {
     const d = Math.max(1, unit(dx, dy));
     if (swept(dx, dy, b.vx - hole.vx, b.vy - hole.vy, horizon, dt)) {
       b.removed = true;
+      if (u.budget) b.retirement = "compact_capture";
       feed(hole, b.mass, b.vx, b.vy, dx, dy, d);
     } else {
       pairGravity(hole, b, BLACK_HOLE_GRAVITY_CONSTANT, dt, BLACK_HOLE_GRAVITY_SOFTENING);
     }
   }
 
+  if (u.budget) u.budget.impulse("hole_gravity_and_recoil", before, inventory(u));
   const throttle = Math.max(0, 1 - (hole.mass / BLACK_HOLE_MAX_MASS) ** BLACK_HOLE_EDDINGTON_EXPONENT);
   const meal = Math.max(0, hole.accretion - hole.previousAccretion);
   hole.flare = Math.min(BLACK_HOLE_FLARE_MAX_LENGTH,
@@ -1279,9 +1549,19 @@ function updateHole(u, hole, dt, captured, streams, spawns) {
   hole.flaring = hole.flare >= BLACK_HOLE_FLARE_THRESHOLD;
   const growthRate = BLACK_HOLE_GROWTH_RATE * (1 + BLACK_HOLE_GROWTH_BACKLOG_FACTOR * Math.sqrt(hole.accretion));
   const growth = Math.min(growthRate * throttle * dt, hole.accretion);
+  if (u.budget) before = compactBody(hole);
   hole.mass = Math.min(hole.mass + growth, BLACK_HOLE_MAX_MASS);
+  if (u.budget) {
+    const grown = compactBody(hole);
+    if (growth) {
+      const entry = u.budget.event("accretion_growth", before, grown);
+      entry.clipped = (entry.clipped ?? 0) + Math.max(0, before.mass + growth - grown.mass);
+    }
+    before = grown;
+  }
   const decay = BLACK_HOLE_DECAY_RATE * (BLACK_HOLE_DECAY_THRESHOLD / hole.mass) ** 2 * dt;
   hole.mass -= decay;
+  if (u.budget) u.budget.event("hole_decay", before, compactBody(hole));
   hole.accretion = Math.max(0, hole.accretion - growth - decay);
   hole.previousAccretion = hole.accretion;
   hole.border = Math.floor(hole.mass / BLACK_HOLE_RADIUS);
@@ -1289,8 +1569,10 @@ function updateHole(u, hole, dt, captured, streams, spawns) {
   if (hole.mass <= BLACK_HOLE_DECAY_THRESHOLD) {
     hole.removed = true;
     u.events.push("BLACK HOLE EVAPORATED — Hawking radiation wins in the end");
+    const start = spawns.length;
     eject(spawns, hole.x, hole.y, BLACK_HOLE_DECAY_CLOUD_COUNT, 5, BLACK_HOLE_DECAY_EJECTA_SPREAD,
       BLACK_HOLE_DECAY_CLOUD_MASS_MIN, BLACK_HOLE_DECAY_CLOUD_MASS_MAX, BLACK_HOLE_DECAY_ELEMENTAL_ABUNDANCE, 0.5);
+    if (u.budget) { hole.retirement = "evaporation"; hole.debris = ejecta(spawns, start); }
   }
 }
 
@@ -1409,8 +1691,14 @@ function mergerWaves(u, dt) {
 }
 
 function updatePulsar(u, b, dt, spawns) {
+  let before = u.budget && inventory(u);
   compactCloudGravity(u.clouds, b, dt);
   for (const h of u.holes) pairGravity(b, h, NEUTRON_STAR_GRAVITY_CONSTANT, dt);
+  if (u.budget) {
+    const after = inventory(u);
+    u.budget.impulse("compact_gravity", before, after);
+    before = after;
+  }
   const elapsed = dt * u.timeline.localRate(u.ring, b);
   b.elapsed += elapsed;
   b.age += elapsed;
@@ -1438,31 +1726,54 @@ function updatePulsar(u, b, dt, spawns) {
     b.pulseFlash = NEUTRON_STAR_PULSE_COLOR_DURATION;
     b.wobble *= -1;
   }
+  if (u.budget) {
+    u.budget.impulse("pulsar_waves", before, inventory(u));
+    before = compactBody(b);
+  }
   b.mass -= (b.dead ? NEUTRON_STAR_DEAD_DECAY_RATE : NEUTRON_STAR_ACTIVE_DECAY_RATE) * dt;
+  if (u.budget) u.budget.event("pulsar_decay", before, compactBody(b));
   if (b.mass <= NEUTRON_STAR_DECAY_THRESHOLD) {
     b.removed = true;
+    const start = spawns.length;
     eject(spawns, b.x, b.y, PULSAR_REMNANT_CLOUD_COUNT, 4, PULSAR_REMNANT_SPREAD, 2, 8,
       blendAbundance(EJECTA_ELEMENTAL_ABUNDANCE, BLACK_HOLE_DECAY_ELEMENTAL_ABUNDANCE, u.z), 0.3);
+    if (u.budget) { b.retirement = "pulsar_retirement"; b.debris = ejecta(spawns, start); }
   }
 }
 
 function updateMagnetar(u, b, dt) {
+  let before = u.budget && inventory(u);
   compactCloudGravity(u.clouds, b, dt);
   for (const h of u.holes) pairGravity(b, h, NEUTRON_STAR_GRAVITY_CONSTANT, dt);
+  if (u.budget) {
+    const after = inventory(u);
+    u.budget.impulse("compact_gravity", before, after);
+    before = after;
+  }
   compactCloudGravity(u.clouds, b, dt, true);
+  if (u.budget) {
+    u.budget.impulse("magnetism", before, inventory(u));
+    before = compactBody(b);
+  }
   b.field -= dt;
   b.phase += MAGNETAR_COLOR_CYCLE_RATE * dt;
   b.pulseFlash = Math.max(0, b.pulseFlash - dt);
   if (!b.latched && b.mass > MAGNETAR_FLARE_MASS_COST && Math.random() < MAGNETAR_FLARE_CHANCE) {
     u.pulses.push([b.x, b.y, 0, MAGNETAR_FLARE_ENERGY]);
     b.mass -= MAGNETAR_FLARE_MASS_COST;
+    if (u.budget) {
+      u.budget.event("magnetar_flare", before, compactBody(b));
+      before = compactBody(b);
+    }
     b.pulseFlash = NEUTRON_STAR_PULSE_COLOR_DURATION;
     u.events.push("MAGNETAR GIANT FLARE — magnetic field snaps and reconnects");
   }
   b.mass -= MAGNETAR_DECAY_RATE * dt;
+  if (u.budget) u.budget.event("magnetar_decay", before, compactBody(b));
   if (b.field <= 0 || b.mass <= NEUTRON_STAR_DECAY_THRESHOLD) {
     b.removed = true;
     u.pulsars.push(body("pulsar", b.x, b.y, b.mass, b.vx, b.vy));
+    if (u.budget) u.budget.event("magnetar_settlement", compactBody(b), compactBody(u.pulsars.at(-1)));
   }
 }
 
@@ -1475,6 +1786,8 @@ function compactMergers(u, bodies, typeIa, spawns) {
       const b = bodies[j];
       if (b.removed || unit(a.x - b.x, a.y - b.y) >= distance) continue;
       a.removed = b.removed = true;
+      const start = spawns.length;
+      let product;
       const x = (a.x + b.x) / 2, y = (a.y + b.y) / 2;
       const mass = a.mass + b.mass;
       eject(spawns, x, y, typeIa ? TYPE_IA_EJECTA_COUNT : KILONOVA_EJECTA_COUNT, 5,
@@ -1490,12 +1803,16 @@ function compactMergers(u, bodies, typeIa, spawns) {
         const vy = (a.mass * a.vy + b.mass * b.vy) / mass;
         if (mass < KILONOVA_MAGNETAR_REMNANT_MAX || u.holes.length >= BLACK_HOLE_MAX_COUNT) {
           u.magnetars.push(body("magnetar", x, y, mass, vx, vy));
+          product = u.magnetars.at(-1);
           u.events.push("KILONOVA — neutron stars merge; gold forged, magnetar left");
         } else {
           u.holes.push(body("hole", x, y, mass, vx, vy));
+          product = u.holes.at(-1);
           u.events.push("KILONOVA — neutron stars merge; gold forged, black hole left");
         }
       }
+      if (u.budget) u.budget.event(typeIa ? "type_ia" : "kilonova", compactBody(a, compactBody(b)),
+        ejecta(spawns, start, product ? compactBody(product) : zero()));
       break;
     }
   }
@@ -1617,21 +1934,43 @@ function advanceVacuum(u, dt) {
   }
 }
 
-function stepUniverse(u, dt, yearStep = 0) {
-  u.timeline.observe(u, dt, yearStep);
+function stepUniverse(u, dt, yearStep = 0, clocksAdvanced = false) {
+  const t = u.timeline;
+  if (!clocksAdvanced) advanceLifetimes([u], dt, yearStep);
+  else if (t.startCount !== u.clouds.n) {
+    // Restore the pre-tick grid and observe incoming streams in the original
+    // physics order. The source world already advanced the arrivals' ages.
+    t.depth.set(t.priorDepth);
+    t.years.set(t.priorYears);
+    t.radius = t.priorRadius;
+    t.observe(u, dt, yearStep);
+  }
+  let before;
   const c = u.clouds;
+  if (u.budget) before = inventory(u);
   if (u.vacuum.escape === null) u.ring.deform(u, dt);
+  if (u.budget) u.budget.impulse("magnetic_grip", before, inventory(u));
+  if (u.budget) before = inventory(u);
   advanceVacuum(u, dt);
+  if (u.budget) u.budget.impulse("vacuum", before, inventory(u));
   if (u.vacuum.escape !== null) return;
+  if (u.budget) before = inventory(u);
   gravity(c, u.g, dt);
+  if (u.budget) u.budget.impulse("cloud_gravity", before, inventory(u));
+  if (u.budget) before = inventory(u);
   u.timeline.kick(c, u.ring, dt);
+  if (u.budget) u.budget.impulse("geometry", before, inventory(u));
   evolveClouds(u, dt);
+  if (u.budget) before = inventory(u);
   u.ring.contain(u, dt);
+  if (u.budget) u.budget.impulse("boundary", before, inventory(u));
   for (const hole of u.holes) {
     hole.angle = (hole.angle + (BLACK_HOLE_DISK_ROTATION + hole.angular / Math.max(hole.mass, 1)) * dt) % TAU;
     hole.angular *= BLACK_HOLE_ANGULAR_MOMENTUM_DISSIPATION ** dt;
   }
+  if (u.budget) before = inventory(u);
   mergerWaves(u, dt);
+  if (u.budget) u.budget.impulse("merger_waves", before, inventory(u));
   const captured = new Uint8Array(c.n);
   const streams = [], spawns = [];
   for (const h of u.holes) if (!h.removed) updateHole(u, h, dt, captured, streams, spawns);
@@ -1639,25 +1978,45 @@ function stepUniverse(u, dt, yearStep = 0) {
   for (const m of u.magnetars) if (!m.removed) updateMagnetar(u, m, dt);
   for (const d of u.dwarfs) {
     if (d.removed) continue;
+    if (u.budget) before = inventory(u);
     compactCloudGravity(c, d, dt);
+    if (u.budget) u.budget.impulse("compact_gravity", before, inventory(u));
     d.age += dt * u.timeline.localRate(u.ring, d);
     if (d.age >= WHITE_DWARF_COOL_TIME) {
       d.removed = true;
+      if (u.budget) d.retirement = "cooling";
       u.events.push("BLACK DWARF — a white dwarf finishes cooling, fades from view");
     }
   }
+  if (u.budget) before = inventory(u);
   const compact = [...u.pulsars, ...u.magnetars, ...u.dwarfs].filter(b => !b.removed);
   for (let i = 0; i < compact.length; i++) for (let j = i + 1; j < compact.length; j++) {
     pairGravity(compact[i], compact[j], NEUTRON_STAR_GRAVITY_CONSTANT, dt);
   }
+  if (u.budget) u.budget.impulse("compact_pairs", before, inventory(u));
   compactMergers(u, u.dwarfs, true, spawns);
   compactMergers(u, [...u.pulsars, ...u.magnetars], false, spawns);
+  if (u.budget) {
+    // Pending victims can receive kicks up to compaction. Settle them here.
+    for (const group of groups) for (const b of u[group]) {
+      if (b.retirement) u.budget.event(b.retirement, compactBody(b), b.debris);
+    }
+    const sent = new Set();
+    for (const [i, destination] of streams) {
+      sent.add(i);
+      u.budget.transfer("stream", destination.budget, row(c, i));
+    }
+    for (let i = 0; i < c.n; i++) {
+      if (captured[i] && !sent.has(i)) u.budget.event("cloud_capture", row(c, i));
+    }
+  }
   for (const [i, destination] of streams) c.copyTo(i, destination.clouds);
   if (captured.includes(1)) c.keep(i => !captured[i]);
   for (const group of ["holes", "pulsars", "magnetars", "dwarfs"]) {
     if (u[group].some(b => b.removed)) u[group] = u[group].filter(b => !b.removed);
   }
   for (const spawn of spawns) c.add(...spawn);
+  if (u.budget) before = inventory(u);
   const damping = VELOCITY_DAMPING ** dt;
   for (let i = 0; i < c.n; i++) {
     c.vx[i] *= damping;
@@ -1675,10 +2034,24 @@ function stepUniverse(u, dt, yearStep = 0) {
     b.x += b.vx * dt;
     b.y += b.vy * dt;
   }
+  if (u.budget) u.budget.impulse("damping_and_drift", before, inventory(u));
+}
+
+function stepWorlds(worlds, dt, yearStep = 0, finalEvents = []) {
+  ledger?.begin(worlds);
+  advanceLifetimes(worlds, dt, yearStep);
+  for (const u of worlds) stepUniverse(u, dt, yearStep, true);
+  processRips(worlds);
+  capClouds(worlds);
+  darkFlow(worlds, dt);
+  resolveOverlaps(worlds, dt);
+  const live = reap(worlds, finalEvents);
+  ledger?.finish(live, dt);
+  return live;
 }
 
 function universe(x, y, well = preset(VACUUM_ROOT_SECTOR)) {
-  return {timeline: new Timeline(), ring: new Barrier(x, y), clouds: new Clouds(), holes: [], pulsars: [], magnetars: [],
+  return {budget: null, timeline: new Timeline(), ring: new Barrier(x, y), clouds: new Clouds(), holes: [], pulsars: [], magnetars: [],
     vacuum: {well, front: null, theta: 0, escape: null},
     dwarfs: [], pulses: [], ripping: [], events: [], z: 0, g: 1, fusion: 1, collapse: 1};
 }
@@ -1767,6 +2140,10 @@ function processRips(universes) {
         child[key] = clamp(u[key] * Math.exp(normal() * UNIVERSE_MUTATION_SCALE), UNIVERSE_DIAL_MIN, UNIVERSE_DIAL_MAX);
       }
       const c = u.clouds;
+      if (u.budget) {
+        ledger.register(child, true);
+        if (population(child)) child.budget.event("child_seed", zero(), inventory(child));
+      }
       const move = Math.floor(c.n * UNIVERSE_RIP_TRANSFER_FRACTION);
       if (move) {
         const order = Array.from({length: c.n}, (_, i) => i);
@@ -1777,7 +2154,12 @@ function processRips(universes) {
         c.select(order);
         for (let i = 0; i < move; i++) {
           c.copyTo(i, child.clouds);
+          const incoming = u.budget && row(c, i);
           sendThrough(child.clouds, i, child);
+          if (u.budget) {
+            u.budget.transfer("rip", child.budget, incoming);
+            child.budget.impulse("rip_remap", incoming, row(child.clouds, i));
+          }
         }
         c.keep(i => i >= move);
       }
@@ -1799,10 +2181,16 @@ function capClouds(universes) {
   });
   rows.sort((a, b) => b[0] - a[0]);
   for (let i = 0; i < MULTIVERSE_MAX_CLOUDS; i++) masks[rows[i][1]][rows[i][2]] = 1;
+  if (ledger) for (let j = MULTIVERSE_MAX_CLOUDS; j < rows.length; j++) {
+    const [, index, i] = rows[j];
+    const u = universes[index];
+    if (u.budget) u.budget.event("global_trim", row(u.clouds, i));
+  }
   universes.forEach((u, i) => u.clouds.keep(row => masks[i][row]));
 }
 
-function translate(u, dx, dy) {
+function translate(u, dx, dy, cause = "overlap") {
+  const before = u.budget && inventory(u);
   u.ring.x += dx;
   u.ring.y += dy;
   const front = u.vacuum.front;
@@ -1822,6 +2210,7 @@ function translate(u, dx, dy) {
     p[0] += dx;
     p[1] += dy;
   }
+  if (u.budget) u.budget.impulse(cause, before, inventory(u));
 }
 
 function universeMass(u) {
@@ -1847,7 +2236,7 @@ function darkFlow(universes, dt) {
   if (mass <= 0) return;
   const cx = mx / mass, cy = my / mass;
   const pull = Math.min(1, DARK_FLOW_RATE * dt);
-  for (const u of universes) translate(u, (cx - u.ring.x) * pull, (cy - u.ring.y) * pull);
+  for (const u of universes) translate(u, (cx - u.ring.x) * pull, (cy - u.ring.y) * pull, "dark_flow");
 }
 
 function flatten(r, tx, ty, amount) {
@@ -2169,6 +2558,7 @@ class EntropyPool {
 
 const canvas = document.querySelector("#space");
 const launchParams = new URLSearchParams(location.search);
+configurePhysics(launchParams);
 if (launchParams.has("force") || launchParams.has("forceSamples")) {
   try {
     activeForce = forceLookup(launchParams.get("force") ?? "sampled",
@@ -2191,6 +2581,7 @@ let tickRemainder = 0;
 
 // Return the trajectory number as a string so all 42 digits are preserved.
 window.simcraft = Object.freeze({
+  getAccounting,
   getRandomNumber() {
     pool.fold(serialize(universes));
     return pool.draw();
@@ -2518,12 +2909,8 @@ function render(now) {
 }
 
 function step(dt) {
-  for (const u of universes) stepUniverse(u, dt);
-  processRips(universes);
-  capClouds(universes);
-  darkFlow(universes, dt);
-  resolveOverlaps(universes, dt);
-  universes = reap(universes);
+  const finalEvents = [];
+  universes = stepWorlds(universes, dt, 0, finalEvents);
   for (const u of universes) u.events.length = 0;
 
   const z = sum(universes.map(u => u.z)) / Math.max(1, universes.length);
@@ -2536,6 +2923,7 @@ function step(dt) {
     pool.fold(serialize(universes));
     pool.fold(encoder.encode(resetTag));
     previewActive = false;
+    ledger?.reset();
     universes = [bigBang()];
     emptyTime = tickRemainder = 0;
   }

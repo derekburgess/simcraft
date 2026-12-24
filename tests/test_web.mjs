@@ -14,6 +14,177 @@ for (const file of ["index.html", "deploy.html"]) {
   `, {navigator: {hardwareConcurrency: 4}, TextEncoder});
   const {dt} = sim;
 
+  // Keep configuration and seeded randomness isolated from other page tests.
+  function experiment(options = "accounting=strict") {
+    return runInNewContext(core + `
+      configurePhysics(params);
+      Math.random = () => .5;
+      ({universe, body, advanceLifetimes, interactionDuration, collide, ledger,
+        stepWorlds, processRips, getAccounting, serialize, Math, initialWorlds})
+    `, {navigator: {hardwareConcurrency: 4}, TextEncoder, params: new URLSearchParams(options)});
+  }
+
+  test(file + " — lifetime follows the path and survives storage changes", () => {
+    const x = experiment(), u = x.universe(0, 0), c = u.clouds;
+    u.timeline.observe = () => {};
+    u.timeline.radius = 100;
+    u.timeline.rate.fill(.5);
+    u.timeline.rate[0] = 1;
+    c.add(-100, -100, 1, 0);
+    c.add(100, 100, 1, 0);
+    u.dwarfs.push(x.body("dwarf", 0, 0, 10));
+    for (let i = 0; i < 120; i++) x.advanceLifetimes([u], dt);
+    assert.ok(Math.abs(c.tau[0] - 2) < 1e-12 && Math.abs(c.tau[1] - 1) < 1e-12);
+    c.x.subarray(0, 2).reverse();
+    c.y.subarray(0, 2).reverse();
+    for (let i = 0; i < 60; i++) x.advanceLifetimes([u], dt);
+    assert.ok(Math.abs(c.tau[0] - 2.5) < 1e-12 && Math.abs(c.tau[1] - 2) < 1e-12);
+    assert.ok(Math.abs(u.dwarfs[0].tau - 1.5) < 1e-12);
+    const ages = c.tau.slice();
+    u.timeline.rate[0] = -1;
+    assert.throws(() => x.advanceLifetimes([u], dt), /duration/);
+    assert.deepEqual(c.tau, ages);
+    c.reserve(512);
+    c.select([1, 0]);
+    c.keep(i => i === 1);
+    c.add(1, 2, 3, 0);
+    assert.equal(c.tau[0], ages[0]);
+    assert.equal(c.tau[1], 0);
+  });
+
+  test(file + " — symmetric interaction rules, clipping and inelastic losses", () => {
+    for (const [rule, value] of Object.entries({arithmetic: 2.5, geometric: 2, harmonic: 1.6, slowest: 1, fastest: 4})) {
+      const {interactionDuration: pair} = experiment("interactionRule=" + rule);
+      assert.equal(pair(1, 4), value);
+      assert.equal(pair(4, 1), value);
+      assert.equal(pair(0, 0), 0);
+      assert.equal(pair(.31, .31), .31);
+    }
+    assert.throws(() => experiment("interactionRule=invalid"), /Unknown interaction/);
+    for (const shock of [false, true]) {
+      const x = experiment(), u = x.universe(0, 0), c = u.clouds;
+      c.add(0, 0, 25, 0, 1);
+      c.add(0, 0, 25, 0, -1);
+      c.tau.set([5, 9]);
+      c.shock.fill(1);
+      x.ledger.begin([u]);
+      x.collide(c, 1, shock, u.budget);
+      x.ledger.finish([u], dt);
+      const report = x.getAccounting().global_balance;
+      assert.equal(c.n, 1);
+      assert.equal(c.tau[0], 5);
+      assert.equal(report.removed, 2);
+      assert.equal(report.causes[shock ? "shock_merge" : "cloud_merge"].kinetic, -25);
+      assert.equal(report.residual.mass, 0);
+    }
+  });
+
+  test(file + " — rip transports five units and preserves ages", () => {
+    const x = experiment(), u = x.universe(0, 0), worlds = [u];
+    u.ring.radii.fill(120);
+    for (const p of [-40, 40]) u.clouds.add(p, 0, 5, 0, 1);
+    u.clouds.tau.fill(7);
+    const hole = x.body("hole", 0, 0, 190);
+    u.holes.push(hole);
+    u.ripping.push(hole);
+    x.ledger.begin(worlds);
+    x.processRips(worlds);
+    x.ledger.finish(worlds, dt);
+    const report = x.getAccounting();
+    assert.equal(report.universes[0].exported, 5);
+    assert.equal(report.universes[1].imported, 5);
+    assert.equal(report.universes[1].lifetime.mean, 7);
+    assert.equal(report.global_balance.residual.mass, 0);
+    assert.equal(report.global_balance.opening.mass, report.global_balance.closing.mass);
+    assert.ok(Math.abs(report.global_balance.residual.px) < 1e-12);
+  });
+
+  test(file + " — streams advance once in either order and strict reports survive reset", () => {
+    for (const reverse of [false, true]) {
+      const x = experiment(), a = x.universe(0, 0), b = x.universe(600, 0);
+      for (const u of [a, b]) {
+        u.ring.radii.fill(120);
+        u.timeline.observe(u, 0);
+      }
+      const h = x.body("hole", 0, 0, 70);
+      h.rip = b;
+      a.holes.push(h);
+      a.clouds.add(0, 0, 5, 0);
+      a.clouds.tau[0] = 3;
+      const worlds = x.stepWorlds(reverse ? [b, a] : [a, b], dt);
+      const report = x.getAccounting();
+      assert.equal(report.global_balance.causes.stream.imported, 5);
+      assert.equal(report.global_balance.causes.stream.exported, 5);
+      assert.equal(b.clouds.tau[0], 3 + dt * a.timeline.localRate(a.ring, h));
+      assert.equal(report.breached, false);
+      report.tick = 99;
+      assert.equal(x.getAccounting().tick, 1);
+      x.ledger.begin(worlds);
+      b.clouds.mass[0] += 3;
+      assert.throws(() => x.ledger.finish(worlds, dt), /tick 2/);
+      x.ledger.reset();
+      assert.equal(x.getAccounting(), null);
+      const prior = x.getAccounting(true).global_balance;
+      assert.equal(prior.first_offending_tick, 2);
+      assert.equal(prior.residual.mass, 3);
+    }
+  });
+
+  test(file + " — clipping, stellar boosts and universe removal are separate flows", () => {
+    const x = experiment(), u = x.universe(0, 0), c = u.clouds;
+    c.add(0, 0, 47, 0);
+    c.star[0] = 0;
+    c.add(1, 1, 51, 0);
+    x.ledger.begin([u]);
+    c.refresh(u.budget);
+    x.ledger.finish([u], dt);
+    const first = x.getAccounting().global_balance;
+    assert.equal(first.causes.protostar_net_boost.created, 1);
+    assert.equal(first.causes.cloud_clip.removed, 3);
+    assert.equal(first.residual.mass, 0);
+    u.vacuum.escape = 1;
+    assert.equal(x.stepWorlds([u], dt).length, 0);
+    const final = x.getAccounting();
+    assert.equal(final.global_balance.causes.reap.removed, 96);
+    assert.equal(final.global_balance.totals.cloud_clip.removed, 3);
+    assert.equal(final.universes[0].alive, false);
+    assert.equal(final.universes[0].lifetime.mean, null);
+  });
+
+  test(file + " — captures and new remnants reconcile at compaction", () => {
+    const x = experiment(), u = x.universe(0, 0);
+    u.ring.radii.fill(150);
+    u.holes.push(x.body("hole", 0, 0, 70));
+    u.clouds.add(0, 0, 5, 0);
+    u.magnetars.push(x.body("magnetar", 90, 0, 20));
+    u.magnetars[0].field = 0;
+    u.dwarfs.push(x.body("dwarf", -90, 1, 15), x.body("dwarf", -90, 0, 15));
+    x.stepWorlds([u], dt);
+    const {causes, residual} = x.getAccounting().global_balance;
+    assert.equal(causes.cloud_capture.removed, 5);
+    assert.ok(causes.accretion_growth.created > 0);
+    assert.ok(causes.hole_decay.removed > 0);
+    assert.equal(causes.type_ia.input_mass, 30);
+    assert.ok(causes.type_ia.output_mass > 0);
+    assert.equal(causes.magnetar_settlement.mass, 0);
+    assert.equal(u.pulsars[0].tau, 0);
+    assert.ok(u.clouds.tau.subarray(0, u.clouds.n).every(t => t === 0));
+    for (const value of Object.values(residual)) assert.ok(Math.abs(value) < 1e-8);
+  });
+
+  test(file + " — accounting leaves trajectories and random draws unchanged", () => {
+    function run(options) {
+      const x = experiment(options);
+      let state = 100;
+      x.Math.random = () => (state = (Math.imul(state, 1664525) + 1013904223) >>> 0) / 2 ** 32;
+      let worlds = x.initialWorlds(new URLSearchParams("preview=cosmology"));
+      for (let i = 0; i < 5; i++) worlds = x.stepWorlds(worlds, dt);
+      assert.equal(x.getAccounting()?.breached, options ? false : undefined);
+      return [state, Buffer.from(x.serialize(worlds))];
+    }
+    assert.deepEqual(run(""), run("accounting=strict"));
+  });
+
   test(file + " — Python force snapshots agree for all lookups without moving clocks", () => {
     const fixtures = JSON.parse(readFileSync(new URL("../experiments/force_audit/fixtures.json", import.meta.url)));
     for (const f of fixtures) {

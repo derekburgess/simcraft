@@ -5,7 +5,7 @@
     "distutils": {
         "depends": [],
         "include_dirs": [
-            "/tmp/pip-build-env-wp__nehl/overlay/lib/python3.12/site-packages/numpy/_core/include"
+            "/tmp/pip-build-env-ikmeumpq/overlay/lib/python3.12/site-packages/numpy/_core/include"
         ],
         "name": "sim.fastphysics",
         "sources": [
