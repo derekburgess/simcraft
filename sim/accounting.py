@@ -148,7 +148,13 @@ class Ledger:
         for u in state.universes:
             self.register(u)
 
-    def _report(self, opening, closing, causes, record):
+    def abort(self):
+        """Discard unpublished budgets when clock preparation fails."""
+        for u in self._budgets:
+            u.budget = None
+        self._budgets.clear()
+
+    def _report(self, opening, closing, causes, record, *, closed=False):
         combine(record['totals'], causes)
 
         def amount(key):
@@ -157,7 +163,9 @@ class Ledger:
         flows = {k: amount(k) for k in FLOWS}
         tolerance = self.atol + self.rtol * max(1., abs(opening[0]), abs(closing[0]), sum(flows.values()))
         residual = named(closing - opening)
-        residual['mass'] += flows['removed'] - flows['created'] + flows['exported'] - flows['imported']
+        residual['mass'] += flows['removed'] - flows['created']
+        if not closed:
+            residual['mass'] += flows['exported'] - flows['imported']
         for key in KEYS[1:]:
             residual[key] -= amount(key)
         for key, value in residual.items():
@@ -191,17 +199,32 @@ class Ledger:
             if not live:
                 del self._local[u]
         self._budgets.clear()
-        overall = self._report(self._opening, total(state), causes, self._global)
+        overall = self._report(self._opening, total(state), causes, self._global, closed=True)
         local_sum = math.fsum(r['residual']['mass'] for r in reports)
         mismatch = overall['residual']['mass'] - local_sum
-        failed = (overall['breached'] or any(r['breached'] for r in reports)
-                  or abs(mismatch) > overall['tolerance'])
+        # Internal transport can explain a local change, never a global one.
+        imbalance = overall['imported'] - overall['exported']
+        by_cause = {name: e['imported'] - e['exported'] for name, e in causes.items()
+                    if e.get('imported') or e.get('exported')}
+        overall.update(transfer_imbalance=imbalance, transfer_by_cause=by_cause)
+        reasons = []
+        if overall['breached']:
+            reasons.append('global mass residual')
+        checks = {'internal transfer': imbalance, 'mass crosscheck': mismatch}
+        checks.update({f'{k} transfer': v for k, v in by_cause.items()})
+        for name, value in checks.items():
+            if not math.isfinite(value) or abs(value) > overall['tolerance']:
+                reasons.append(f'{name} imbalance')
+        overall['breached'] = bool(reasons)
+        reasons.extend(f'local mass residual (universe index {i})'
+                       for i, r in enumerate(reports) if r['breached'])
+        failed = bool(reasons)
         if failed and self._global['first_offending_tick'] is None:
             self._global['first_offending_tick'] = overall['first_offending_tick'] = self.tick
         self._latest = dict(tick=self.tick, elapsed=self.elapsed, universes=reports,
                             interaction_rule=experiment.interaction_rule if experiment else None,
                             global_balance=overall, local_mass_residual=local_sum,
-                            mass_crosscheck=mismatch, breached=bool(failed),
+                            mass_crosscheck=mismatch, breached=failed, failure_reasons=reasons,
                             coverage=dict(mass='modeled sources and sinks',
                                           momentum='partial: solver recoil and internal exchanges grouped',
                                           orbital_lz='partial: world origin, no spin exchange model',
@@ -209,5 +232,4 @@ class Ledger:
                                           intrinsic='unavailable: gameplay spin lacks consistent units',
                                           potential='unavailable: no shared potential for all force laws'))
         if failed and self.strict:
-            raise ArithmeticError(f'Mass balance failed at tick {self.tick}: global '
-                                  f"{overall['residual']['mass']}, local {[r['residual']['mass'] for r in reports]}")
+            raise ArithmeticError(f"Mass balance failed at tick {self.tick}: {', '.join(reasons)}")

@@ -519,7 +519,7 @@ class WorldRenderer:
         self.h = 0
 
     def render(self, screen, state, zoom, view_center_x, view_center_y, show_barrier=True,
-               show_gravity_waves=True, inspect_at=None, overlay=None):
+               show_gravity_waves=True, overlay=None):
         screen_w, screen_h = screen.get_size()
         view_w = int(screen_w / zoom)
         view_h = int(screen_h / zoom)
@@ -562,8 +562,6 @@ class WorldRenderer:
         # invisible noise that still costs full-size clipping and polygons on the world
         # surface. Skip them; everything else still draws.
         draw_waves = show_gravity_waves and zoom >= PULSE_LOD_MIN_ZOOM
-        selected = None
-        nearest = math.inf
         visible = []
         for universe in state.universes:
             # Cull universes entirely outside the view — off-screen universes cost nothing.
@@ -576,13 +574,6 @@ class WorldRenderer:
             visible.append(universe)
             if overlay is not None and overlay.visible and universe.timeline is not None:
                 overlay.draw_grid(target, universe.timeline, (bcx, bcy))
-            if inspect_at is not None:
-                point = ((bcx - visible_rect.left) * screen_w / view_w,
-                         (bcy - visible_rect.top) * screen_h / view_h)
-                distance = math.dist(point, inspect_at)
-                if distance < nearest:
-                    nearest = distance
-                    selected = universe.vacuum, point
 
         # Finish every grid first so overlapping rings cannot paint over entities.
         for universe in visible:
@@ -599,38 +590,7 @@ class WorldRenderer:
 
         if overlay is not None:
             overlay.draw(screen, state, (wox-visible_rect.left, woy-visible_rect.top),
-                         (screen_w/view_w, screen_h/view_h), selected is not None)
-        if selected:
-            draw_vacuum_info(screen, *selected)
-
-
-def draw_vacuum_info(screen, vacuum, point):
-    """Keep text at screen resolution, including when the user zooms out."""
-    well = vacuum.well
-    color = VACUUM_COLORS[well.sector]
-    if vacuum.escape is not None:
-        color = VACUUM_ESCAPE_COLOR
-        status = f"Decompactifying   {vacuum.escape:.0%}"
-    elif vacuum.front:
-        status = f"Decay toward g={vacuum.front.target.flux}"
-    elif vacuum.theta:
-        status = f"Inflating   {vacuum.theta:.2f} rad"
-    else:
-        status = f"Drift {well.speed:+.3f} px/s    Fusion x{well.fusion:.3f}"
-    lines = [vacuum.label, status, f"Energy   {well.energy:+.3e} M4^4",
-             f"Escape barrier   {well.barrier:.3e} M4^4",
-             f"Internal volume at saddle   x{well.escape_volume:.3f}"]
-    font = _get_hotkeys_font()
-    rows = [font.render(line, True, UI_HOTKEYS_KEY_COLOR if i == 0 else UI_HOTKEYS_TEXT_COLOR)
-            for i, line in enumerate(lines)]
-    height = font.get_linesize() + 2
-    panel = pygame.Surface((max(row.get_width() for row in rows) + 26, height * len(rows) + 16))
-    panel.fill(BACKGROUND_COLOR)
-    pygame.draw.rect(panel, color, (0, 0, 3, panel.get_height()))
-    for i, row in enumerate(rows):
-        panel.blit(row, (14, 8 + i * height))
-    pygame.draw.circle(screen, color, point, 6, 2)
-    screen.blit(panel, (UI_HOTKEYS_MARGIN, UI_HOTKEYS_MARGIN))
+                         (screen_w/view_w, screen_h/view_h))
 
 
 # ── HUD ─────────────────────────────────────────────────────────────────────────────────────
@@ -812,7 +772,6 @@ _HOTKEY_ROWS = [
     ("L", "Toggle event log"),
     ("B", "Toggle universe barriers"),
     ("G", "Toggle gravitational waves"),
-    ("V", "Inspect nearest vacuum"),
     ("T", "Toggle grids and clocks"),
     ("SCROLL", "Zoom in and out"),
     ("CLICK", "Copy RNG output"),

@@ -77,12 +77,13 @@ def interaction_duration(x, y, rule='arithmetic'):
     return combine(x, y)
 
 
-def advance_lifetimes(universes, dt):
+def advance_lifetimes(universes, dt, *, timelines=None):
     """Snapshot all increments before any population moves, even between rings."""
     check_duration(float(dt))
     pending = []
-    for u in universes:
-        c, t = u.clouds, u.timeline
+    for i, u in enumerate(universes):
+        c = u.clouds
+        t = u.timeline if timelines is None else timelines[i]
         bodies = (*u.black_holes, *u.neutron_stars, *u.magnetars, *u.white_dwarfs)
         if t is not None and t.clocked:
             x, y = c.X, c.Y

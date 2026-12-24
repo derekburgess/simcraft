@@ -132,7 +132,7 @@ class ClockTests(unittest.TestCase):
         overlay = Overlay()
         screen = pygame.Surface((640, 480))
         pristine = pygame.image.tostring(screen, 'RGB')
-        args = screen, state, (160, 120), (2, 2), False
+        args = screen, state, (160, 120), (2, 2)
         overlay.draw(*args)
         self.assertEqual(pygame.image.tostring(screen, 'RGB'), pristine)
         toggle = pygame.event.Event(pygame.KEYDOWN, key=pygame.K_t)
@@ -219,7 +219,7 @@ class ClockTests(unittest.TestCase):
         u.timeline.observe(u, .5)
         u.white_dwarfs.append(physics.WhiteDwarf(0, 0, 10))
         with patch.object(gravity, 'GPU_GRAVITY_ENABLED', False):
-            physics.step(u, u.barrier, 1/60)
+            physics.step(u, u.barrier, 1/60, preobserved=True)
         self.assertAlmostEqual(u.white_dwarfs[0].age, .125)
         upper, accept = u.timeline.collisions(u.clouds, .02)
         self.assertAlmostEqual(upper, probability(.02, .125))

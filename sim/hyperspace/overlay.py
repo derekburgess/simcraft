@@ -49,7 +49,7 @@ class Overlay:
                     segment = lines[row * stride, start:end]
                     pygame.draw.aalines(screen, (40, 85, 112), False, segment.tolist())
 
-    def draw(self, screen, state, offset, scale, vacuum_visible):
+    def draw(self, screen, state, offset, scale):
         if not self.visible or not state.universes:
             return
         if self.target not in state.universes:
@@ -80,8 +80,7 @@ class Overlay:
         gap = f'{magnitude:.2f}' if 0 < magnitude < 1 else format_years(magnitude)
         lines.append((f'Difference (A - B)    {sign}{gap} years', TEXT))
         lines.append((f'Mean    {format_years(t.years.mean())} years', TEXT))
-        x = UI_HOTKEYS_MARGIN
-        y = UI_HOTKEYS_MARGIN + (140 if vacuum_visible else 0)
+        x = y = UI_HOTKEYS_MARGIN
         h = font.get_linesize()+1
         w = max(font.size(line)[0] for line, _ in lines)+20
         pygame.draw.rect(screen, BACKGROUND_COLOR, (x, y, w, h*len(lines)+42))

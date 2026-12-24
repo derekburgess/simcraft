@@ -1,4 +1,5 @@
 """Coupled geometry, clocks and lineage data. No state shared between runs."""
+from copy import copy
 from dataclasses import asdict, dataclass, replace
 import heapq
 import math
@@ -114,6 +115,27 @@ class Timeline:
         cx, cy = self.ring.center
         return interpolate(field, (x-cx)/self.model.radius, (y-cy)/self.model.radius)
 
+    def prepare(self, u, dt):
+        """Observe on a draft, sharing immutable spline data and unchanged fields."""
+        draft = copy(self)
+        draft.model = copy(self.model)  # Projection.update replaces its outputs.
+        draft.age = self.age.copy()
+        draft.record = self.record.copy()
+        if self.events is not None:
+            # Only asynchronous relaxation mutates depth and its queue in place.
+            draft.depth = self.depth.copy()
+            draft.events = copy(self.events)
+            draft.events.last = self.events.last.copy()
+            draft.events.queue = self.events.queue.copy()
+        draft.observe(u, dt)
+        return draft
+
+    def commit(self, draft):
+        # Preserve references held by the experiment and inspection tools.
+        self.record.update(draft.record)
+        draft.record = self.record
+        self.__dict__.update(vars(draft))
+
     def observe(self, u, dt):
         m, p = self.model, self.p
         m.update(u, self.run.mode, p.alpha if self.run.mode == 'sqrt2' else None)
@@ -195,6 +217,7 @@ class Experiment:
     def attach(self, state):
         self.records.clear()
         self.elapsed = 0.
+        state.experiment = self
         state.ledger = self.accounting
         if self.accounting is not None:
             self.accounting.reset()
@@ -202,11 +225,13 @@ class Experiment:
             u.timeline = Timeline(self, u, self.parameters)
 
     def step(self, state, ticker, dt):
-        from sim.sim import step_multiverse
+        from sim.sim import _step_multiverse
+        if state.experiment is not self:
+            raise ValueError('Attach this experiment to the state before stepping')
         old = list(state.universes)
         if not math.isfinite(dt) or dt <= 0:
             raise ValueError('Expected positive finite dt')
-        step_multiverse(state, ticker, dt, experiment=self)
+        _step_multiverse(state, ticker, dt, experiment=self)
         for u in old:
             if u.timeline and u not in state.universes:
                 u.timeline.record['alive'] = False

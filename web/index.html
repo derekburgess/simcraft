@@ -33,31 +33,24 @@ aside p { margin: 0 0 .5rem; }
   button { font-size: .8rem; padding: .3rem .45rem; }
   .ticker { bottom: 7rem; }
 }
-aside, #inspectors { top: var(--panel-top, 4rem); }
-#inspectors { position: fixed; left: 1rem; display: grid; gap: .5rem; pointer-events: none; }
-#clock-panel { width: fit-content; background: #000a14ed; color: #dcebff;
+aside, #clock-panel { top: var(--panel-top, 4rem); }
+#clock-panel { position: fixed; left: 1rem; pointer-events: none;
+  width: fit-content; background: #000a14ed; color: #dcebff;
   padding: .6rem .85rem; font: .82rem/1.55 system-ui, sans-serif; font-variant-numeric: tabular-nums; }
 #clock-panel div { white-space: pre; }
 #clock-panel div:first-child { color: #5ce0e7; }
 #clock-panel div:nth-child(2) { color: #ffc565; }
 #clock-panel svg { display: block; margin-top: .3rem; }
-#inspector { white-space: pre-wrap;
-  padding: .6rem .85rem; max-width: calc(100vw - 4rem); color: #bdc8ef; background: #031123f2;
-  border-left: 3px solid; font: .82rem/1.55 system-ui, sans-serif; font-variant-numeric: tabular-nums; }
-#inspector::first-line { font-weight: 650; color: #eff4ff; }
 </style>
 </head>
 <body>
 <canvas id="space" aria-label="Animated SimCraft multiverse"></canvas>
-<div id="inspectors">
-  <div id="inspector" aria-label="Nearest vacuum" hidden></div>
-  <div id="clock-panel" aria-label="Local clocks" hidden>
-    <div></div><div></div><div></div><div></div>
-    <svg width="220" height="28" aria-label="Clock difference history">
-      <path stroke="#92aec2" d="M0 14H220"/>
-      <polyline id="clock-line" fill="none" stroke="#ffc565"/>
-    </svg>
-  </div>
+<div id="clock-panel" aria-label="Local clocks" hidden>
+  <div></div><div></div><div></div><div></div>
+  <svg width="220" height="28" aria-label="Clock difference history">
+    <path stroke="#92aec2" d="M0 14H220"/>
+    <polyline id="clock-line" fill="none" stroke="#ffc565"/>
+  </svg>
 </div>
 <header>
   <h1>SimCraft</h1>
@@ -66,7 +59,6 @@ aside, #inspectors { top: var(--panel-top, 4rem); }
     <button id="zoom-in" type="button" aria-label="Zoom in">+</button>
     <button id="barriers" type="button" aria-pressed="true" title="B">Barriers</button>
     <button id="waves" type="button" aria-pressed="true" title="G">Waves</button>
-    <button id="vacuum" type="button" aria-pressed="false" title="V">Vacuum</button>
     <button id="clocks" type="button" aria-pressed="false" title="T">Clocks</button>
     <button id="events" type="button" aria-pressed="false" title="L">Events</button>
     <button id="help" type="button" aria-pressed="true" title="H">Help</button>
@@ -76,12 +68,11 @@ aside, #inspectors { top: var(--panel-top, 4rem); }
 </header>
 <aside id="legend" aria-label="Controls and entity legend">
   <p>Scroll or pinch to zoom. Drag to pan.</p>
-  <p>B barriers · G waves · V inspect vacuum · T grids and clocks · L events · H help · R reset · Q end</p>
+  <p>B barriers · G waves · T grids and clocks · L events · H help · R reset · Q end</p>
   <p>Vacuum energy<br>
     <span style="color:#f26e41">●</span> Negative · <span style="color:#476aff">●</span> Neutral<br>
     <span style="color:#34b6dd">●</span> Positive · <span style="color:#b279ff">●</span> Strongly positive<br>
-    <span style="color:#ffe59a">◯</span> Decay front · <span style="color:#ff5ecb">◎</span> Decompactification<br>
-    Move or tap near a ring with Vacuum on to inspect it.</p>
+    <span style="color:#ffe59a">◯</span> Decay front · <span style="color:#ff5ecb">◎</span> Decompactification</p>
   <p>■ Molecular clouds · ✦ Stars · ● Black holes · ✚ Pulsars<br>◆ Magnetars · ○ White dwarfs</p>
   <div id="elements" aria-label="Elements present"></div>
 </aside>
@@ -762,18 +753,21 @@ function duration(value) {
   return value;
 }
 
+// Double-buffer grid outputs. A rejected observation leaves every live grid
+// untouched, and the previous grid remains available for arriving streams.
+const gridOutputs = ["depth", "years", "rate", "gx", "gy", "rho", "potential", "scratch", "radius"];
+
 function advanceLifetimes(worlds, dt, yearStep = 0) {
   duration(dt);
-  // Validate the entire starting population before committing any ages.
   for (const u of worlds) {
-    const {timeline: t, clouds: c, ring: r} = u;
-    if (worlds.length > 1) {
-      // A stream can still enter a later world before its physics turn.
-      (t.priorDepth ??= fieldArray()).set(t.depth);
-      (t.priorYears ??= fieldArray()).set(t.years);
-      t.priorRadius = t.radius;
-    }
-    t.observe(u, dt, yearStep);
+    const {timeline: live, clouds: c, ring: r} = u;
+    const t = live.draft ??= new Timeline();
+    t.radius = live.radius;
+    t.depth.set(live.depth);
+    t.years.set(live.years);
+    t.rate.set(live.rate);
+    live.observe.call(t, u, dt, yearStep);
+    for (const rate of t.rate) duration(rate);
     t.startCount = c.n;
     if (!t.increments || t.increments.length < population(u)) {
       t.increments = new Float64Array(Math.max(c.capacity, population(u) * 2));
@@ -787,8 +781,17 @@ function advanceLifetimes(worlds, dt, yearStep = 0) {
     }
   }
   for (const u of worlds) {
-    const {timeline: t, clouds: c} = u;
-    t.elapsed += dt;
+    const {timeline: live, clouds: c} = u;
+    const t = live.draft;
+    for (const key of gridOutputs) {
+      const previous = live[key];
+      live[key] = t[key];
+      t[key] = previous;
+    }
+    live.startCount = t.startCount;
+    live.peak = t.peak;
+    live.meanRate = t.meanRate;
+    live.elapsed += dt;
     let k = 0;
     for (; k < c.n; k++) c.tau[k] += t.increments[k];
     for (const group of groups) for (const b of u[group]) b.tau += t.increments[k++];
@@ -920,7 +923,7 @@ class Ledger {
     for (const u of worlds) this.register(u);
   }
 
-  report(opening, closing, causes, record) {
+  report(opening, closing, causes, record, closed = false) {
     combine(record.totals, causes);
     const entries = Object.values(causes);
     const amount = k => sum(entries.map(e => e[k] ?? 0));
@@ -928,9 +931,10 @@ class Ledger {
     const imported = amount("imported"), exported = amount("exported");
     const tolerance = 1e-9 + 1e-12 * Math.max(1, Math.abs(opening.mass), Math.abs(closing.mass),
       created + removed + imported + exported);
+    const massDelta = created - removed + (closed ? 0 : imported - exported);
     const residual = zero();
     for (const k of quantities) {
-      const delta = k === "mass" ? created - removed + imported - exported : amount(k);
+      const delta = k === "mass" ? massDelta : amount(k);
       residual[k] = closing[k] - opening[k] - delta;
       record.peak[k] = Math.max(record.peak[k], Math.abs(residual[k]));
     }
@@ -952,17 +956,35 @@ class Ledger {
       u.budget = null;
     }
     this.active.clear();
-    const global = this.report(this.opening, totalInventory(worlds), causes, this.global);
+    const global = this.report(this.opening, totalInventory(worlds), causes, this.global, true);
     const local = sum(universes.map(r => r.residual.mass));
     const mismatch = global.residual.mass - local;
-    const breached = global.breached || universes.some(r => r.breached) || Math.abs(mismatch) > global.tolerance;
+    const reasons = global.breached ? ["global mass residual"] : [];
+    function check(name, value) {
+      if (!Number.isFinite(value) || Math.abs(value) > global.tolerance) reasons.push(name + " imbalance");
+    }
+    global.transfer_imbalance = global.imported - global.exported;
+    global.transfer_by_cause = {};
+    check("internal transfer", global.transfer_imbalance);
+    check("mass crosscheck", mismatch);
+    for (const [name, event] of Object.entries(causes)) {
+      if (!event.imported && !event.exported) continue;
+      const balance = event.imported - event.exported;
+      global.transfer_by_cause[name] = balance;
+      check(name + " transfer", balance);
+    }
+    global.breached = reasons.length > 0;
+    for (const report of universes) {
+      if (report.breached) reasons.push("local mass residual (universe " + report.id + ")");
+    }
+    const breached = reasons.length > 0;
     if (breached) global.first_offending_tick = this.global.first_offending_tick ??= this.tick;
     this.latest = {tick: this.tick, elapsed: this.elapsed, interaction_rule: interactionRule,
-      global_balance: global, universes, local_mass_residual: local, mass_crosscheck: mismatch, breached,
+      global_balance: global, universes, local_mass_residual: local, mass_crosscheck: mismatch, breached, failure_reasons: reasons,
       coverage: {mass: "modeled sources and sinks", momentum: "partial, grouped solver recoil and internal exchanges",
         orbital_lz: "partial, world origin without spin exchange", kinetic: "partial, excludes heat, radiation and fields",
         intrinsic: "unavailable, inconsistent gameplay spin units", potential: "unavailable, no shared potential"}};
-    if (breached && this.strict) throw new Error("Mass balance failed at tick " + this.tick);
+    if (breached && this.strict) throw new Error("Mass balance failed at tick " + this.tick + ": " + reasons.join(", "));
   }
 }
 
@@ -2033,9 +2055,9 @@ function stepUniverse(u, dt, yearStep = 0, clocksAdvanced = false) {
   else if (t.startCount !== u.clouds.n) {
     // Restore the pre-tick grid and observe incoming streams in the original
     // physics order. The source world already advanced the arrivals' ages.
-    t.depth.set(t.priorDepth);
-    t.years.set(t.priorYears);
-    t.radius = t.priorRadius;
+    t.depth.set(t.draft.depth);
+    t.years.set(t.draft.years);
+    t.radius = t.draft.radius;
     t.observe(u, dt, yearStep);
   }
   let before;
@@ -2131,8 +2153,10 @@ function stepUniverse(u, dt, yearStep = 0, clocksAdvanced = false) {
 }
 
 function stepWorlds(worlds, dt, yearStep = 0, finalEvents = []) {
-  ledger?.begin(worlds);
+  // Clock sampling cannot change the matter inventory. Open budgets only
+  // after validation so a rejected tick never leaves attached budgets.
   advanceLifetimes(worlds, dt, yearStep);
+  ledger?.begin(worlds);
   for (const u of worlds) stepUniverse(u, dt, yearStep, true);
   processRips(worlds);
   capClouds(worlds);
@@ -2664,7 +2688,7 @@ if (launchParams.has("force") || launchParams.has("forceSamples")) {
 const preview = launchParams.get("preview") === "cosmology";
 const ctx = canvas.getContext("2d", {alpha: false});
 const byId = id => document.getElementById(id);
-const controls = Object.fromEntries(["barriers", "waves", "vacuum", "clocks", "events", "help", "reset", "end"].map(id => [id, byId(id)]));
+const controls = Object.fromEntries(["barriers", "waves", "clocks", "events", "help", "reset", "end"].map(id => [id, byId(id)]));
 const tickerNode = byId("ticker");
 const legendNode = byId("legend");
 const elementNode = byId("elements");
@@ -2673,7 +2697,7 @@ const numberNode = byId("number");
 const statusNode = byId("status");
 const worldX = SCREEN_WIDTH / 2, worldY = SCREEN_HEIGHT / 2;
 const view = {x: worldX, y: worldY, zoom: 1, tx: worldX, ty: worldY, tz: 1};
-const flags = {barriers: true, waves: true, vacuum: false, clocks: false, events: false, help: true};
+const flags = {barriers: true, waves: true, clocks: false, events: false, help: true};
 const header = document.querySelector("header");
 new ResizeObserver(() => {
   document.body.style.setProperty("--panel-top", header.getBoundingClientRect().bottom + 12 + "px");
@@ -2947,59 +2971,6 @@ function drawWaves(u) {
   ctx.restore();
 }
 
-// Pick in world coordinates so the marker follows panning, zoom and display scaling.
-const inspector = document.querySelector("#inspector");
-const pointer = {x: null, y: null};
-function trackPointer(event) {
-  pointer.x = event.clientX;
-  pointer.y = event.clientY;
-}
-canvas.addEventListener("pointerdown", trackPointer);
-canvas.addEventListener("pointermove", trackPointer);
-
-function inspectVacuum(enabled, cx, cy, zoom, bounds) {
-  if (!enabled) {
-    if (!inspector.hidden) inspector.hidden = true;
-    return;
-  }
-  const x = cx + ((pointer.x ?? width / 2) - width / 2) / zoom;
-  const y = cy + ((pointer.y ?? height / 2) - height / 2) / zoom;
-  let nearest = Infinity, selected;
-  for (const u of universes) {
-    const r = u.ring;
-    if (r.x + r.max < bounds[0] || r.y + r.max < bounds[1] ||
-        r.x - r.max > bounds[2] || r.y - r.max > bounds[3]) continue;
-    const distance = (r.x - x) ** 2 + (r.y - y) ** 2;
-    if (distance < nearest) {
-      nearest = distance;
-      selected = u;
-    }
-  }
-  if (!selected) {
-    inspector.hidden = true;
-    return;
-  }
-  const {well, escape, theta, front} = selected.vacuum;
-  const color = rgb(escape !== null ? VACUUM_ESCAPE_COLOR : well.color);
-  let status = `Drift ${well.speed.toFixed(3)} px/s   ·   Fusion ×${well.fusion.toFixed(3)}`;
-  if (escape !== null) status = `Decompactifying   ${Math.round(escape * 100)}%`;
-  else if (front) status = `Decay toward g=${front.target.flux}`;
-  else if (theta) status = `Inflating   ${theta.toFixed(2)} rad`;
-  const text = [well.label, status, `Energy   ${well.energy.toExponential(3)} M₄⁴`,
-    `Escape barrier   ${well.barrier.toExponential(3)} M₄⁴`,
-    `Internal volume at saddle   ×${well.escapeVolume.toFixed(3)}`].join("\n");
-  if (text !== inspector.textContent) {
-    inspector.textContent = text;
-    inspector.style.borderColor = color;
-  }
-  if (inspector.hidden) inspector.hidden = false;
-  ctx.beginPath();
-  ctx.arc(selected.ring.x, selected.ring.y, 6 / zoom, 0, TAU);
-  ctx.strokeStyle = color;
-  ctx.lineWidth = 2 / zoom;
-  ctx.stroke();
-}
-
 function drawEscape(r, progress) {
   // Seven receding contours trace the actual deformed wall.
   ctx.lineWidth = 2;
@@ -3107,7 +3078,6 @@ function render(now) {
       drawEscape(r, u.vacuum.escape);
     } else if (u.vacuum.front) drawBarrier(u, flags.barriers);
   }
-  inspectVacuum(flags.vacuum, view.x, view.y, view.zoom, bounds);
   drawClocks();
 }
 
@@ -3257,9 +3227,8 @@ function toggle(flag) {
   controls[flag].setAttribute("aria-pressed", String(flags[flag]));
   if (flags[flag] && window.innerWidth < 800) {
     if (flag === "help") {
-      if (flags.vacuum) toggle("vacuum");
       if (flags.clocks) toggle("clocks");
-    } else if ((flag === "vacuum" || flag === "clocks") && flags.help) toggle("help");
+    } else if (flag === "clocks" && flags.help) toggle("help");
   }
   if (flag === "help") {
     legendNode.hidden = !flags.help;
@@ -3389,7 +3358,7 @@ for (const name of ["pointerup", "pointercancel", "lostpointercapture"]) {
   canvas.addEventListener(name, event => pointers.delete(event.pointerId));
 }
 const hotkeys = {b: () => toggle("barriers"), g: () => toggle("waves"), l: () => toggle("events"),
-  v: () => toggle("vacuum"), t: () => toggle("clocks"), h: () => toggle("help"), r: manualReset, q: endRun};
+  t: () => toggle("clocks"), h: () => toggle("help"), r: manualReset, q: endRun};
 window.addEventListener("keydown", event => {
   if (event.altKey || event.ctrlKey || event.metaKey || event.repeat) return;
   hotkeys[event.key.toLowerCase()]?.();
@@ -3403,7 +3372,6 @@ document.addEventListener("visibilitychange", () => {
 helpTime = 0;
 restart();
 if (preview) toggle("help");
-if (launchParams.get("inspect") === "1") toggle("vacuum");
 syncHUD(performance.now(), true);
 requestAnimationFrame(animation);
 </script>

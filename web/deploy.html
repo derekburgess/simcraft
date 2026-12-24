@@ -669,18 +669,21 @@ function duration(value) {
   return value;
 }
 
+// Double-buffer grid outputs. A rejected observation leaves every live grid
+// untouched, and the previous grid remains available for arriving streams.
+const gridOutputs = ["depth", "years", "rate", "gx", "gy", "rho", "potential", "scratch", "radius"];
+
 function advanceLifetimes(worlds, dt, yearStep = 0) {
   duration(dt);
-  // Validate the entire starting population before committing any ages.
   for (const u of worlds) {
-    const {timeline: t, clouds: c, ring: r} = u;
-    if (worlds.length > 1) {
-      // A stream can still enter a later world before its physics turn.
-      (t.priorDepth ??= fieldArray()).set(t.depth);
-      (t.priorYears ??= fieldArray()).set(t.years);
-      t.priorRadius = t.radius;
-    }
-    t.observe(u, dt, yearStep);
+    const {timeline: live, clouds: c, ring: r} = u;
+    const t = live.draft ??= new Timeline();
+    t.radius = live.radius;
+    t.depth.set(live.depth);
+    t.years.set(live.years);
+    t.rate.set(live.rate);
+    live.observe.call(t, u, dt, yearStep);
+    for (const rate of t.rate) duration(rate);
     t.startCount = c.n;
     if (!t.increments || t.increments.length < population(u)) {
       t.increments = new Float64Array(Math.max(c.capacity, population(u) * 2));
@@ -694,8 +697,17 @@ function advanceLifetimes(worlds, dt, yearStep = 0) {
     }
   }
   for (const u of worlds) {
-    const {timeline: t, clouds: c} = u;
-    t.elapsed += dt;
+    const {timeline: live, clouds: c} = u;
+    const t = live.draft;
+    for (const key of gridOutputs) {
+      const previous = live[key];
+      live[key] = t[key];
+      t[key] = previous;
+    }
+    live.startCount = t.startCount;
+    live.peak = t.peak;
+    live.meanRate = t.meanRate;
+    live.elapsed += dt;
     let k = 0;
     for (; k < c.n; k++) c.tau[k] += t.increments[k];
     for (const group of groups) for (const b of u[group]) b.tau += t.increments[k++];
@@ -827,7 +839,7 @@ class Ledger {
     for (const u of worlds) this.register(u);
   }
 
-  report(opening, closing, causes, record) {
+  report(opening, closing, causes, record, closed = false) {
     combine(record.totals, causes);
     const entries = Object.values(causes);
     const amount = k => sum(entries.map(e => e[k] ?? 0));
@@ -835,9 +847,10 @@ class Ledger {
     const imported = amount("imported"), exported = amount("exported");
     const tolerance = 1e-9 + 1e-12 * Math.max(1, Math.abs(opening.mass), Math.abs(closing.mass),
       created + removed + imported + exported);
+    const massDelta = created - removed + (closed ? 0 : imported - exported);
     const residual = zero();
     for (const k of quantities) {
-      const delta = k === "mass" ? created - removed + imported - exported : amount(k);
+      const delta = k === "mass" ? massDelta : amount(k);
       residual[k] = closing[k] - opening[k] - delta;
       record.peak[k] = Math.max(record.peak[k], Math.abs(residual[k]));
     }
@@ -859,17 +872,35 @@ class Ledger {
       u.budget = null;
     }
     this.active.clear();
-    const global = this.report(this.opening, totalInventory(worlds), causes, this.global);
+    const global = this.report(this.opening, totalInventory(worlds), causes, this.global, true);
     const local = sum(universes.map(r => r.residual.mass));
     const mismatch = global.residual.mass - local;
-    const breached = global.breached || universes.some(r => r.breached) || Math.abs(mismatch) > global.tolerance;
+    const reasons = global.breached ? ["global mass residual"] : [];
+    function check(name, value) {
+      if (!Number.isFinite(value) || Math.abs(value) > global.tolerance) reasons.push(name + " imbalance");
+    }
+    global.transfer_imbalance = global.imported - global.exported;
+    global.transfer_by_cause = {};
+    check("internal transfer", global.transfer_imbalance);
+    check("mass crosscheck", mismatch);
+    for (const [name, event] of Object.entries(causes)) {
+      if (!event.imported && !event.exported) continue;
+      const balance = event.imported - event.exported;
+      global.transfer_by_cause[name] = balance;
+      check(name + " transfer", balance);
+    }
+    global.breached = reasons.length > 0;
+    for (const report of universes) {
+      if (report.breached) reasons.push("local mass residual (universe " + report.id + ")");
+    }
+    const breached = reasons.length > 0;
     if (breached) global.first_offending_tick = this.global.first_offending_tick ??= this.tick;
     this.latest = {tick: this.tick, elapsed: this.elapsed, interaction_rule: interactionRule,
-      global_balance: global, universes, local_mass_residual: local, mass_crosscheck: mismatch, breached,
+      global_balance: global, universes, local_mass_residual: local, mass_crosscheck: mismatch, breached, failure_reasons: reasons,
       coverage: {mass: "modeled sources and sinks", momentum: "partial, grouped solver recoil and internal exchanges",
         orbital_lz: "partial, world origin without spin exchange", kinetic: "partial, excludes heat, radiation and fields",
         intrinsic: "unavailable, inconsistent gameplay spin units", potential: "unavailable, no shared potential"}};
-    if (breached && this.strict) throw new Error("Mass balance failed at tick " + this.tick);
+    if (breached && this.strict) throw new Error("Mass balance failed at tick " + this.tick + ": " + reasons.join(", "));
   }
 }
 
@@ -1940,9 +1971,9 @@ function stepUniverse(u, dt, yearStep = 0, clocksAdvanced = false) {
   else if (t.startCount !== u.clouds.n) {
     // Restore the pre-tick grid and observe incoming streams in the original
     // physics order. The source world already advanced the arrivals' ages.
-    t.depth.set(t.priorDepth);
-    t.years.set(t.priorYears);
-    t.radius = t.priorRadius;
+    t.depth.set(t.draft.depth);
+    t.years.set(t.draft.years);
+    t.radius = t.draft.radius;
     t.observe(u, dt, yearStep);
   }
   let before;
@@ -2038,8 +2069,10 @@ function stepUniverse(u, dt, yearStep = 0, clocksAdvanced = false) {
 }
 
 function stepWorlds(worlds, dt, yearStep = 0, finalEvents = []) {
-  ledger?.begin(worlds);
+  // Clock sampling cannot change the matter inventory. Open budgets only
+  // after validation so a rejected tick never leaves attached budgets.
   advanceLifetimes(worlds, dt, yearStep);
+  ledger?.begin(worlds);
   for (const u of worlds) stepUniverse(u, dt, yearStep, true);
   processRips(worlds);
   capClouds(worlds);

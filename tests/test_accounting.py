@@ -5,7 +5,7 @@ from unittest.mock import patch
 import numpy as np
 
 from sim import entities, fields, gravity, merge_candidates, physics
-from sim.accounting import Ledger
+from sim.accounting import Ledger, rows
 from sim.hyperspace.evolution import Experiment
 from sim.rng import serialize_state
 from sim.sim import step_multiverse
@@ -39,6 +39,104 @@ class AccountingTests(unittest.TestCase):
         self.assertFalse(result['breached'])
         self.assertAlmostEqual(result['mass_crosscheck'], 0.)
         return result['global_balance']
+
+    def test_rejected_clock_retry_matches_clean_tick(self):
+        def advance(reject):
+            random.seed(2026)
+            np.random.seed(2026)
+            state = physics.SimulationState()
+            state.universes = [universe(), universe(500)]
+            for i, u in enumerate(state.universes):
+                u.clouds.spawn(i * 500, 0, 5)
+            run = Experiment('coupled', accounting=Ledger(strict=True))
+            run.attach(state)
+            if reject:
+                rates = iter([1., -1.])
+                with patch.object(run, 'clock', lambda d, *_: np.full_like(d, next(rates))):
+                    with self.assertRaises(FloatingPointError):
+                        run.step(state, [], DT)
+                self.assertIsNone(run.accounting.snapshot())
+                self.assertEqual(run.elapsed, 0)
+                for u in state.universes:
+                    self.assertIsNone(u.budget)
+                    self.assertEqual(u.timeline.time, 0)
+                    self.assertEqual(u.timeline.record['elapsed'], 0)
+                    self.assertFalse(u.timeline.age.any())
+                    self.assertEqual(u.clouds.tau[0], 0)
+            run.step(state, [], DT)
+            return (serialize_state(state), run.records, run.accounting.snapshot(),
+                    [u.timeline.age.tobytes() for u in state.universes])
+
+        self.assertEqual(advance(True), advance(False))
+
+    def test_async_sampling_failure_does_not_commit_queue_or_budgets(self):
+        from sim.hyperspace.evolution import Timeline
+        self.s.universes.append(universe(500))
+        for u in self.s.universes:
+            u.clouds.spawn(0, 0, 5)
+        run = Experiment('async', accounting=self.ledger)
+        run.attach(self.s)
+        t = self.u.timeline
+        queue, depth = t.events.queue.copy(), t.depth.copy()
+        with patch.object(Timeline, 'at', side_effect=[np.array([DT]), np.array([np.nan])]):
+            with self.assertRaises(ValueError):
+                run.step(self.s, [], DT)
+        self.assertEqual(t.events.queue, queue)
+        np.testing.assert_array_equal(t.depth, depth)
+        self.assertTrue(all(u.budget is None for u in self.s.universes))
+        self.assertEqual(self.ledger.tick, 0)
+        run.step(self.s, [], DT)
+        self.assertGreater(t.events.count, 0)
+        self.assertEqual(self.ledger.tick, 1)
+
+    def test_direct_multiverse_uses_attached_experiment(self):
+        self.c.spawn(0, 0, 5)
+        run = Experiment(accounting=self.ledger, interaction_rule='harmonic',
+                         clock=lambda d, *_: np.full_like(d, .5))
+        run.attach(self.s)
+        with self.assertRaisesRegex(ValueError, 'preobserved'):
+            physics.step(self.u, self.u.barrier, DT)
+        for i in (1, 2):
+            step_multiverse(self.s, [], DT)
+            report = self.ledger.snapshot()
+            self.assertEqual(report['interaction_rule'], 'harmonic')
+            self.assertEqual(report['elapsed'], i * DT)
+            self.assertEqual(self.u.timeline.time, run.elapsed)
+            self.assertEqual(run.elapsed, i * DT)
+            self.assertAlmostEqual(self.c.tau[0], i * DT / 2)
+
+    def test_one_sided_internal_transfers(self):
+        for sign in (-1, 1):
+            self.ledger.reset()
+            self.c.spawn(0, 0, 5)
+            self.ledger.begin(self.s)
+            matter = rows(self.c, 0)
+            if sign < 0:
+                self.u.budget.event('stream', before=matter, transfer=True)
+                self.c.keep(np.array([False]))
+            else:
+                self.u.budget.event('stream', after=matter, transfer=True)
+                self.c.spawn(0, 0, 5)
+            with self.assertRaisesRegex(ArithmeticError, 'tick 1.*internal transfer'):
+                self.ledger.finish(self.s, DT)
+            report = self.ledger.snapshot()
+            self.assertFalse(report['universes'][0]['breached'])
+            balance = report['global_balance']
+            self.assertEqual(balance['first_offending_tick'], 1)
+            self.assertEqual(balance['residual']['mass'], 5 * sign)
+            self.assertEqual(balance['transfer_imbalance'], 5 * sign)
+
+    def test_mismatched_transfer_categories(self):
+        self.c.spawn(0, 0, 5)
+        self.ledger.begin(self.s)
+        self.u.budget.event('stream', before=rows(self.c), transfer=True)
+        self.u.budget.event('rip', after=rows(self.c), transfer=True)
+        with self.assertRaisesRegex(ArithmeticError, 'stream transfer'):
+            self.ledger.finish(self.s, DT)
+        report = self.ledger.snapshot()['global_balance']
+        self.assertEqual(report['residual']['mass'], 0)
+        self.assertEqual(report['transfer_imbalance'], 0)
+        self.assertEqual(report['transfer_by_cause'], {'stream': -5, 'rip': 5})
 
     def test_free_motion_and_missing_mass(self):
         self.c.spawn(1, 2, 3, vx=4, vy=-1)
@@ -177,8 +275,8 @@ class AccountingTests(unittest.TestCase):
             a.clouds.tau[0] = 3
             run = Experiment(accounting=self.ledger)
             run.attach(self.s)
-            a.timeline.dt.fill(.1)
-            b.timeline.dt.fill(.2)
+            rates = iter(([.2, .1] if reverse else [.1, .2]) * 2)
+            run.clock = lambda depth, *_: np.full_like(depth, next(rates) / DT)
             with patch.object(entities, 'UNIVERSE_STREAM_FRACTION', 1.), \
                  patch.object(physics, 'MOLECULAR_CLOUD_EMISSION_CHANCE', 0):
                 step_multiverse(self.s, [], DT)

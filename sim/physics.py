@@ -90,6 +90,7 @@ class SimulationState:
     def __init__(self):
         self.universes = []
         self.ledger = None
+        self.experiment = None
         self.entropy_pool = EntropyPool()
 
     def entity_count(self):
@@ -616,9 +617,14 @@ def _compact_pairs(bodies, first_dwarf, delta_time):
     return dwarfs, neutron_stars
 
 
-def step(universe, ring, delta_time, *, clocks_advanced=False):
-    """Advance one universe after its wall deformation step."""
+def step(universe, ring, delta_time, *, clocks_advanced=False, preobserved=False):
+    """Advance one universe. Use preobserved=True only for a prepared timeline.
+
+    The multiverse driver owns experiment time, accounting and cross-world clocks.
+    """
     if not clocks_advanced:
+        if universe.timeline is not None and not preobserved:
+            raise ValueError('Use Experiment.step or explicitly supply preobserved=True')
         from sim.hyperspace.temporal import advance_lifetimes
         advance_lifetimes((universe,), delta_time)
     clouds = universe.clouds

@@ -24,6 +24,73 @@ for (const file of ["index.html", "deploy.html"]) {
     `, {navigator: {hardwareConcurrency: 4}, TextEncoder, params: new URLSearchParams(options)});
   }
 
+  test(file + " — rejected observations leave grids, ages and budgets ready to retry", () => {
+    function run(reject) {
+      const x = experiment(), worlds = [x.universe(0, 0), x.universe(500, 0)];
+      for (const u of worlds) {
+        u.ring.radii.fill(100);
+        u.clouds.add(u.ring.x, 0, 5, 0);
+        u.timeline.observe(u, 0);
+      }
+      if (reject) {
+        const t = worlds[1].timeline, observe = t.observe;
+        t.observe = function(...args) {
+          observe.apply(this, args);
+          this.rate.fill(-1);
+        };
+        assert.throws(() => x.stepWorlds(worlds, dt, 10), /duration/);
+        delete t.observe;
+        assert.equal(x.getAccounting(), null);
+        assert.equal(x.ledger.active.size, 0);
+        for (const u of worlds) {
+          assert.equal(u.budget, null);
+          assert.equal(u.timeline.elapsed, 0);
+          assert.ok(u.timeline.years.every(y => y === 0));
+          assert.equal(u.clouds.tau[0], 0);
+        }
+      }
+      x.stepWorlds(worlds, dt, 10);
+      return [Buffer.from(x.serialize(worlds)), JSON.stringify(x.getAccounting()),
+        ...worlds.map(u => Array.from(u.timeline.years))];
+    }
+    assert.deepEqual(run(true), run(false));
+  });
+
+  test(file + " — global mass excludes internal transfers and checks each category", () => {
+    for (const sign of [-1, 1, 0]) {
+      const x = experiment(), u = x.universe(0, 0);
+      u.clouds.add(0, 0, 5, 0);
+      x.ledger.begin([u]);
+      const matter = {mass: 5, px: 0, py: 0, orbital_lz: 0, kinetic: 0};
+      if (sign <= 0) u.budget.event("stream", matter, undefined, true);
+      if (sign >= 0) u.budget.event("rip", undefined, matter, true);
+      u.clouds.mass[0] += sign * 5;
+      assert.throws(() => x.ledger.finish([u], dt), /tick 1.*transfer imbalance/);
+      const report = x.getAccounting(), global = report.global_balance;
+      assert.equal(report.universes[0].breached, false);
+      assert.equal(global.first_offending_tick, 1);
+      assert.equal(global.residual.mass, sign * 5);
+      assert.equal(global.transfer_imbalance, sign * 5);
+      assert.ok(global.breached && report.failure_reasons.length);
+      if (!sign) {
+        assert.equal(global.transfer_by_cause.stream, -5);
+        assert.equal(global.transfer_by_cause.rip, 5);
+      }
+    }
+  });
+
+  test(file + " — opposite local faults remain visible when global mass balances", () => {
+    const x = experiment(), worlds = [x.universe(0, 0), x.universe(500, 0)];
+    for (const u of worlds) u.clouds.add(0, 0, 5, 0);
+    x.ledger.begin(worlds);
+    worlds[0].clouds.mass[0]++;
+    worlds[1].clouds.mass[0]--;
+    assert.throws(() => x.ledger.finish(worlds, dt), /tick 1.*local mass residual/);
+    const report = x.getAccounting();
+    assert.equal(report.global_balance.residual.mass, 0);
+    assert.ok(report.universes.every(u => u.breached));
+  });
+
   test(file + " — lifetime follows the path and survives storage changes", () => {
     const x = experiment(), u = x.universe(0, 0), c = u.clouds;
     u.timeline.observe = () => {};
@@ -250,6 +317,7 @@ for (const file of ["index.html", "deploy.html"]) {
   });
 
   test(file + " — grids precede all entities and deployment has no panels", () => {
+    assert.doesNotMatch(html, /id="(vacuum|inspector)"|inspectVacuum|toggle\("vacuum"\)|V inspect vacuum/);
     const render = source.slice(source.indexOf("function render(now)"));
     assert.match(render, /drawGrids\(bounds\);[\s\S]*drawClouds\(u.clouds/);
     if (file === "deploy.html") {

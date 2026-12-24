@@ -98,9 +98,10 @@ class ClockTests(unittest.TestCase):
             a, b = world(), world(400)
             s.universes = [b, a] if reverse else [a, b]
             a.clouds.spawn(0, 0, 1)
-            Experiment().attach(s)
-            a.timeline.dt.fill(.25)
-            b.timeline.dt.fill(.75)
+            run = Experiment()
+            run.attach(s)
+            rates = iter([.75, .25, .75] if reverse else [.25, .75, .75])
+            run.clock = lambda depth, *_: np.full_like(depth, next(rates))
             def transfer(u, *args, **kwargs):
                 if u is a and a.clouds.n:
                     a.clouds.move_rows(b.clouds, [0])

@@ -60,9 +60,9 @@ For development, activate the environment you use to run `simcraft` and install 
 
 ### Browser simulation
 
-Open [web/index.html](web/index.html) for the interactive simulation. **V** inspects the nearest ring and **T** toggles the grids and clocks. The **Vacuum** and **Clocks** buttons do the same. [web/deploy.html](web/deploy.html) always shows the grids behind the entities and has no overlays or controls. Both files work offline.
+Open [web/index.html](web/index.html) for the interactive simulation. Press **T** or select **Clocks** to toggle the grids and clocks. [web/deploy.html](web/deploy.html) always shows the grids behind the entities and has no overlays or controls. Both files work offline.
 
-Append `?preview=cosmology` to either page URL for the four-universe preview. On the interactive page, use `?flux=80200&inspect=1` to start in the shallowest well with the inspector open. Resets return to the usual neutral Big Bang.
+Append `?preview=cosmology` to either page URL for the four-universe preview. On the interactive page, use `?flux=80200` to start in the shallowest well. Resets return to the usual neutral Big Bang.
 
 Both pages embed the 97 wells and event settings. After changing the Python landscape or tuning the vacuum settings, run `python -m tools.sync_web_landscape` to refresh both files. Run `node --test tests/test_web.mjs` to check both simulation scripts.
 
@@ -70,7 +70,7 @@ Both pages embed the 97 wells and event settings. After changing the Python land
 
 Run `python -m tools.stability_probe --cosmology` from the repository root to see a merger pulse at upper left, a decay front at upper right, inflation at lower left and decompactification at lower right. The last two effects start immediately and last a few seconds. For the original pulse comparison, use `python -m tools.stability_probe --preview`.
 
-Press **V** and move the pointer between rings to inspect the nearest universe. The panel shows flux, energy, escape barrier, and the internal volume at the saddle relative to the minimum. During ordinary evolution it also shows drift and the vacuum contribution to cloud fusion. **H** toggles the key, **L** shows events, **R** returns to an ordinary Big Bang and **Q** exits.
+**H** toggles the key, **L** shows events, **R** returns to an ordinary Big Bang and **Q** exits.
 
 | Preview position | Ring | Starting vacuum | Unforced radial drift |
 | --- | --- | --- | ---: |

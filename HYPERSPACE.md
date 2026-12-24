@@ -149,6 +149,15 @@ report = run.accounting.snapshot()
 print(report['global_balance']['residual'], report['universes'][0]['lifetime'])
 ```
 
+After `run.attach(state)`, both `run.step(state, ticker, dt)` and
+`step_multiverse(state, ticker, dt)` use the attached experiment to observe
+each timeline once. A failed clock validation leaves ages, timelines and
+accounting unchanged. Correct the invalid rate and retry the tick.
+For isolated tests with a deliberately prepared timeline, use
+`physics.step(u, u.barrier, dt, preobserved=True)`. This single-universe
+call uses the supplied durations and skips experiment scheduling and ledger
+management. Unclocked standalone calls still use coordinate time.
+
 On either `web/index.html` or `web/deploy.html`, append `?accounting=1`
 to enable diagnostics or `?accounting=strict` to stop on a mass breach.
 The optional `interactionRule` parameter works independently, for example
@@ -169,7 +178,12 @@ the prior final report. Strict mode raises on a mass discrepancy above
 `1e-9 + 1e-12 * max(1, abs(opening), abs(closing), total absolute flow)`
 in simulation mass units. Boosts use net retained mass. Accretion waiting
 outside the live inventory leaves at capture and returns as retained mass.
-Transfers cancel globally, with remapping recorded separately.
+Local balances include imports and exports. Global mass residual equals
+closing minus opening minus created plus removed. The ledger checks
+`global_balance.transfer_imbalance` (imports minus exports) independently,
+both overall and by cause (`transfer_by_cause`). Coordinate remapping is
+recorded separately. A breach lists `failure_reasons` in the snapshot and
+strict mode reports the tick and reasons before stopping.
 
 Momentum, orbital angular momentum about world pixel (0, 0), and kinetic
 energy use simulation masses, pixels and seconds. These budgets are partial.

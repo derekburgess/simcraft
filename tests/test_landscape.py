@@ -143,7 +143,7 @@ class LandscapeTests(unittest.TestCase):
         self.assertEqual(state.universes, [])
         self.assertEqual(sum('DECOMPACTIFICATION' in row[0] for row in ticker), 1)
 
-    def test_inspector_and_dissolution_render_without_changing_state(self):
+    def test_dissolution_renders_without_changing_state(self):
         pygame.font.init()
         state = physics.SimulationState()
         u = world(79976)
@@ -153,7 +153,7 @@ class LandscapeTests(unittest.TestCase):
         u.vacuum.decompactify(u)
         u.vacuum.advance(u, 1)
         saved = serialize_state(state)
-        renderer.render(screen, state, .8, 0, 0, inspect_at=(320, 240))
+        renderer.render(screen, state, .8, 0, 0)
         pixels = pygame.surfarray.array3d(screen)
         self.assertGreater(pixels[240:400, 150:330, 0].max(), 100)
         self.assertEqual(serialize_state(state), saved)
