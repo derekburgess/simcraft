@@ -9,10 +9,37 @@ for (const file of ["index.html", "deploy.html"]) {
   const source = html.split("<script>")[1].split("</script>")[0];
   const core = source.slice(0, source.indexOf("const canvas ="));
   const sim = runInNewContext(core + `
-    ({universe, body, mergerWaves, advanceVacuum, translate, processRips, reap, serialize,
+    ({forceLookup, universe, body, mergerWaves, advanceVacuum, translate, processRips, reap, serialize,
       collide, preset, byFlux, inheritedWell, nucleate, initialWorlds, stepUniverse, Math, dt: 1 / PHYSICS_HZ})
   `, {navigator: {hardwareConcurrency: 4}, TextEncoder});
   const {dt} = sim;
+
+  test(file + " — Python force snapshots agree for all lookups without moving clocks", () => {
+    const fixtures = JSON.parse(readFileSync(new URL("../experiments/force_audit/fixtures.json", import.meta.url)));
+    for (const f of fixtures) {
+      const u = sim.universe(...f.center), t = u.timeline, c = u.clouds;
+      t.radius = f.radius;
+      t.depth.set(f.depth.flat());
+      t.potential.set(f.weights.flat());
+      t.project();
+      const rate = t.rate.slice(), gx = t.gx.slice(), gy = t.gy.slice();
+      f.mass.forEach((m, i) => c.add(f.x[i], f.y[i], m, 0));
+      for (const [label, expected] of Object.entries(f.expected)) {
+        const method = label === "direct" ? undefined : sim.forceLookup("sampled", +label);
+        c.vx.fill(0);
+        c.vy.fill(0);
+        t.kick(c, u.ring, dt, method);
+        for (const [axis, v] of [c.vx, c.vy].entries()) {
+          for (let i = 0; i < c.n; i++) {
+            assert.ok(Math.abs(v[i] / dt - expected[axis][i]) < 1e-11, label + " cloud " + i);
+          }
+        }
+        assert.deepEqual(t.rate, rate);
+        assert.deepEqual(t.gx, gx);
+        assert.deepEqual(t.gy, gy);
+      }
+    }
+  });
 
   test(file + " — coupled spline and gradients match the Python 19x19 field", () => {
     const u = sim.universe(0, 0), c = u.clouds, t = u.timeline;

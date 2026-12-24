@@ -7,6 +7,7 @@ import random
 import numpy as np
 
 from .geometry import Projection
+from .force import ForceLookup
 from .temporal import interpolate, local_rate, neighbors, probability, relational_increment
 
 
@@ -148,8 +149,8 @@ class Timeline:
         if 'force' not in self.flags or c.n < 2:
             return
         # Internal field acceleration toward increasing depth. Remove bulk recoil.
-        for grad, velocity in zip(self.gradient, (c.VX, c.VY)):
-            force = self.at(grad, c.X, c.Y)
+        forces = self.run.force.evaluate(self, c.X, c.Y)
+        for force, velocity in zip(forces, (c.VX, c.VY)):
             velocity += self.p.gravity * dt * (force - np.average(force, weights=c.M))
 
     def collisions(self, clouds, chance):
@@ -162,7 +163,9 @@ class Timeline:
 
 class Experiment:
     def __init__(self, preset='local', *, flags=None, n=19, grading=1., mode='sqrt2',
-                 parameters=Parameters(), seed=None, sigma=.03, clock=local_rate, period=1/30):
+                 parameters=Parameters(), seed=None, sigma=.03, clock=local_rate, period=1/30,
+                 force_method=None, force_samples=None):
+        self.force = ForceLookup(force_method, force_samples)
         self.flags = set(PRESETS[preset] if flags is None else flags)
         if self.flags - set().union(*PRESETS.values()) or {'local','relational'} <= self.flags:
             raise ValueError('Invalid or conflicting experiment flags')

@@ -29,6 +29,7 @@ def setup(args, preset, seed):
                       parameters=Parameters(alpha=args.alpha if args.alpha is not None else 2**.5,
                                             sensitivity=args.sensitivity, gravity=args.coupling,
                                             beta=args.beta, relational_scale=args.relational_scale),
+                      force_method=args.force_method, force_samples=args.force_samples,
                       sigma=args.mutation, period=args.period)
 
 
@@ -58,6 +59,8 @@ def population(args, backend):
             run = setup(args, preset, seed)
             run.attach(state)
             data = dict(seed=seed, preset=preset, flags=sorted(run.flags), backend=backend,
+                        force_method=run.force.method, coupling=run.parameters.gravity,
+                        force_samples=(run.force.samples or run.n) if run.force.method == 'sampled' else None,
                         dt=args.dt, steps=args.steps, resolution=args.resolution,
                         mode=args.mode, grading=args.grading, mutation=args.mutation, period=args.period,
                         initial_flux=root.vacuum.well.flux, initial_bodies=state.entity_count(),

@@ -44,6 +44,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--resolution', type=int, default=19, help='controls per axis')
     parser.add_argument('--samples', type=int, default=81, help='display samples per axis')
+    parser.add_argument('--force-method', choices=['sampled', 'direct'],
+                        help='default: direct unless --force-samples is supplied')
+    parser.add_argument('--force-samples', type=int, help='force samples per axis (defaults to control count)')
     parser.add_argument('--grading', type=float, default=1., help='breakpoint power, 1 for uniform')
     parser.add_argument('--seed', type=int)
     parser.add_argument('--benchmark', type=int, metavar='REPEATS')

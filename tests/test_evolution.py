@@ -1,7 +1,9 @@
 import copy
+import json
 import math
 import random
 import unittest
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import numpy as np
@@ -25,6 +27,88 @@ def world():
 
 
 class ClockTests(unittest.TestCase):
+    def test_force_metadata_independent_of_lab_samples(self):
+        from contextlib import redirect_stdout
+        from io import StringIO
+        from sim.hyperspace.__main__ import main
+
+        for options, method, samples in [([], 'direct', None),
+                                         (['--force-method', 'sampled'], 'sampled', 19),
+                                         (['--force-samples', '37'], 'sampled', 37)]:
+            argv = ['hyperspace', '--runs', '1', '--steps', '1', '--seed', '100',
+                    '--samples', '45', *options]
+            output = StringIO()
+            with patch('sys.argv', argv), redirect_stdout(output), \
+                 patch('sim.hyperspace.__main__.configure_backend', return_value='test'), \
+                 patch.object(physics, 'initialize_state', return_value=world()[0]), \
+                 patch.object(Experiment, 'step'):
+                main()
+            record = json.loads(output.getvalue())
+            self.assertEqual(record['force_method'], method)
+            self.assertEqual(record['force_samples'], samples)
+            self.assertEqual(record['resolution'], 19)
+
+    def test_force_snapshots_and_clipping(self):
+        from tools.force_snapshots import OUT, kick, lookup
+        for fixture in json.loads((OUT / 'fixtures.json').read_text()):
+            state, u = world()
+            run = Experiment('coupled')
+            run.attach(state)
+            t = u.timeline
+            m = t.model
+            t.ring.center = tuple(fixture['center'])
+            m.radius = fixture['radius']
+            m.weights = np.array(fixture['weights'])
+            t.depth = np.array(fixture['depth'])
+            _, gx, gy = m._coupled_basis().field(t.depth)
+            t.gradient = gx / m.radius, gy / m.radius
+            args = [np.array(fixture[name]) for name in ('x', 'y', 'mass')]
+            for label, expected in fixture['expected'].items():
+                run.force = lookup(label)
+                np.testing.assert_allclose(kick(t, *args), expected, atol=1e-11, rtol=0)
+
+    def test_relative_kick_detects_non_affine_slope_after_centering(self):
+        state, u = world()
+        run = Experiment('coupled')
+        run.attach(state)
+        t = u.timeline
+        m = t.model
+        m.radius = 1.
+        m.weights = np.ones(m.grid.shape)
+        t.depth = m.sites[0]
+        t.gradient = m._coupled_basis().field(t.depth)[1:]
+        c = SimpleNamespace(n=2, X=np.array([0., 4/9]), Y=np.zeros(2), M=np.ones(2),
+                            VX=np.zeros(2), VY=np.zeros(2))
+        t.kick(c, 1.)
+        # Characterize the residual for a manufactured affine target, whose ideal kick is zero.
+        np.testing.assert_allclose(c.VX, [-.062656, .062656], atol=1e-6)
+        self.assertAlmostEqual(c.VX.sum(), 0.)
+        self.assertGreater(np.ptp(c.VX), .12)
+
+    def test_force_controls_leave_clock_grid_and_flags_unchanged(self):
+        state, u = world()
+        reference = None
+        for method, samples in [('sampled', None), ('sampled', 37), ('direct', None)]:
+            run = Experiment('coupled', force_method=method, force_samples=samples)
+            run.attach(state)
+            t = u.timeline
+            t.observe(u, 1/60)
+            t.kick(copy.deepcopy(u.clouds), 1/60)
+            fields = [t.age, t.rate, t.depth, *t.gradient]
+            if reference is None:
+                reference = np.array(fields)
+            np.testing.assert_array_equal(fields, reference)
+            self.assertEqual(t.rate.shape, (19, 19))
+        for preset in ('legacy', 'spatial', 'local', 'dynamic'):
+            run = Experiment(preset, force_method='direct')
+            run.attach(state)
+            with patch.object(run.force, 'evaluate', side_effect=AssertionError):
+                u.timeline.kick(u.clouds, 1/60)
+        with self.assertRaises(ValueError):
+            Experiment(force_samples=1)
+        with self.assertRaises(ValueError):
+            Experiment(force_method='direct', force_samples=37)
+
     def test_normal_launch_attaches_coupled_physics_and_legend(self):
         import pygame
         from sim import sim, render
@@ -34,6 +118,7 @@ class ClockTests(unittest.TestCase):
              patch.object(pygame, 'quit'), patch('builtins.print'):
             sim.run_simulation(pygame.Surface((640, 480)), state)
         self.assertEqual(u.timeline.flags, {'dynamic', 'local', 'force'})
+        self.assertEqual(u.timeline.run.force.method, 'direct')
         self.assertIn('T', dict(render._HOTKEY_ROWS))
         self.assertEqual([tag for tag, _ in render._ENTITY_KEY_ROWS[:4]],
                          ['vacuum', 'decay', 'escape', 'clouds'])

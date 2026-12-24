@@ -52,7 +52,7 @@ https://www.bbc.com/news/science-environment-67950749
 
 ## Usage
 
-[Hyperspace](HYPERSPACE.md) runs by default in Python and both browser versions. Each universe has a local clock field that affects stellar evolution, collisions and vacuum decay. In Python and the interactive browser page, press **T** to show or hide the grids and clock panel. Left-click and right-click to place probes A and B in the nearest universe. Hiding the panel leaves the physics running.
+[Hyperspace](HYPERSPACE.md) runs by default in Python and both browser versions. The simulation evaluates the extra gravitational force directly at each cloud and star. Each universe has a local clock field that affects stellar evolution, collisions and vacuum decay. In Python and the interactive browser page, press **T** to show or hide the grids and clock panel. Left-click and right-click to place probes A and B in the nearest universe. Hiding the panel leaves the physics running.
 
 Run `python -m pip install .` then `simcraft`. From the repository root, `python -m sim.sim` runs the working copy.
 

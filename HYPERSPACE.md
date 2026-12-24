@@ -114,15 +114,29 @@ The local rate is $(1+\lambda D)^{-\beta}$ for depth $D$. Accumulated age integr
 
 Relational clocks accumulate the four-neighbor power mean of absolute depth changes with order $2\alpha$, multiplied by `--relational-scale`. The root makes the increment proportional to change under uniform subdivision. Static fields produce no time. Field evolution itself uses an external scheduler, so this is a feedback experiment. The covariance dimension in the run output describes the shape of matter on the imposed plane.
 
-## Population trials (phase 7)
+## Comparing force lookups
 
-Each command emits one JSON object per run, including parent IDs, formation ages, accumulated times, parameter values and descendant counts. Use the same backend and seeds for comparisons.
+The [PR 10 audit](experiments/force_audit/README.md) separates interpolation error from the powered spline's response to a constant gradient. Python and both browser pages now differentiate the spline directly at each particle by default. The 19×19 clock and display grid stays unchanged. To try the previous sampled method, a denser grid or a direct headless run, use one of the following.
 
 ```sh
-python -m sim.hyperspace --backend tree --seed 100 --runs 8 --steps 600 --compare legacy local dynamic coupled evolutionary relational async
-python -m sim.hyperspace --backend tree --seed 100 --runs 8 --steps 600 --compare relational async --relational-scale 2.5
-python -m sim.hyperspace --backend tree --seed 100 --runs 8 --steps 600 --compare relational async --relational-scale 25
-python -m sim.hyperspace --backend tree --seed 100 --runs 3 --steps 4200 --compare evolutionary coupled
+python -m sim.hyperspace --force-method sampled --seed 100
+python -m sim.hyperspace --force-samples 73 --seed 100
+python -m sim.hyperspace --runs 8 --steps 600 --backend tree --seed 100 --force-method direct
+```
+
+The sampled method defaults to the control count per axis. Direct evaluation has no force grid. Headless JSON records `force_method`, `force_samples` (null for direct), `coupling` and the active flags. Only presets with `force` use the extra kick. These options leave deposition, clock sampling and the displayed grid unchanged. The lab's `--samples` sets diagnostic resolution independently.
+
+On either standalone page append `?force=sampled` for the previous lookup or `?forceSamples=73` for a denser grid. The browser accepts 2–512 samples per axis. Invalid options log a warning and retain the default. Combine with other parameters using `&`, for example `?preview=cosmology&force=direct`.
+
+## Population trials (phase 7)
+
+These historical trials used sampled forces. Each command emits one JSON object per run, including parent IDs, formation ages, accumulated times, parameter values and descendant counts. Use the same backend and seeds for comparisons.
+
+```sh
+python -m sim.hyperspace --force-method sampled --backend tree --seed 100 --runs 8 --steps 600 --compare legacy local dynamic coupled evolutionary relational async
+python -m sim.hyperspace --force-method sampled --backend tree --seed 100 --runs 8 --steps 600 --compare relational async --relational-scale 2.5
+python -m sim.hyperspace --force-method sampled --backend tree --seed 100 --runs 8 --steps 600 --compare relational async --relational-scale 25
+python -m sim.hyperspace --force-method sampled --backend tree --seed 100 --runs 3 --steps 4200 --compare evolutionary coupled
 ```
 
 The [94 trial summaries](experiments/hyperspace.csv) use the compiled tree backend, 19 controls per axis, a 60 Hz timestep and the default √2 basis. No run reported numerical divergence. The table gives means over seeds 100–107 after ten simulation seconds. Stars are counts at the end across all surviving universes.

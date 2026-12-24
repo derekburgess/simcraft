@@ -429,31 +429,33 @@ function entitySize(mass) {
 const GRID = 19, CELLS = GRID * GRID;
 const fieldArray = () => new Float64Array(CELLS);
 const sites = new Float64Array(GRID);
+const knots = Array.from({length: GRID + 4}, (_, i) => clamp(2 * (i - 3) / (GRID - 3) - 1, -1, 1));
+function splineAxis(x) {
+  let span = 3;
+  while (span < GRID - 1 && knots[span + 1] <= x) span++;
+  let values = [1];
+  const derivative = [0, 0, 0, 0];
+  for (let d = 1; d <= 3; d++) {
+    const next = Array(d + 1).fill(0);
+    for (let j = 0; j < d; j++) {
+      const hi = knots[span + 1 + j], lo = knots[span + 1 + j - d];
+      const scaled = values[j] / (hi - lo);
+      next[j] += (hi - x) * scaled;
+      next[j + 1] += (x - lo) * scaled;
+      if (d === 3) {
+        derivative[j] -= 3 * scaled;
+        derivative[j + 1] += 3 * scaled;
+      }
+    }
+    values = next;
+  }
+  return values.map((v, j) => ({index: span - 3 + j, value: v ** Math.SQRT2,
+    slope: Math.SQRT2 * v ** (Math.SQRT2 - 1) * derivative[j]}));
+}
 const stencil = (() => {
-  const knots = Array.from({length: GRID + 4}, (_, i) => clamp(2 * (i - 3) / (GRID - 3) - 1, -1, 1));
   const axis = Array.from(sites, (_, i) => {
     sites[i] = (knots[i + 1] + knots[i + 2] + knots[i + 3]) / 3;
-    const x = 2 * i / (GRID - 1) - 1;
-    let span = 3;
-    while (span < GRID - 1 && knots[span + 1] <= x) span++;
-    let values = [1];
-    const derivative = [0, 0, 0, 0];
-    for (let d = 1; d <= 3; d++) {
-      const next = Array(d + 1).fill(0);
-      for (let j = 0; j < d; j++) {
-        const hi = knots[span + 1 + j], lo = knots[span + 1 + j - d];
-        const scaled = values[j] / (hi - lo);
-        next[j] += (hi - x) * scaled;
-        next[j + 1] += (x - lo) * scaled;
-        if (d === 3) {
-          derivative[j] -= 3 * scaled;
-          derivative[j + 1] += 3 * scaled;
-        }
-      }
-      values = next;
-    }
-    return values.map((v, j) => ({index: span - 3 + j, value: v ** Math.SQRT2,
-      slope: Math.SQRT2 * v ** (Math.SQRT2 - 1) * derivative[j]}));
+    return splineAxis(2 * i / (GRID - 1) - 1);
   });
   const indices = [], weights = [], dx = [], dy = [], end = [];
   for (const row of axis) for (const col of axis) {
@@ -483,13 +485,44 @@ function depositMass(rho, x, y, mass) {
   rho[k + GRID + 1] += mass * a * b;
 }
 
-function sampleField(field, x, y) {
-  const a = clamp((x + 1) * (GRID - 1) / 2, 0, GRID - 1);
-  const b = clamp((y + 1) * (GRID - 1) / 2, 0, GRID - 1);
-  const i = Math.min(GRID - 2, Math.floor(a)), j = Math.min(GRID - 2, Math.floor(b));
-  const k = j * GRID + i, fx = a - i, fy = b - j;
+function sampleField(field, x, y, n = GRID) {
+  const a = clamp((x + 1) * (n - 1) / 2, 0, n - 1);
+  const b = clamp((y + 1) * (n - 1) / 2, 0, n - 1);
+  const i = Math.min(n - 2, Math.floor(a)), j = Math.min(n - 2, Math.floor(b));
+  const k = j * n + i, fx = a - i, fy = b - j;
   return (1 - fy) * ((1 - fx) * field[k] + fx * field[k + 1]) +
-    fy * ((1 - fx) * field[k + GRID] + fx * field[k + GRID + 1]);
+    fy * ((1 - fx) * field[k + n] + fx * field[k + n + 1]);
+}
+
+// Force-only audit controls. The fixed clock and display stencil never changes.
+function forceLookup(method = "direct", samples) {
+  if (method === "direct") {
+    if (samples !== undefined) throw new RangeError("Direct force has no sample grid");
+    return {method, samples: null};
+  }
+  samples ??= GRID;
+  if (method !== "sampled" || !Number.isInteger(samples) || samples < 2 || samples > 512) {
+    throw new RangeError("Expected sampled force with 2 to 512 samples per axis");
+  }
+  if (samples === GRID) return {method, samples};
+  return {method, samples,
+    axis: Array.from({length: samples}, (_, i) => splineAxis(2 * i / (samples - 1) - 1)),
+    gx: new Float64Array(samples * samples), gy: new Float64Array(samples * samples)};
+}
+let activeForce = forceLookup();
+
+// Differentiate the normalized powered spline at one point with fixed weights.
+function forceGradient(t, col, row, gx, gy, k) {
+  let w = 0, wx = 0, wy = 0, f = 0, fx = 0, fy = 0;
+  for (const y of row) for (const x of col) {
+    const q = y.index * GRID + x.index;
+    const a = t.potential[q], b = a * t.depth[q];
+    const value = x.value * y.value, dx = x.slope * y.value, dy = x.value * y.slope;
+    w += a * value; wx += a * dx; wy += a * dy;
+    f += b * value; fx += b * dx; fy += b * dy;
+  }
+  gx[k] = (fx - (f / w) * wx) / (w * t.radius);
+  gy[k] = (fy - (f / w) * wy) / (w * t.radius);
 }
 
 class Timeline {
@@ -508,7 +541,7 @@ class Timeline {
 
   observe(u, dt, yearStep = 0) {
     const {ring: r, clouds: c, vacuum: v} = u;
-    const {rho, depth, rate, gx, gy} = this;
+    const {rho, depth} = this;
     const initial = !this.radius;
     let radius = 1e-12;
     for (let k = 0; k < r.radii.length; k++) radius = Math.max(radius, r.radii[k]);
@@ -544,6 +577,11 @@ class Timeline {
       phi[k] = 1 + Math.log1p(rho[k]); // reuse for rational spline weights
     }
     depth.set(next);
+    this.project(yearStep);
+  }
+
+  project(yearStep = 0) {
+    const {depth, rate, gx, gy, radius, potential: phi} = this;
     const {indices, end, weights, dx, dy} = stencil;
     let total = 0, peak2 = 0, p = 0;
     for (let k = 0; k < CELLS; k++) {
@@ -569,12 +607,24 @@ class Timeline {
     return sampleField(this.rate, (b.x - r.x) / this.radius, (b.y - r.y) / this.radius);
   }
 
-  kick(c, r, dt) {
+  kick(c, r, dt, lookup = activeForce) {
+    const {samples, axis} = lookup;
+    const direct = lookup.method === "direct";
+    const gx = direct ? [] : lookup.gx || this.gx;
+    const gy = direct ? [] : lookup.gy || this.gy;
+    if (axis) {
+      let k = 0;
+      for (const row of axis) for (const col of axis) forceGradient(this, col, row, gx, gy, k++);
+    }
     let mx = 0, my = 0, mass = 0;
     for (let i = 0; i < c.n; i++) {
       const x = (c.x[i] - r.x) / this.radius, y = (c.y[i] - r.y) / this.radius;
       c.localTicks[i] = dt * PHYSICS_HZ * sampleField(this.rate, x, y);
-      const dx = dt * sampleField(this.gx, x, y), dy = dt * sampleField(this.gy, x, y);
+      if (direct) {
+        forceGradient(this, splineAxis(clamp(x, -1, 1)), splineAxis(clamp(y, -1, 1)), gx, gy, 0);
+      }
+      const dx = dt * (direct ? gx[0] : sampleField(gx, x, y, samples));
+      const dy = dt * (direct ? gy[0] : sampleField(gy, x, y, samples));
       c.vx[i] += dx; c.vy[i] += dy;
       mx += dx * c.mass[i]; my += dy * c.mass[i]; mass += c.mass[i];
     }
@@ -2119,6 +2169,14 @@ class EntropyPool {
 
 const canvas = document.querySelector("#space");
 const launchParams = new URLSearchParams(location.search);
+if (launchParams.has("force") || launchParams.has("forceSamples")) {
+  try {
+    activeForce = forceLookup(launchParams.get("force") ?? "sampled",
+      launchParams.has("forceSamples") ? Number(launchParams.get("forceSamples")) : undefined);
+  } catch (error) {
+    console.warn("Keeping the default force lookup", error);
+  }
+}
 const preview = launchParams.get("preview") === "cosmology";
 const ctx = canvas.getContext("2d", {alpha: false});
 const worldX = SCREEN_WIDTH / 2, worldY = SCREEN_HEIGHT / 2;

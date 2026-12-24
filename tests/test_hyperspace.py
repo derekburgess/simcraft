@@ -101,6 +101,69 @@ class SplineTests(unittest.TestCase):
 
 
 class ProjectionTests(unittest.TestCase):
+    def test_manufactured_powered_slope_persists_under_refinement(self):
+        errors = []
+        for n in (19, 35, 67, 131):
+            model = Projection(n, n)
+            model.weights = np.ones((n, n))
+            x, y = model.points
+            value, dx, dy = model._coupled_basis().field(model.sites[0])
+            core = (abs(x) <= .5) & (abs(y) <= .5)
+            errors.append(np.max(abs(value-x)[core]))
+            self.assertAlmostEqual(dx[n//2, n//2], .9321418893, places=9)
+            self.assertAlmostEqual(dy[n//2, n//2], 0.)
+            if n == 19:
+                self.assertAlmostEqual(dx[core].max(), 1.05745, places=5)
+        self.assertLess(errors[-1], errors[0]/7)
+
+    def test_rotating_affine_reference_on_translated_charts(self):
+        from types import SimpleNamespace
+        from sim.hyperspace.force import ForceLookup
+        from tools.force_affine import corrected
+
+        m = Projection(19, 19)
+        m.radius = 7.
+        m.alpha = math.sqrt(2)
+        sx, sy = m.sites
+        direct = ForceLookup('direct')
+        x, y = np.array([0., .23, -.87]), np.array([0., -.51, .14])
+        for weights in (np.ones_like(sx), np.exp(sx-.7*sy+sx*sy)):
+            m.weights = weights
+            for angle in (0., .5, math.pi/2, 2.1):
+                a, b = math.cos(angle), math.sin(angle)
+                for cx, cy in [(0., 0.), (21., -17.)]:
+                    # A fixed world-space plane on a translated and scaled chart.
+                    depth = .1 + a*(cx + m.radius*sx) + b*(cy + m.radius*sy)
+                    t = SimpleNamespace(model=m, depth=depth, ring=SimpleNamespace(center=(cx, cy)))
+                    actual = direct.evaluate(t, cx + m.radius*x, cy + m.radius*y)
+                    h = 1e-6
+                    def value(u, v):
+                        return m.grid.stencil(u, v).value(depth, weights, m.alpha)
+                    finite = np.array([value(x+h, y)-value(x-h, y),
+                                       value(x, y+h)-value(x, y-h)]) / (2*h*m.radius)
+                    np.testing.assert_allclose(actual, finite, atol=2e-8, rtol=0)
+                    # Exact differentiation of this spline still misses the target.
+                    self.assertGreater(np.linalg.norm(np.array(actual)[:, 0] - [a, b]), .02)
+                    for u, v in zip(x, y):
+                        basis = m.grid.stencil(u, v).basis(weights, m.alpha)
+                        _, fit = corrected(basis, m.sites, depth, u, v, 2/16)
+                        np.testing.assert_allclose(np.array(fit[1:])/m.radius, [a, b], atol=1e-12)
+
+    def test_corrected_fit_derivative_and_clamped_rank_loss(self):
+        from tools.force_affine import corrected
+
+        m = Projection(19, 19)
+        q = np.sin(m.sites[0] + 2*m.sites[1])
+        def fit(x, y):
+            basis = m.grid.stencil(x, y).basis(np.exp(q), math.sqrt(2))
+            return corrected(basis, m.sites, q, x, y, 2/16)[1]
+        x, y, h = .43, -.19, 1e-6
+        finite = [(fit(x+h, y)[0]-fit(x-h, y)[0])/(2*h),
+                  (fit(x, y+h)[0]-fit(x, y-h)[0])/(2*h)]
+        np.testing.assert_allclose(fit(x, y)[1:], finite, atol=1e-8)
+        self.assertIsNone(fit(1., y))
+        self.assertIsNone(fit(-1., 1.))
+
     def test_cached_basis_matches_general_derivatives_after_mass_changes(self):
         model = Projection(19, 19)
         u = physics.Universe(physics.Barrier((0, 0), (200, 200), 240))
