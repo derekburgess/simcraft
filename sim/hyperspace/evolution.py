@@ -213,8 +213,11 @@ class Experiment:
         self.rng = random.Random(seed)
         self.elapsed = 0.
         self.records = []
+        self._active_state = None
 
     def attach(self, state):
+        """Start a run on this state, invalidating any previous attachment."""
+        self._active_state = None
         self.records.clear()
         self.elapsed = 0.
         state.experiment = self
@@ -223,11 +226,12 @@ class Experiment:
             self.accounting.reset()
         for u in state.universes:
             u.timeline = Timeline(self, u, self.parameters)
+        self._active_state = state
 
     def step(self, state, ticker, dt):
         from sim.sim import _step_multiverse
-        if state.experiment is not self:
-            raise ValueError('Attach this experiment to the state before stepping')
+        if state.experiment is not self or self._active_state is not state:
+            raise ValueError('Cannot step a stale or unattached state. Use the active state or call attach() to reset.')
         old = list(state.universes)
         if not math.isfinite(dt) or dt <= 0:
             raise ValueError('Expected positive finite dt')

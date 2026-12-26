@@ -1,3 +1,4 @@
+from copy import deepcopy
 import random
 import unittest
 from unittest.mock import patch
@@ -87,6 +88,61 @@ class AccountingTests(unittest.TestCase):
         self.assertEqual(self.ledger.tick, 0)
         run.step(self.s, [], DT)
         self.assertGreater(t.events.count, 0)
+        self.assertEqual(self.ledger.tick, 1)
+
+    def test_stale_state_rejected_by_both_step_paths(self):
+        for entry in ('experiment', 'multiverse'):
+            with self.subTest(entry=entry):
+                stale, active = physics.SimulationState(), physics.SimulationState()
+                for state in (stale, active):
+                    u = universe()
+                    u.clouds.spawn(0, 0, 5)
+                    state.universes.append(u)
+                run = Experiment(accounting=self.ledger, clock=lambda d, *_: np.ones_like(d))
+                run.attach(stale)
+                run.attach(active)
+                records = deepcopy(run.records)
+                previous = self.ledger.snapshot(previous=True)
+                step = run.step if entry == 'experiment' else step_multiverse
+                with self.assertRaisesRegex(ValueError, 'active state'):
+                    step(stale, [], DT)
+
+                self.assertEqual(run.elapsed, 0)
+                self.assertEqual(run.records, records)
+                self.assertEqual(self.ledger.tick, 0)
+                self.assertEqual(self.ledger.elapsed, 0)
+                self.assertIsNone(self.ledger.snapshot())
+                self.assertEqual(self.ledger.snapshot(previous=True), previous)
+                for state in (stale, active):
+                    u = state.universes[0]
+                    self.assertIsNone(u.budget)
+                    self.assertEqual(u.timeline.time, 0)
+                    self.assertFalse(u.timeline.age.any())
+                    self.assertEqual(u.clouds.tau[0], 0)
+
+                step(active, [], DT)
+                self.assertEqual(run.elapsed, DT)
+                self.assertEqual(active.universes[0].timeline.time, DT)
+                self.assertEqual(active.universes[0].clouds.tau[0], DT)
+                self.assertEqual(self.ledger.tick, 1)
+                self.assertFalse(self.ledger.snapshot()['breached'])
+
+    def test_same_state_can_be_reattached(self):
+        self.c.spawn(0, 0, 5)
+        run = Experiment(accounting=self.ledger)
+        run.attach(self.s)
+        run.step(self.s, [], DT)
+        first = self.ledger.snapshot()
+        run.attach(self.s)
+        self.assertEqual(run.elapsed, 0)
+        self.assertEqual(self.u.timeline.time, 0)
+        self.assertEqual(run.records, [self.u.timeline.record])
+        self.assertEqual(self.ledger.tick, 0)
+        self.assertIsNone(self.ledger.snapshot())
+        self.assertEqual(self.ledger.snapshot(previous=True), first)
+        step_multiverse(self.s, [], DT)
+        self.assertEqual(run.elapsed, DT)
+        self.assertEqual(self.u.timeline.time, DT)
         self.assertEqual(self.ledger.tick, 1)
 
     def test_direct_multiverse_uses_attached_experiment(self):
