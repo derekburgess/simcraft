@@ -42,6 +42,8 @@ def benchmark(model, u, repeats):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    from sim import resources
+    resources.options(parser)
     parser.add_argument('--resolution', type=int, default=19, help='controls per axis')
     parser.add_argument('--samples', type=int, default=81, help='display samples per axis')
     parser.add_argument('--force-method', choices=['sampled', 'direct'],

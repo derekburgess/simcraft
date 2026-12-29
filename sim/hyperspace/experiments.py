@@ -5,6 +5,7 @@ from time import perf_counter
 
 import numpy as np
 
+from sim.resources import CapacityStop, policy_from
 from .evolution import Experiment, Parameters
 
 
@@ -24,7 +25,7 @@ def configure_backend(name):
 
 
 def setup(args, preset, seed):
-    return Experiment(preset, flags=args.features.split(',') if args.features else None,
+    return Experiment(preset, policy=policy_from(args), flags=args.features.split(',') if args.features else None,
                       n=args.resolution, grading=args.grading, mode=args.mode, seed=seed,
                       parameters=Parameters(alpha=args.alpha if args.alpha is not None else 2**.5,
                                             sensitivity=args.sensitivity, gravity=args.coupling,
@@ -76,8 +77,17 @@ def population(args, backend):
                     data.update(stars=sum(int(u.clouds.IS_STAR.sum()) for u in state.universes),
                                 dimensions=[distribution(u) for u in state.universes],
                                 clustering=[float(u.timeline.model.density.std()) for u in state.universes])
+            except CapacityStop:
+                pass
             except (FloatingPointError, OverflowError) as exc:
                 data['divergence'] = str(exc)
+            data['resources'] = run.summary()
+            data['final_mass'] = state.total_mass()
+            data['completed_ticks'] = run.ticks
+            if not run.stop_reason:
+                data['resources']['status'] = ('diverged' if data['divergence'] else
+                                               'complete' if run.ticks == args.steps else 'extinct')
+            data['status'] = data['resources']['status']
             exposure = sum(r['elapsed'] for r in run.records)
             holes = sum(len(r['holes']) for r in run.records)
             data.update(seconds=perf_counter()-start, elapsed=run.elapsed, universes=run.records,

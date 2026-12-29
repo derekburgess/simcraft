@@ -88,19 +88,22 @@ def forces_gpu(x, y, gm):
 
 # ── numpy brute-force (exact; also the reference the others are tested against) ────────────
 def forces_brute(x, y, gm):
-    dx = x[None, :] - x[:, None]
-    dy = y[None, :] - y[:, None]
-    d2 = dx * dx + dy * dy + BARNES_HUT_SOFTENING ** 2
-    inv = 1.0 / np.sqrt(d2)
-    # The i==j term is dx=dy=0 so its directional contribution is exactly zero — no masking needed.
-    f = (MOLECULAR_CLOUD_GRAVITY_CONSTANT * gm[:, None] * gm[None, :]) / d2
-    fx = np.sum(dx * inv * f, axis=1)
-    fy = np.sum(dy * inv * f, axis=1)
+    fx, fy = np.empty(len(x)), np.empty(len(x))
+    for start in range(0, len(x), 128):
+        block = slice(start, start+128)
+        dx = x[None, :] - x[block, None]
+        dy = y[None, :] - y[block, None]
+        d2 = dx * dx + dy * dy + BARNES_HUT_SOFTENING ** 2
+        inv = 1.0 / np.sqrt(d2)
+        # The i==j term is dx=dy=0 so its directional contribution is exactly zero — no masking needed.
+        f = (MOLECULAR_CLOUD_GRAVITY_CONSTANT * gm[block, None] * gm[None, :]) / d2
+        fx[block] = np.sum(dx * inv * f, axis=1)
+        fy[block] = np.sum(dy * inv * f, axis=1)
     return fx, fy
 
 
 # ── Cython Barnes-Hut ──────────────────────────────────────────────────────────────────────
-def forces_barnes_hut(x, y, gm):
+def forces_barnes_hut(x, y, gm, *, stats=None):
     n = len(x)
     fx = np.zeros(n)
     fy = np.zeros(n)
@@ -110,6 +113,8 @@ def forces_barnes_hut(x, y, gm):
         MOLECULAR_CLOUD_GRAVITY_CONSTANT, BARNES_HUT_SOFTENING ** 2,
         BARNES_HUT_THETA, BARNES_HUT_MAX_DEPTH)
     if not ok:  # tree overflow (pathological input) — fall back to the exact sum
+        if stats is not None:
+            stats['exact_fallbacks'] += 1
         return forces_brute(x, y, gm)
     return fx, fy
 
@@ -120,20 +125,23 @@ def forces_local(x, y, gm):
     neighborhood (cell = SPATIAL_HASH_CELL_SIZE), unsoftened, with a <1px exclusion."""
     cx = np.floor(x / SPATIAL_HASH_CELL_SIZE).astype(np.int64)
     cy = np.floor(y / SPATIAL_HASH_CELL_SIZE).astype(np.int64)
-    near = (np.abs(cx[None, :] - cx[:, None]) <= 1) & (np.abs(cy[None, :] - cy[:, None]) <= 1)
-    dx = x[None, :] - x[:, None]
-    dy = y[None, :] - y[:, None]
-    d2 = dx * dx + dy * dy
-    valid = near & (d2 >= 1.0)
-    d2s = np.where(valid, d2, 1.0)
-    inv = 1.0 / np.sqrt(d2s)
-    f = np.where(valid, (MOLECULAR_CLOUD_GRAVITY_CONSTANT * gm[:, None] * gm[None, :]) / d2s, 0.0)
-    fx = np.sum(dx * inv * f, axis=1)
-    fy = np.sum(dy * inv * f, axis=1)
+    fx, fy = np.empty(len(x)), np.empty(len(x))
+    for start in range(0, len(x), 128):
+        block = slice(start, start+128)
+        near = (np.abs(cx[None, :] - cx[block, None]) <= 1) & (np.abs(cy[None, :] - cy[block, None]) <= 1)
+        dx = x[None, :] - x[block, None]
+        dy = y[None, :] - y[block, None]
+        d2 = dx * dx + dy * dy
+        valid = near & (d2 >= 1.0)
+        d2s = np.where(valid, d2, 1.0)
+        inv = 1.0 / np.sqrt(d2s)
+        f = np.where(valid, (MOLECULAR_CLOUD_GRAVITY_CONSTANT * gm[block, None] * gm[None, :]) / d2s, 0.0)
+        fx[block] = np.sum(dx * inv * f, axis=1)
+        fy[block] = np.sum(dy * inv * f, axis=1)
     return fx, fy
 
 
-def cloud_forces(x, y, mass, is_star):
+def cloud_forces(x, y, mass, is_star, *, stats=None):
     """Backend dispatch. Returns (ax, ay) acceleration arrays for v += a*dt.
 
     Backends sum pairwise F = G*gm_i*gm_j/d^2 (gravitational "charge" gm, tiered by
@@ -149,9 +157,17 @@ def cloud_forces(x, y, mass, is_star):
         fx, fy = forces_gpu(x, y, gm)
     elif BARNES_HUT_ENABLED:
         if _fastphysics is not None and hasattr(_fastphysics, 'bh_forces'):
-            fx, fy = forces_barnes_hut(x, y, gm)
+            fx, fy = forces_barnes_hut(x, y, gm, stats=stats)
         else:
             fx, fy = forces_brute(x, y, gm)  # same long-range physics, exact
     else:
         fx, fy = forces_local(x, y, gm)
     return fx / mass, fy / mass
+
+
+def backend_name():
+    if GPU_GRAVITY_ENABLED and _ti_state['ok']:
+        return 'taichi'
+    if not BARNES_HUT_ENABLED:
+        return 'local'
+    return 'tree' if hasattr(_fastphysics, 'bh_forces') else 'numpy'

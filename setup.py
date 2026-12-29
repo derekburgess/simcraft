@@ -3,6 +3,13 @@ from os import path
 
 from Cython.Build import cythonize  # build requirement, declared in pyproject.toml
 import numpy
+import sys
+import os
+import sysconfig
+
+# Cython's prange also builds as a serial loop without OpenMP.
+compiler = os.environ.get("CC") or sysconfig.get_config_var("CC") or ""
+omp = ["-fopenmp"] if sys.platform.startswith("linux") and "gcc" in compiler else []
 
 here = path.abspath(path.dirname(__file__))
 
@@ -27,7 +34,7 @@ setup(
     # installed package silently fell back to the pure-Python collision loops — the
     # single biggest frame cost at multiverse scale.
     ext_modules=cythonize(
-        [Extension("sim.fastphysics", ["sim/fastphysics.pyx"],
+        [Extension("sim.fastphysics", ["sim/fastphysics.pyx"], extra_compile_args=omp, extra_link_args=omp,
                    include_dirs=[numpy.get_include()])],
         compiler_directives={"language_level": "3"},
     ),

@@ -231,5 +231,7 @@ class Ledger:
                                           kinetic='partial: no heat, radiation or field energy',
                                           intrinsic='unavailable: gameplay spin lacks consistent units',
                                           potential='unavailable: no shared potential for all force laws'))
+        if experiment is not None:
+            self._latest['resources'] = dict(experiment.summary(), completed_ticks=self.tick)
         if failed and self.strict:
             raise ArithmeticError(f"Mass balance failed at tick {self.tick}: {', '.join(reasons)}")

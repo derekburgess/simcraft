@@ -7,6 +7,7 @@ import random
 
 import numpy as np
 
+from sim import resources
 from .geometry import Projection
 from .force import ForceLookup
 from .temporal import (PAIR_RULES, check_duration, interpolate,
@@ -92,7 +93,7 @@ class Timeline:
         self.events = RowEvents(experiment.n, experiment.period) if 'async' in self.flags else None
         self.record = dict(id=len(experiment.records), parent=None, descendants=0,
                            birth=experiment.elapsed, parameters=asdict(parameters),
-                           holes=[], transitions=0, elapsed=0., universe_time=0., alive=True)
+                           resources=resources.counters(), holes=[], transitions=0, elapsed=0., universe_time=0., alive=True)
         if parent:
             self.record.update(parent=parent.record['id'], parent_age=parent.age.mean(),
                                site_age=float(parent.at(parent.age, *site)))
@@ -193,7 +194,8 @@ class Experiment:
     def __init__(self, preset='local', *, flags=None, n=19, grading=1., mode='sqrt2',
                  parameters=Parameters(), seed=None, sigma=.03, clock=local_rate, period=1/30,
                  force_method=None, force_samples=None, interaction_rule='arithmetic',
-                 accounting=None):
+                 accounting=None, policy=None):
+        self.policy = policy or resources.Policy()
         self.accounting = accounting
         if interaction_rule not in PAIR_RULES:
             raise ValueError(f'Unknown interaction rule: {interaction_rule}')
@@ -218,6 +220,9 @@ class Experiment:
     def attach(self, state):
         """Start a run on this state, invalidating any previous attachment."""
         self._active_state = None
+        self.ticks = self.peak_rows = 0
+        self.stop_reason = None
+        self.pacing = None
         self.records.clear()
         self.elapsed = 0.
         state.experiment = self
@@ -225,7 +230,10 @@ class Experiment:
         if self.accounting is not None:
             self.accounting.reset()
         for u in state.universes:
+            u.clouds.staging = resources.STAGING if self.policy.bounded else None
             u.timeline = Timeline(self, u, self.parameters)
+            resources.metrics(u)['peak_rows'] = u.clouds.n
+        self.peak_rows = sum(u.clouds.n for u in state.universes)
         self._active_state = state
 
     def step(self, state, ticker, dt):
@@ -235,7 +243,29 @@ class Experiment:
         old = list(state.universes)
         if not math.isfinite(dt) or dt <= 0:
             raise ValueError('Expected positive finite dt')
-        _step_multiverse(state, ticker, dt, experiment=self)
+        if self.stop_reason:
+            raise resources.CapacityStop(self.stop_reason)
+        checkpoint = None
+        try:
+            if self.policy.bounded:
+                if len(old) > self.policy.universes:
+                    raise resources.CapacityStop('Initial universe limit exceeded')
+                checkpoint = resources.Checkpoint(state, self)
+            _step_multiverse(state, ticker, dt, experiment=self)
+        except resources.CapacityStop as exc:
+            if self.accounting:
+                self.accounting.abort()
+            if checkpoint:
+                checkpoint.restore(state, self)
+            self.stop_reason = str(exc)
+            raise
+        self.ticks += 1
         for u in old:
             if u.timeline and u not in state.universes:
                 u.timeline.record['alive'] = False
+
+    def summary(self):
+        data = resources.summary(self, self._active_state.universes)
+        if self.pacing is not None:
+            data['pacing'] = self.pacing.report.copy()
+        return data

@@ -23,7 +23,7 @@ from sim.vacuum import Vacuum
 from sim.entities import BlackHole, NeutronStar, Magnetar, WhiteDwarf, push_pulse_clouds
 from sim.rng import EntropyPool
 from sim import gravity
-from sim import merge_candidates
+from sim import merge_candidates, resources
 
 try:
     from sim import fastphysics as _fastphysics  # compiled hot loops (build: python setup_fastphysics.py build_ext --inplace)
@@ -254,10 +254,19 @@ def update_entities(universe, delta_time):
     giant_rows = np.nonzero(clouds.GIANT > 0.0)[0]
     if len(giant_rows):
         clouds.size[giant_rows] = -1e9
+    incoming_mass = float(clouds.M.sum()) if universe.timeline else 0.
     handle_collisions(universe)
     _triggered_mergers(universe)
     budget = universe.budget
-    clouds.refresh(budget)
+    stats = resources.metrics(universe)
+    policy = universe.timeline.run.policy if universe.timeline else None
+    bounded = policy and policy.bounded
+    if stats is not None:
+        stats['stars_born'] += int(np.count_nonzero((clouds.M >= PROTOSTAR_THRESHOLD) & ~clouds.IS_STAR))
+        stats['clipped_mass'] += max(0., incoming_mass-float(clouds.M.sum()))
+        stats['clipped_mass'] += float(np.maximum(0, clouds.M - MOLECULAR_CLOUD_MAX_MASS).sum())
+        stats['hole_limit_ticks'] += int(len(universe.black_holes) >= policy.holes)
+    clouds.refresh(budget, stats)
 
     # The old scalar loop rolled `random.random()` per cloud per frame. Restructured into
     # three candidate passes with the same per-cloud Bernoulli statistics: heavy stars stay
@@ -265,7 +274,7 @@ def update_entities(universe, delta_time):
     # the every-eligible-cloud emission roll become single vectorized draws whose HITS take
     # the branchy path. Only the draw stream changes — statistics, not physics.
     to_remove = np.zeros(clouds.n, dtype=bool)
-    spawns = []  # (x, y, mass, elem_index, vx, vy) — batch-applied via spawn_batch
+    spawns = resources.Burst() if bounded else []  # (x, y, mass, elem_index, vx, vy) — batch-applied via spawn_batch
     n = clouds.n
     mass = clouds.mass
     elem = clouds.elem
@@ -277,18 +286,28 @@ def update_entities(universe, delta_time):
 
     # ── Heavy stars: collapse or supernova (scalar, row order — cap fills sequentially) ──
     a_entered = np.zeros(n, dtype=bool)
-    for k in np.nonzero(mass[:n] > BLACK_HOLE_THRESHOLD)[0]:
-        if len(universe.black_holes) >= BLACK_HOLE_MAX_COUNT:
+    heavy = np.flatnonzero(mass[:n] > BLACK_HOLE_THRESHOLD)
+    # Only the clock conversion is independent. Keep the random draws and
+    # all capacity checks in encounter order.
+    if heavy.size:
+        ratio = mass[heavy] / BLACK_HOLE_THRESHOLD
+        collapses = BLACK_HOLE_CHANCE * universe.local.collapse * ratio ** COLLAPSE_MASS_EXPONENT
+        novas = MOLECULAR_CLOUD_DEFAULT_STATE_CHANCE * ratio ** SUPERNOVA_LIFETIME_MASS_EXPONENT
+        if timeline:
+            elapsed = local_dt[heavy]
+            collapses = probability(collapses, elapsed)
+            novas = probability(novas, elapsed)
+    for index, k in enumerate(heavy):
+        if not bounded and len(universe.black_holes) >= BLACK_HOLE_MAX_COUNT:
+            if stats is not None:
+                stats['skipped_candidates'] += 1
             continue  # cap full: this cloud falls through to the emission pass, as the old elif chain did
         a_entered[k] = True
         # Fate is a steep function of mass: the heaviest stars collapse soonest.
-        mass_ratio = mass[k] / BLACK_HOLE_THRESHOLD
-        collapse = BLACK_HOLE_CHANCE * universe.local.collapse * mass_ratio ** COLLAPSE_MASS_EXPONENT
-        nova = MOLECULAR_CLOUD_DEFAULT_STATE_CHANCE * mass_ratio ** SUPERNOVA_LIFETIME_MASS_EXPONENT
-        if timeline:
-            collapse = probability(collapse, local_dt[k])
-            nova = probability(nova, local_dt[k])
+        collapse, nova = collapses[index], novas[index]
         if random.random() < collapse:
+            if bounded:
+                resources.reserve_body(universe)
             # A civilization can ride its star up here: a medium-tier host can merge past the
             # violent-death threshold, and its end deserves a ticker line like the quiet one.
             if clouds.has_civ[k]:
@@ -308,6 +327,10 @@ def update_entities(universe, delta_time):
                     universe.neutron_stars.append(remnant)
                     universe.event_log.append(f"CORE COLLAPSE — {star_class_name(mass[k], elem[k])} collapses; a pulsar is born")
             else:
+                if bounded and len(universe.black_holes) >= policy.holes:
+                    raise resources.CapacityStop('Black-hole ceiling at core collapse')
+                if stats is not None:
+                    stats['holes_born'] += 1
                 remnant = BlackHole(clouds.x[k], clouds.y[k], mass[k])
                 universe.black_holes.append(remnant)
                 if universe.timeline:
@@ -318,6 +341,8 @@ def update_entities(universe, delta_time):
                 budget.event('core_collapse', rows(clouds, k), body(remnant))
             to_remove[k] = True
         elif random.random() < nova:
+            if stats is not None:
+                stats['supernovae'] += 1
             # Core-collapse supernova: the star resets to a light gas cloud and ejects
             # material whose composition reflects the universe's chemical age.
             ejecta_count = SUPERNOVA_EJECTA_COUNT_BASE + int((mass[k] - BLACK_HOLE_THRESHOLD) * SUPERNOVA_EJECTA_COUNT_PER_MASS)
@@ -396,6 +421,8 @@ def update_entities(universe, delta_time):
             spawns.append((ex, ey, emass, child_elem,
                            math.cos(offset_angle) * offset_dist * 0.4,
                            math.sin(offset_angle) * offset_dist * 0.4))
+        if bounded:
+            resources.reserve_body(universe)
         wd = WhiteDwarf(clouds.x[k], clouds.y[k], mass[k] * WHITE_DWARF_MASS_FRACTION)
         wd.vx, wd.vy = clouds.vx[k], clouds.vy[k]
         universe.white_dwarfs.append(wd)
@@ -436,6 +463,7 @@ def update_entities(universe, delta_time):
             emission = probability(emission, local_dt[c_idx])
         c_idx = c_idx[np.random.random(len(c_idx)) < emission]
     emission_start = len(spawns)
+    emitted_mass = 0.
     for k in c_idx:
         emit_mass = random.uniform(MOLECULAR_CLOUD_EMISSION_MASS_MIN, MOLECULAR_CLOUD_EMISSION_MASS_MAX)
         offset_angle = random.uniform(0, 2 * math.pi)
@@ -446,6 +474,10 @@ def update_entities(universe, delta_time):
                        clouds.vx[k] + math.cos(offset_angle) * MOLECULAR_CLOUD_EMISSION_VELOCITY,
                        clouds.vy[k] + math.sin(offset_angle) * MOLECULAR_CLOUD_EMISSION_VELOCITY))
         clouds.emission_count[k] += 1
+        emitted_mass += emit_mass
+    if stats is not None:
+        stats['emissions'] = stats.get('emissions', 0) + len(c_idx)
+        stats['emitted_mass'] = stats.get('emitted_mass', 0.) + emitted_mass
 
     if budget and len(spawns) > emission_start:
         budget.event('emission', after=ejecta(spawns, emission_start))
@@ -455,12 +487,17 @@ def update_entities(universe, delta_time):
 
     # Hard cap on clouds per universe: bounds per-frame physics + rendering cost. Trim the
     # lowest-mass clouds when over the cap (rows end up mass-sorted, as the old list.sort did).
-    if clouds.n > MOLECULAR_CLOUD_MAX_PER_UNIVERSE:
+    if stats is not None:
+        stats['peak_rows'] = max(stats['peak_rows'], clouds.n)
+    if not bounded and clouds.n > MOLECULAR_CLOUD_MAX_PER_UNIVERSE:
         order = np.argsort(-clouds.M, kind='stable')[:MOLECULAR_CLOUD_MAX_PER_UNIVERSE]
-        if budget:
+        if budget or stats is not None:
             drop = np.ones(clouds.n, dtype=bool)
             drop[order] = False
-            budget.event('local_trim', before=rows(clouds, drop))
+            if stats is not None:
+                stats['local_trim'] += float(clouds.M[drop].sum())
+            if budget:
+                budget.event('local_trim', before=rows(clouds, drop))
         clouds.select(order)
 
 
@@ -517,7 +554,18 @@ def _update_bh_pulses(universe, ring, delta_time):
     clouds = universe.clouds
     pulses_to_remove = []
     speed = NEUTRON_STAR_RIPPLE_SPEED * BLACK_HOLE_PULSE_SPEED_MULTIPLIER
-    for i, pulse in enumerate(universe.black_hole_pulses):
+    bh_ew = NEUTRON_STAR_RIPPLE_EFFECT_WIDTH * 3
+    budgets = None
+    pulses = universe.black_hole_pulses
+    if clouds.n >= 2048 and len(pulses) >= 8 and hasattr(_fastphysics, 'merger_cloud_batch'):
+        waves = np.array([(x, y, radius + speed * delta_time,
+                           NEUTRON_STAR_PULSE_STRENGTH * 3 * (mass / BLACK_HOLE_PULSE_MASS_SCALE
+                                                             * BLACK_HOLE_PULSE_ENTITY_FACTOR), mass)
+                          for x, y, radius, mass in pulses], dtype=float)
+        budgets = _fastphysics.merger_cloud_batch(
+            clouds.X, clouds.Y, clouds.VX, clouds.VY, clouds.SHOCK, waves, bh_ew,
+            delta_time, SHOCK_DURATION)
+    for i, pulse in enumerate(pulses):
         if not isinstance(pulse, _MergerPulse):
             pulse = universe.black_hole_pulses[i] = _MergerPulse(pulse, ring)
         x, y, radius, consumed_mass = pulse
@@ -527,9 +575,10 @@ def _update_bh_pulses(universe, ring, delta_time):
         energy_budget = consumed_mass
         mass_scale = consumed_mass / BLACK_HOLE_PULSE_MASS_SCALE
         entity_mass_scale = mass_scale * BLACK_HOLE_PULSE_ENTITY_FACTOR
-        bh_ew = NEUTRON_STAR_RIPPLE_EFFECT_WIDTH * 3
 
-        if clouds.n and energy_budget > 0:
+        if budgets is not None:
+            energy_budget = float(budgets[i])
+        elif clouds.n and energy_budget > 0:
             energy_budget = push_pulse_clouds(
                 clouds, x, y, new_radius, bh_ew, NEUTRON_STAR_PULSE_STRENGTH * 3 * entity_mass_scale,
                 1.5, delta_time, energy_budget)
@@ -622,6 +671,9 @@ def step(universe, ring, delta_time, *, clocks_advanced=False, preobserved=False
 
     The multiverse driver owns experiment time, accounting and cross-world clocks.
     """
+    stats = resources.metrics(universe)
+    policy = universe.timeline.run.policy if universe.timeline else None
+    bounded = policy and policy.bounded
     if not clocks_advanced:
         if universe.timeline is not None and not preobserved:
             raise ValueError('Use Experiment.step or explicitly supply preobserved=True')
@@ -641,7 +693,7 @@ def step(universe, ring, delta_time, *, clocks_advanced=False, preobserved=False
     # Force is linear in G, so this universe's local gravity dial scales the summed output —
     # no backend needs to know about it.
     if clouds.n >= 2:
-        fx, fy = gravity.cloud_forces(clouds.X, clouds.Y, clouds.M, clouds.IS_STAR)
+        fx, fy = gravity.cloud_forces(clouds.X, clouds.Y, clouds.M, clouds.IS_STAR, stats=stats)
         if budget:
             before = inventory(universe)
         clouds.VX += fx * (universe.local.g * delta_time)
@@ -656,6 +708,8 @@ def step(universe, ring, delta_time, *, clocks_advanced=False, preobserved=False
         if budget:
             budget.impulse('geometry', inventory(universe) - before)
     update_entities(universe, delta_time)
+    if bounded:
+        resources.check_stage(universe)
 
     if budget:
         before = inventory(universe)
@@ -686,7 +740,7 @@ def step(universe, ring, delta_time, *, clocks_advanced=False, preobserved=False
     stream_moves = []
     ns_to_remove = set()
     bh_to_remove = set()
-    spawns = []
+    spawns = resources.Burst() if bounded else []
 
     for black_hole in universe.black_holes:
         if black_hole in bh_to_remove:
@@ -704,7 +758,8 @@ def step(universe, ring, delta_time, *, clocks_advanced=False, preobserved=False
         # It only rips once (while it has a child); if that child later dies, it can rip again.
         rip_mass = BLACK_HOLE_RIP_MASS_FACTOR * BLACK_HOLE_MAX_MASS
         if black_hole.child_universe is None and black_hole.mass >= rip_mass:
-            universe.pending_rip_bhs.append(black_hole)
+            if not bounded or black_hole not in universe.pending_rip_bhs:
+                universe.pending_rip_bhs.append(black_hole)
         if black_hole.mass <= BLACK_HOLE_DECAY_THRESHOLD:
             bh_to_remove.add(black_hole)
             universe.event_log.append("BLACK HOLE EVAPORATED — Hawking radiation wins in the end")
@@ -793,6 +848,8 @@ def step(universe, ring, delta_time, *, clocks_advanced=False, preobserved=False
             # already below the NS decay threshold, the NS pass quietly dissipates it into
             # cold clouds next frame — no duplicated ejecta path here.)
             ns_to_remove.add(magnetar)
+            if bounded:
+                resources.reserve_body(universe)
             settled = NeutronStar(magnetar.x, magnetar.y, magnetar.mass)
             settled.vx, settled.vy = magnetar.vx, magnetar.vy
             universe.neutron_stars.append(settled)
@@ -848,6 +905,8 @@ def step(universe, ring, delta_time, *, clocks_advanced=False, preobserved=False
                          ejecta(spawns, len(spawns) - TYPE_IA_EJECTA_COUNT))
         universe.black_hole_pulses.append([cx, cy, 0, wd_a.mass + wd_b.mass])
         universe.metallicity = min(1.0, universe.metallicity + METALLICITY_PER_TYPE_IA)
+        if stats is not None:
+            stats['supernovae'] += 1
         universe.event_log.append("SUPERNOVA (TYPE IA) — white dwarfs detonate, forging iron")
 
     for ns_a, ns_b in ns_pairs:
@@ -870,18 +929,25 @@ def step(universe, ring, delta_time, *, clocks_advanced=False, preobserved=False
         universe.metallicity = min(1.0, universe.metallicity + METALLICITY_PER_KILONOVA)
         # The remnant depends on the combined mass (the GW170817 lesson): light pairs
         # leave a hypermassive magnetar, heavy pairs collapse straight to a black hole
-        # — unless the hole cap is full, in which case the merger leaves a magnetar
-        # too (the same cap the core-collapse path obeys; without this check kilonova
-        # remnants would quietly break BLACK_HOLE_MAX_COUNT's "hard cap" promise).
+        # except for legacy redirection at the historical five-hole limit.
         rem_vx = (ns_a.mass * ns_a.vx + ns_b.mass * ns_b.vx) / combined_mass
         rem_vy = (ns_a.mass * ns_a.vy + ns_b.mass * ns_b.vy) / combined_mass
-        if (combined_mass < KILONOVA_MAGNETAR_REMNANT_MAX
-                or len(universe.black_holes) >= BLACK_HOLE_MAX_COUNT):
+        redirect = not bounded and len(universe.black_holes) >= BLACK_HOLE_MAX_COUNT
+        if bounded:
+            resources.reserve_body(universe)
+        if combined_mass < KILONOVA_MAGNETAR_REMNANT_MAX or redirect:
+            if stats is not None and combined_mass >= KILONOVA_MAGNETAR_REMNANT_MAX:
+                stats['redirected_kilonovae'] += 1
             remnant = Magnetar(cx, cy, combined_mass)
             remnant.vx, remnant.vy = rem_vx, rem_vy
             universe.magnetars.append(remnant)
             universe.event_log.append("KILONOVA — neutron stars merge; gold forged, magnetar left")
         else:
+            if bounded and len(universe.black_holes)-len(bh_to_remove) >= policy.holes:
+                raise resources.CapacityStop('Black-hole ceiling at kilonova')
+            if stats is not None:
+                stats['holes_born'] += 1
+                stats['clipped_mass'] += max(0., float(combined_mass - BLACK_HOLE_MAX_MASS))
             new_bh = BlackHole(cx, cy, combined_mass)
             new_bh.vx, new_bh.vy = rem_vx, rem_vy
             universe.black_holes.append(new_bh)
@@ -1040,6 +1106,7 @@ def _rip_universe(source, center, birth_site=None):
     cx, cy = center
     ring = Barrier(center, (BARRIER_INITIAL_SIZE, BARRIER_INITIAL_SIZE), BARRIER_POINT_COUNT)
     new_u = Universe(ring)
+    new_u.clouds.staging = source.clouds.staging
     # The child is built from the parent's matter, so it inherits the parent's chemical age —
     # and the parent's physics, with a small mutation (see LocalPhysics: heredity + variation).
     new_u.metallicity = source.metallicity
@@ -1082,11 +1149,25 @@ def process_universe_spawns(state):
         ripping = src.pending_rip_bhs
         src.pending_rip_bhs = []
         for bh in ripping:
+            if src.timeline and src.timeline.run.policy.bounded and bh not in src.black_holes:
+                continue
             if bh.child_universe is not None:
                 continue
-            if len(state.universes) >= UNIVERSE_MAX_COUNT:
+            policy = src.timeline.run.policy if src.timeline else None
+            stats = resources.metrics(src)
+            if len(state.universes) >= (policy.universes if policy and policy.bounded else UNIVERSE_MAX_COUNT):
+                if stats is not None:
+                    stats['blocked_births'] += 1
+                if policy and policy.bounded:
+                    src.pending_rip_bhs.append(bh)
+                    continue
                 break
+            if stats is not None:
+                stats['children'] += 1
             child = _rip_universe(src, _find_spawn_center(state, new_radius, src, bh), (bh.x, bh.y))
+            if stats is not None:
+                stats['bound_hits'] += sum(getattr(child.local, k) in (UNIVERSE_DIAL_MIN, UNIVERSE_DIAL_MAX)
+                                           for k in ('g', 'fusion', 'collapse'))
             if src.timeline:
                 src.timeline.spawn(child, (bh.x, bh.y))
             bh.child_universe = child
@@ -1257,6 +1338,8 @@ def enforce_total_cloud_cap(state):
     for u in state.universes:
         n0 = u.clouds.n
         keep = keep_flat[pos:pos + n0]
+        if u.timeline:
+            resources.metrics(u)['global_trim'] += float(u.clouds.M[~keep].sum())
         if u.budget and not keep.all():
             u.budget.event('global_trim', before=rows(u.clouds, ~keep))
         u.clouds.keep(keep)

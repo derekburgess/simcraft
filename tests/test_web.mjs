@@ -1,4 +1,5 @@
 // Run with node --test tests/test_web.mjs. Exercise the actual standalone scripts.
+import * as cohort from "../tools/shock_cohorts.mjs";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {test} from "node:test";
@@ -10,19 +11,189 @@ for (const file of ["index.html", "deploy.html"]) {
   const core = source.slice(0, source.indexOf("const canvas ="));
   const sim = runInNewContext(core + `
     ({forceLookup, universe, body, mergerWaves, advanceVacuum, translate, processRips, reap, serialize,
-      collide, preset, byFlux, inheritedWell, nucleate, initialWorlds, stepUniverse, Math, dt: 1 / PHYSICS_HZ})
+      waveBounds, cloudWave, swept, localChance, Clouds, collide, preset, byFlux, inheritedWell, nucleate, initialWorlds, stepUniverse, Math, dt: 1 / PHYSICS_HZ})
   `, {navigator: {hardwareConcurrency: 4}, TextEncoder});
   const {dt} = sim;
 
+  test(file + " — bounded pulse blocks preserve order, budget and row motion", () => {
+    const {waveBounds, cloudWave, swept} = sim;
+    const a = sim.universe(0,0).clouds;
+    for (let i=0; i<2051; i++) a.add(i < 1024 ? 300 : 10, 0, 1, 0);
+    for (const x of [0, 290]) {
+      const b = structuredClone(a);
+      const args = [x,0,10,5,600,1.5,dt,.15];
+      const remaining = cloudWave(a, ...args, waveBounds(a));
+      assert.equal(remaining, cloudWave(b, ...args));
+      assert.deepEqual([...a.vx], [...b.vx]);
+      assert.deepEqual([...a.shock], [...b.shock]);
+      a.x.reverse();
+    }
+    assert.ok(swept(100, 0, 12000, 0, 1, dt));
+    assert.ok(!swept(100, 2, 12000, 0, 1, dt));
+  });
+
+  test(file + " — isolated shock groups match per-row budget debits", () => {
+    const g = {count: 3, x: 10, y: 0, mass: 1, element: 0, used: 0, age: 0, localTicks: 1,
+      shock: 0, vx: 0, vy: 0};
+    const groups = [g, {...g, count: 2, x: 0, y: 9}, g];
+    const wave = {x: 0, y: 0, radius: 10, width: 5, strength: 600, exponent: 1.5, duration: 1.5};
+    const c = sim.universe(0,0).clouds;
+    for (const row of groups) for (let i=0; i<row.count; i++) c.add(row.x,row.y,1,0);
+    const reference = sim.cloudWave(c,0,0,10,5,600,1.5,dt,.43);
+    const result = cohort.pulse(groups, wave, dt, .43);
+    assert.equal(result.energy, reference);
+    const unpack = key => result.groups.flatMap(r => Array(r.count).fill(r[key]));
+    for (const key of ["vx","vy","shock"]) assert.deepEqual(unpack(key), [...c[key].slice(0,c.n)]);
+    assert.deepEqual(cohort.domains(result.groups), {ambient: 64, shock: 15});
+    assert.equal(cohort.domains(cohort.decay(result.groups, 1.5)).shock, 0);
+    const {parents,births} = cohort.emit([{...g, localTicks: 0},g], () => .25, sim.localChance,
+      {minimum: 1, count: 10, chance: 1, minMass: 1, maxMass: 4, spread: 14, speed: .6});
+    assert.equal(births.length, 3);
+    assert.equal(parents[0].used, 0);
+    assert.equal(parents[1].used, 1);
+    const survivors = cohort.explicitMergers([{...g, shock: 1, used: 4}, {...g, count: 1}], sim, 0, 1);
+    assert.equal(survivors.n, 2);
+    assert.equal(survivors.emissions[0], 4);
+    assert.equal(survivors.mass[0], 3);
+  });
+
   // Keep configuration and seeded randomness isolated from other page tests.
-  function experiment(options = "accounting=strict") {
+  function experiment(options = "accounting=strict", cores = 4) {
     return runInNewContext(core + `
+      let nextRender;
       configurePhysics(params);
       Math.random = () => .5;
       ({universe, body, advanceLifetimes, interactionDuration, collide, ledger,
-        stepWorlds, processRips, getAccounting, serialize, Math, initialWorlds})
-    `, {navigator: {hardwareConcurrency: 4}, TextEncoder, params: new URLSearchParams(options)});
+        stepWorlds, processRips, getAccounting, serialize, Math, initialWorlds, enforceLimits,
+        resourceReport, resetResources, drawDue, randomState: () => randomState,
+        evolveClouds, forceDraws: fn => { physicalRandom = fn; }})
+    `, {navigator: {hardwareConcurrency: cores}, TextEncoder, params: new URLSearchParams(options)});
   }
+
+  test(file + " — resource settings reject impossible limits and ignore hardware in bounded modes", () => {
+    for (const invalid of ["resources=oops", "limitHoles=7", "resources=resolved&limitLocal=NaN",
+      "resources=compact&limitTotal=4", "resources=compact&limitHoles=0"]) assert.throws(() => experiment(invalid));
+    function replay(mode, cores, draw) {
+      const x = experiment("resources=" + mode + "&seed=1337&accounting=strict", cores);
+      let worlds = x.initialWorlds(new URLSearchParams("preview=cosmology"));
+      for (let i = 0; i < 4; i++) {
+        if (draw) x.drawDue(i*33, 33);
+        worlds = x.stepWorlds(worlds, dt, 1);
+      }
+      assert.equal(x.resourceReport(worlds).policy.universes, 8);
+      assert.equal(x.getAccounting().resources.completed_ticks, 4);
+      return [Buffer.from(x.serialize(worlds)), x.randomState(), ...worlds.map(u => Array.from(u.timeline.years)),
+        ...worlds.map(u => Array.from(u.clouds.tau.subarray(0, u.clouds.n)))];
+    }
+    assert.deepEqual(replay("resolved", 2, false), replay("compact", 64, true));
+  });
+
+  test(file + " — overflow restores random draws, bodies, clocks and accounting", () => {
+    for (const mode of ["resolved", "compact"]) {
+      const x = experiment("resources=" + mode + "&limitLocal=1&seed=19&accounting=strict");
+      const u = x.universe(0, 0);
+      u.ring.radii.fill(100);
+      x.stepWorlds([u], dt, 3);
+      u.dwarfs.push(x.body("dwarf", 0, 0, 15), x.body("dwarf", 1, 0, 15));
+      function state() {
+        return [x.randomState(), Buffer.from(x.serialize([u])), JSON.stringify(x.getAccounting()),
+          Array.from(u.timeline.years), u.timeline.elapsed, u.dwarfs.map(d => [d.age, d.tau, d.removed])];
+      }
+      const before = state();
+      for (let i = 0; i < 2; i++) {
+        assert.throws(() => x.stepWorlds([u], dt, 3), /Cloud capacity/);
+        assert.deepEqual(state(), before);
+        assert.equal(u.budget, null);
+        assert.equal(x.ledger.active.size, 0);
+        assert.equal(x.resourceReport([u]).capacity_stops, 1);
+      }
+      x.resetResources();
+      x.ledger.reset();
+      x.stepWorlds([], dt);
+      assert.equal(x.resourceReport([]).completed_ticks, 1);
+    }
+  });
+
+  test(file + " — compaction preserves mass, momentum, position and lifetime", () => {
+    const x = experiment("resources=compact&seed=9&limitLocal=1&accounting=strict");
+    const u = x.universe(0, 0), c = u.clouds;
+    c.add(19, 0, 2, 0, 0, .3);
+    c.add(21, 0, 3, 0, 0, -.1);
+    c.tau.set([1, 1.01]);
+    assert.throws(() => x.enforceLimits([u]), /Cloud capacity/);
+    c.emissions.fill(10);
+    for (const key of ["star", "shock", "giant", "element", "civ"]) {
+      c[key][0] = 1;
+      assert.throws(() => x.enforceLimits([u]), /Cloud capacity/);
+      c[key][0] = 0;
+    }
+    x.ledger.begin([u]);
+    x.enforceLimits([u]);
+    x.ledger.finish([u], dt);
+    assert.equal(c.n, 1);
+    assert.equal(c.mass[0], 5);
+    assert.equal(c.x[0], 20.2);
+    assert.ok(Math.abs(c.tau[0]-1.006) < 1e-12);
+    assert.ok(Math.abs(c.vy[0]-.06) < 1e-12);
+    assert.equal(u.stats.processed_mass, 5);
+    assert.ok(x.getAccounting().global_balance.causes.cloud_reduction.kinetic < 0);
+  });
+
+  test(file + " — global quotas, blocked births and staged capacity", () => {
+    const x = experiment("resources=compact&limitLocal=8&limitTotal=9&limitUniverses=2&seed=14");
+    const worlds = [x.universe(0, 0), x.universe(500, 0)];
+    for (const [i, u] of worlds.entries()) {
+      for (let j = 0; j < (i ? 4 : 8); j++) u.clouds.add(i*500, 0, 2, 0);
+      u.clouds.emissions.fill(10);
+    }
+    x.enforceLimits(worlds);
+    assert.deepEqual(worlds.map(u => u.clouds.n), [6, 3]);
+    const a = worlds[0], h = x.body("hole", 0, 0, 190);
+    a.holes.push(h);
+    a.ripping.push(h);
+    x.processRips(worlds);
+    assert.equal(a.ripping[0], h);
+    assert.equal(a.stats.blocked_births, 1);
+    assert.equal(h.rip, null);
+    worlds.pop();
+    x.processRips(worlds);
+    assert.equal(h.rip, worlds[1]);
+    assert.throws(() => a.clouds.reserve(32769), /staging/);
+  });
+
+  test(file + " — a rejected rip restores both endpoints, ledger and random state", () => {
+    const x = experiment("resources=resolved&limitLocal=1&limitTotal=3&seed=1&accounting=strict");
+    const u = x.universe(0, 0), worlds = [u], h = x.body("hole", 0, 0, 190);
+    u.ring.radii.fill(100);
+    u.holes.push(h);
+    u.ripping.push(h);
+    for (const p of [-80, -40, 40, 80]) u.clouds.add(p, 0, 2, 0);
+    u.clouds.emissions.fill(10);
+    const initial = Buffer.from(x.serialize(worlds)), random = x.randomState();
+    assert.throws(() => x.stepWorlds(worlds, dt), /total 4\/3/);
+    assert.equal(worlds.length, 1);
+    assert.equal(h.rip, null);
+    assert.equal(u.ripping[0], h);
+    assert.equal(u.budget, null);
+    assert.equal(x.ledger.active.size, 0);
+    assert.equal(x.randomState(), random);
+    assert.deepEqual(Buffer.from(x.serialize(worlds)), initial);
+  });
+
+  test(file + " — a sixth hole is allowed and an actual overflow stops", () => {
+    function collapse(limit, draws = [0, .99]) {
+      const x = experiment("resources=resolved&limitHoles=" + limit + "&seed=1");
+      const u = x.universe(0, 0);
+      for (let i = 0; i < 5; i++) u.holes.push(x.body("hole", 10*i, 0, 50));
+      u.clouds.add(80, 0, 48, 0);
+      x.forceDraws(() => draws.shift() ?? .5);
+      x.evolveClouds(u, dt);
+      return u;
+    }
+    assert.equal(collapse(6).holes.length, 6);
+    assert.equal(collapse(5, [.99, 0]).stats.supernovae, 1);
+    assert.throws(() => collapse(5), /Black-hole ceiling/);
+  });
 
   test(file + " — rejected observations leave grids, ages and budgets ready to retry", () => {
     function run(reject) {

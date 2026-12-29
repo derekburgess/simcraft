@@ -47,10 +47,11 @@ class CloudField:
     by doubling. Compaction (`keep`) preserves order, matching the list-filter semantics the
     object version had."""
 
-    __slots__ = ('n', 'cap', 'x', 'y', 'vx', 'vy', 'mass', 'tau', 'elem', 'emission_count',
+    __slots__ = ('staging', 'n', 'cap', 'x', 'y', 'vx', 'vy', 'mass', 'tau', 'elem', 'emission_count',
                  'is_star', 'has_civ', 'size', 'shock', 'giant', 'offsets', 'sprites', 'sprite_keys')
 
     def __init__(self, cap=256):
+        self.staging = None
         self.n = 0
         self.cap = cap
         self.x = np.zeros(cap)
@@ -112,6 +113,9 @@ class CloudField:
 
     def _ensure(self, extra):
         need = self.n + extra
+        if self.staging is not None and need > self.staging:
+            from sim.resources import CapacityStop
+            raise CapacityStop('Cloud staging exhausted')
         if need <= self.cap:
             return
         new_cap = self.cap
@@ -221,7 +225,7 @@ class CloudField:
         return max(MOLECULAR_CLOUD_MIN_SIZE,
                    MOLECULAR_CLOUD_START_SIZE - int((mass - MOLECULAR_CLOUD_START_MASS) * MOLECULAR_CLOUD_GROWTH_RATE))
 
-    def refresh(self, budget=None):
+    def refresh(self, budget=None, stats=None):
         """Vectorized twin of the old MolecularCloud.update(): clamp mass, apply the one-time
         protostar mass boost on threshold crossing, derive is_star and visual/collision size."""
         n = self.n
@@ -245,7 +249,10 @@ class CloudField:
                              PROTOSTAR_PRISTINE_MASS_BOOST, PROTOSTAR_ENRICHED_MASS_BOOST)
             if budget:
                 before = rows(self, newly)
-            mass[newly] = np.minimum(mass[newly] + boost[newly], MOLECULAR_CLOUD_MAX_MASS)
+            boosted = mass[newly] + boost[newly]
+            if stats is not None:
+                stats['clipped_mass'] += float(np.maximum(0, boosted - MOLECULAR_CLOUD_MAX_MASS).sum())
+            mass[newly] = np.minimum(boosted, MOLECULAR_CLOUD_MAX_MASS)
             if budget:
                 budget.event('protostar_net_boost', before, rows(self, newly))
         self.is_star[:n] = mass >= PROTOSTAR_THRESHOLD
@@ -273,13 +280,13 @@ class CloudField:
         for name in ('x', 'y', 'vx', 'vy', 'mass', 'tau', 'elem', 'emission_count', 'is_star', 'has_civ', 'size', 'shock', 'giant'):
             arr = getattr(self, name)
             arr[:m] = arr[:n][idx]
-        self.offsets[:m] = self.offsets[:n][idx]
-        self.sprite_keys[:m] = self.sprite_keys[:n][idx]  # fancy index copies — no aliasing
+        self.offsets[:m] = self.offsets[:n].take(idx, axis=0)
+        self.sprite_keys[:m] = self.sprite_keys[:n].take(idx, axis=0)  # fancy index copies — no aliasing
         self.sprite_keys[m:n] = -1
         # Snapshot before reordering: an in-place `sprites[new] = sprites[old]` loop corrupts
         # entries when idx is unsorted (mass-sort trims, rip shuffles) — old slots get
         # overwritten before they're read, desyncing sprites from their keys.
-        self.sprites[:m] = [self.sprites[old_k] for old_k in idx]
+        self.sprites[:m] = [self.sprites[old_k] for old_k in idx.tolist()]
         for k in range(m, n):
             self.sprites[k] = None
         self.n = m

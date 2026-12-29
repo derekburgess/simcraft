@@ -18,6 +18,7 @@
 """
 
 import numpy as np
+from cython.parallel cimport prange, threadid
 from libc.math cimport sqrt, floor, pow, hypot
 from libc.stdlib cimport rand, RAND_MAX
 
@@ -204,7 +205,11 @@ cpdef bint bh_forces(double[::1] x, double[::1] y, double[::1] gm,
     cdef int[::1] job_body = np.zeros(n + 8, dtype=np.int32)
     cdef int[::1] job_node = np.zeros(n + 8, dtype=np.int32)
     cdef int[::1] job_com = np.zeros(n + 8, dtype=np.int32)
-    cdef int[::1] tstack = np.zeros(cap_nodes + 8, dtype=np.int32)
+    # At most three pending siblings per level, plus the current node.
+    cdef int workers = 4 if n >= 2048 else 1
+    cdef Py_ssize_t stride = 3 * min(max(0, max_depth), cap_nodes) + 4
+    cdef int[::1] stacks = np.empty(workers * stride, dtype=np.int32)
+    cdef int* tstack
 
     cdef Py_ssize_t i
     cdef int node_count, node, b, ob, q, ch, sp, jsp, do_com
@@ -307,7 +312,9 @@ cpdef bint bh_forces(double[::1] x, double[::1] y, double[::1] gm,
 
         # ── traverse ──
         if ok:
-            for i in range(n):
+            # Each receiver visits the same nodes in the same order.
+            for i in prange(n, num_threads=workers, use_threads_if=workers > 1, schedule='static'):
+                tstack = &stacks[threadid() * stride]
                 xi = x[i]
                 yi = y[i]
                 mi = gm[i]
@@ -315,9 +322,9 @@ cpdef bint bh_forces(double[::1] x, double[::1] y, double[::1] gm,
                 accy = 0.0
                 sp = 0
                 tstack[sp] = 0
-                sp += 1
+                sp = sp + 1
                 while sp > 0:
-                    sp -= 1
+                    sp = sp - 1
                     node = tstack[sp]
                     if internal[node] == 0:
                         b = first_body[node]
@@ -328,8 +335,8 @@ cpdef bint bh_forces(double[::1] x, double[::1] y, double[::1] gm,
                                 d2 = dx * dx + dy * dy + soft2
                                 inv = 1.0 / sqrt(d2)
                                 f = G * mi * gm[b] / d2
-                                accx += dx * inv * f
-                                accy += dy * inv * f
+                                accx = accx + dx * inv * f
+                                accy = accy + dy * inv * f
                             b = next_body[b]
                         continue
                     dx = ncx[node] - xi
@@ -340,14 +347,14 @@ cpdef bint bh_forces(double[::1] x, double[::1] y, double[::1] gm,
                         d2 = dist_sq + soft2
                         inv = 1.0 / sqrt(d2)
                         f = G * mi * nm[node] / d2
-                        accx += dx * inv * f
-                        accy += dy * inv * f
+                        accx = accx + dx * inv * f
+                        accy = accy + dy * inv * f
                     else:
                         for q in range(4):
                             ch = child[node * 4 + q]
                             if ch != -1:
                                 tstack[sp] = ch
-                                sp += 1
+                                sp = sp + 1
                 fx[i] = accx
                 fy[i] = accy
 
@@ -513,6 +520,10 @@ cpdef void black_hole_captures(double[::1] x, double[::1] y,
             dy = hole_y - y[i]
             mx = (vx[i] - hole_vx) * delta_time
             my = (vy[i] - hole_vy) * delta_time
+            # Reject paths entirely outside the capture square before
+            # projecting onto the segment. Keep exact tangencies for the test.
+            if abs(dx) - abs(mx) > capture_radius or abs(dy) - abs(my) > capture_radius:
+                continue
             move2 = mx * mx + my * my
             if move2 > 0.:
                 t = (dx * mx + dy * my) / move2
@@ -528,18 +539,44 @@ cpdef void black_hole_captures(double[::1] x, double[::1] y,
                 captured[i] = 1
 
 
-cpdef double pulse_cloud_kicks(double[::1] x, double[::1] y, double[::1] vx,
-                               double[::1] vy, double[::1] shock,
-                               double origin_x, double origin_y, double radius,
-                               double width, double strength, double exponent,
-                               double delta_time, double shock_duration, double budget):
+cdef struct WaveHit:
+    Py_ssize_t row
+    double dvx, dvy
+
+
+# Bounds cover consecutive canonical rows, so walking intersecting leaves
+# never changes which hit exhausts the budget. Only positions matter here.
+DEF WAVE_BLOCK = 128
+
+cdef inline bint _outside(double* box, double x, double y, double inner2,
+                          double outer2) noexcept nogil:
+    cdef double dx = max(0., box[0]-x, x-box[1])
+    cdef double dy = max(0., box[2]-y, y-box[3])
+    if dx*dx + dy*dy > outer2:
+        return True
+    dx = max(abs(box[0]-x), abs(box[1]-x))
+    dy = max(abs(box[2]-y), abs(box[3]-y))
+    return dx*dx + dy*dy < inner2
+
+
+cdef double _wave(double[::1] x, double[::1] y, double[::1] vx, double[::1] vy,
+                  double[::1] shock, double origin_x, double origin_y, double radius,
+                  double width, double strength, double exponent, double delta_time,
+                  double shock_duration, double budget, WaveHit* hits, Py_ssize_t* count,
+                  double* boxes) noexcept nogil:
     """Push clouds in the wave band. A merger spends its energy in cloud row order."""
     cdef Py_ssize_t i
     cdef double inner = max(0., radius - width)
     cdef double outer = radius + width
     cdef double dx, dy, d2, distance, ripple, kick, spent = 0.
-    with nogil:
-        for i in range(x.shape[0]):
+    cdef Py_ssize_t start
+    if budget <= 0.:
+        return budget
+    for start in range(0, x.shape[0], WAVE_BLOCK):
+        if boxes != NULL and _outside(boxes+4*(start//WAVE_BLOCK), origin_x, origin_y,
+                                      inner*inner, outer*outer):
+            continue
+        for i in range(start, min(start+WAVE_BLOCK, x.shape[0])):
             dx = x[i] - origin_x
             dy = y[i] - origin_y
             d2 = dx * dx + dy * dy
@@ -550,14 +587,80 @@ cpdef double pulse_cloud_kicks(double[::1] x, double[::1] y, double[::1] vx,
             if ripple >= width:
                 continue
             kick = strength * (1. - ripple / width) / pow(ripple + 1., exponent) * delta_time
-            vx[i] += dx / distance * kick
-            vy[i] += dy / distance * kick
-            shock[i] = shock_duration
+            if hits == NULL:
+                vx[i] += dx / distance * kick
+                vy[i] += dy / distance * kick
+                shock[i] = shock_duration
+            else:
+                hits[count[0]].row = i
+                hits[count[0]].dvx = dx / distance * kick
+                hits[count[0]].dvy = dy / distance * kick
+                count[0] += 1
             # The last cloud receives the full kick even if that exhausts the budget.
             spent += kick * 0.01
             if spent >= budget:
-                break
+                return budget - spent
     return budget - spent
+
+
+cpdef double pulse_cloud_kicks(double[::1] x, double[::1] y, double[::1] vx,
+                               double[::1] vy, double[::1] shock,
+                               double origin_x, double origin_y, double radius,
+                               double width, double strength, double exponent,
+                               double delta_time, double shock_duration, double budget):
+    with nogil:
+        return _wave(x, y, vx, vy, shock, origin_x, origin_y, radius, width,
+                     strength, exponent, delta_time, shock_duration, budget, NULL, NULL, NULL)
+
+
+def merger_cloud_batch(double[::1] x, double[::1] y, double[::1] vx, double[::1] vy,
+                       double[::1] shock, double[:, ::1] waves, double width,
+                       double delta_time, double shock_duration):
+    """Each wave reads only positions. Record kicks privately, then apply in
+    wave order so overlapping fronts give exactly the same velocity sums."""
+    cdef Py_ssize_t n = x.shape[0], m = waves.shape[0]
+    cdef Py_ssize_t start, j, i, end, row
+    cdef Py_ssize_t counts[8]
+    cdef double[::1] budgets = np.empty(m)
+    cdef WaveHit* hit
+    if waves.shape[1] != 5 or min(y.shape[0], vx.shape[0], vy.shape[0], shock.shape[0]) < n:
+        raise ValueError("Invalid wave or cloud arrays")
+    # Eight fronts at a time bounds scratch space independently of pulse count.
+    cdef unsigned char[::1] scratch = np.empty((8 * max(1, n), sizeof(WaveHit)), dtype=np.uint8).ravel()
+    cdef WaveHit* hits = <WaveHit*>&scratch[0]
+    # Geometry is immutable for this call. Discard all bounds on return,
+    # before any capture, streaming, drift or row reordering can occur.
+    cdef Py_ssize_t blocks = (n + WAVE_BLOCK-1)//WAVE_BLOCK
+    cdef double[::1] boxes = np.empty(max(1, 4*blocks))
+    cdef double* box
+    with nogil:
+        for j in range(blocks):
+            start = j*WAVE_BLOCK
+            box = &boxes[j*4]
+            box[0] = box[1] = x[start]
+            box[2] = box[3] = y[start]
+            for i in range(start+1, min(n, start+WAVE_BLOCK)):
+                box[0] = min(box[0], x[i])
+                box[1] = max(box[1], x[i])
+                box[2] = min(box[2], y[i])
+                box[3] = max(box[3], y[i])
+        start = 0
+        while start < m:
+            end = min(start + 8, m)
+            for j in prange(start, end, num_threads=4, schedule='dynamic'):
+                counts[j-start] = 0
+                budgets[j] = _wave(x, y, vx, vy, shock, waves[j,0], waves[j,1], waves[j,2],
+                                   width, waves[j,3], 1.5, delta_time, shock_duration,
+                                   waves[j,4], hits + (j-start)*n, &counts[j-start], &boxes[0])
+            for j in range(end-start):
+                for i in range(counts[j]):
+                    hit = &hits[j*n + i]
+                    row = hit.row
+                    vx[row] += hit.dvx
+                    vy[row] += hit.dvy
+                    shock[row] = shock_duration
+            start = end
+    return np.asarray(budgets)
 
 
 cpdef bint merger_wall(double[::1] radii, double[::1] cos_a, double[::1] sin_a,
@@ -588,3 +691,38 @@ cpdef bint merger_wall(double[::1] radii, double[::1] cos_a, double[::1] sin_a,
             for i in range(radii.shape[0]):
                 velocity[i] += uniform
     return finished
+
+
+def nearby_trials(const Py_ssize_t[::1] trials, const double[::1] x, const double[::1] y,
+                  Py_ssize_t n, double reach, const Py_ssize_t[::1] shocked=None):
+    """Filter sampled pair indices in canonical order, before any clock draws.
+
+    Positions stay fixed throughout a merge pass. The caller supplies a bound
+    on all current and possible post-merge sizes, never a stale survivor size.
+    """
+    cdef Py_ssize_t[::1] src = np.empty(trials.shape[0], dtype=np.intp)
+    cdef Py_ssize_t[::1] dst = np.empty(trials.shape[0], dtype=np.intp)
+    cdef Py_ssize_t k, h, a, b, i, j, m = 2*n-1, used = 0
+    cdef bint triangular = shocked is not None
+    cdef Py_ssize_t limit = n*(n-1)//2 if triangular else n*n
+    if n < 1 or x.shape[0] != y.shape[0] or (triangular and shocked.shape[0] != n):
+        raise ValueError("Invalid trial domain")
+    with nogil:
+        for k in range(trials.shape[0]):
+            h = trials[k]
+            if h < 0 or h >= limit:
+                raise ValueError("Invalid pair")
+            if triangular:
+                a = <Py_ssize_t>((m - sqrt(m*m - 8*h)) * .5)
+                b = h - a*(m-a)//2 + a+1
+                if a < 0 or a >= n or b < 0 or b >= n:
+                    raise ValueError("Invalid triangular index")
+                i, j = shocked[a], shocked[b]
+            else:
+                i, j = h//n, h%n
+            if i < 0 or j < 0 or i >= x.shape[0] or j >= x.shape[0]:
+                raise ValueError("Invalid cloud index")
+            if abs(x[i]-x[j]) <= reach and abs(y[i]-y[j]) <= reach:
+                src[used], dst[used] = i, j
+                used += 1
+    return np.asarray(src[:used]), np.asarray(dst[:used])

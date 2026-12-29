@@ -58,6 +58,30 @@ Run `python -m pip install .` then `simcraft`. From the repository root, `python
 
 For development, activate the environment you use to run `simcraft` and install with `python -m pip install -e .` from the repository root. The command will then load Python edits from this checkout on restart. After changing `sim/fastphysics.pyx`, rebuild the compiled extension with `python setup_fastphysics.py build_ext --inplace`.
 
+### Resource modes
+
+Plain `simcraft` runs physics in a separate process so the window can respond
+while a tick is still running. Space pauses or resumes physics. R resets the run.
+Use `simcraft --no-worker` to compare with the single-process loop. Both
+offline pages also use a worker by default. Add `?worker=0` to run inline. The interactive page also
+supports Space and R. A responsive display can show an older state.
+See [shock measurements, worker tests and limits](SHOCKS.md).
+
+Plain `simcraft` and both offline pages keep legacy physics. The renderer can drop
+to 30 redraws/s under load. Physics retains its fixed step. Slow machines may
+advance fewer simulated seconds per wall second.
+
+For a short comparison without cloud trimming, try
+`simcraft --resources resolved --limit-local 8192` or append
+`?resources=resolved&limitLocal=8192` to either page. A capacity stop preserves
+the last complete tick. Relaunch with higher limits to run longer. The experimental
+`compact` mode only combines compatible gas. Its 800-row default **stops on the
+first ordinary tick** because newly created clouds still have emission opportunities.
+The 32,000-row, 128-hole configuration is a stress test. Those limits control
+when the run stops or tries to combine gas. They do not keep frame time steady.
+Use plain `simcraft` for interactive play.
+See [resource settings and measured tradeoffs](PERFORMANCE.md) before choosing a budget.
+
 ### Browser simulation
 
 Open [web/index.html](web/index.html) for the interactive simulation. Press **T** or select **Clocks** to toggle the grids and clocks. [web/deploy.html](web/deploy.html) always shows the grids behind the entities and has no overlays or controls. Both files work offline.

@@ -8,6 +8,7 @@ from .diagnostics import CYAN, GOLD, TEXT, MUTED, Probes
 
 class Overlay:
     def __init__(self):
+        self.pause = None
         self.visible = False
         self.probes = Probes()
         self.target = None
@@ -22,6 +23,8 @@ class Overlay:
             t.years += t.dt * year_rate
 
     def handle(self, event):
+        if event.type == pygame.KEYDOWN and event.key == pygame.K_SPACE and self.pause:
+            self.pause()
         if event.type == pygame.KEYDOWN and event.key == pygame.K_t:
             self.visible = not self.visible
         if self.visible and event.type == pygame.MOUSEBUTTONDOWN and event.button in (1, 3):

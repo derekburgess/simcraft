@@ -4,6 +4,7 @@ from collections import deque
 import numpy as np
 import pygame
 
+from sim.resources import CapacityStop
 from .geometry import MODES
 from .temporal import interpolate
 
@@ -167,7 +168,11 @@ def view(state, model, mode, alpha, hz, gain, run, dt):
                 elif event.key == pygame.K_f:
                     field = (field + 1) % len(fields)
             if not paused:
-                run.step(state, ticker, dt)
+                try:
+                    run.step(state, ticker, dt)
+                except CapacityStop as error:
+                    paused = True
+                    pygame.display.set_caption(f'Paused: {error} — restart with higher limits')
             if not state.universes:
                 break
             index %= len(state.universes)

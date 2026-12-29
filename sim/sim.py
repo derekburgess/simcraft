@@ -9,7 +9,7 @@ from time import perf_counter
 import pygame
 
 from sim.config import *
-from sim import physics
+from sim import physics, resources
 from sim import render
 from sim.render import WorldRenderer, draw_stats, draw_ticker, draw_elements, draw_hotkeys, hotkeys_alpha
 from sim.rng import generate, MIN as RNG_MIN, MAX as RNG_MAX
@@ -146,7 +146,16 @@ def _step_multiverse(state, ticker, delta_time, *, experiment=None):
 
     # A sufficiently massive black hole opens a new universe (capped) outside the existing ones.
     physics.process_universe_spawns(state)
-    physics.enforce_total_cloud_cap(state)
+    if experiment:
+        worlds = state.universes
+        experiment.peak_rows = max(experiment.peak_rows, sum(u.clouds.n for u in worlds))
+        for u in worlds:
+            stats = resources.metrics(u)
+            stats['peak_rows'] = max(stats['peak_rows'], u.clouds.n)
+    if experiment and experiment.policy.bounded:
+        resources.enforce(worlds, experiment.policy)
+    else:
+        physics.enforce_total_cloud_cap(state)
 
     # Dark flow: the whole cluster drifts toward its mass-weighted centroid; then
     # keep universes from overlapping (larger shoves smaller aside).
@@ -178,7 +187,9 @@ def _step_multiverse(state, ticker, delta_time, *, experiment=None):
     ticker[:] = [e for e in ticker if e[1] < UI_TICKER_LIFETIME]
 
 
-def run_simulation(screen, state, experiment=None):
+def run_simulation(screen, state, experiment=None, *, worker=False):
+    from sim.display_worker import DisplayWorker, advance, reuse_sprites
+    owner = None
     try:
         from sim.hyperspace.evolution import Experiment
         from sim.hyperspace.overlay import Overlay
@@ -186,12 +197,17 @@ def run_simulation(screen, state, experiment=None):
             experiment = Experiment('coupled')
         overlay = Overlay()
         experiment.attach(state)
+        if worker:
+            try:
+                owner = DisplayWorker(state)
+                overlay.pause = owner.pause
+            except (OSError, RuntimeError) as exc:
+                print(f"Worker unavailable, running inline ({exc})")
         running = True
         clock = pygame.time.Clock()
         current_year = 0.0
         last_frame_time = pygame.time.get_ticks()
         tick_remainder = 0
-        physics_dt = 1.0 / PHYSICS_HZ
         heat_death_timer = 0.0
         zoom = 1.0
         view_center_x = SCREEN_WIDTH / 2.0
@@ -200,6 +216,12 @@ def run_simulation(screen, state, experiment=None):
         target_center_x = view_center_x
         target_center_y = view_center_y
         renderer = WorldRenderer()
+        pacing = experiment.pacing = resources.Pacing(TARGET_FPS)
+        title = pygame.display.get_caption()[0]
+        if experiment.policy.bounded:
+            p = experiment.policy
+            title = f'Simcraft | rows {p.local}/{p.total} worlds {p.universes} holes {p.holes}'
+        warning = None
         show_ticker = False  # start quiet; [L] brings the event log up
         show_barrier = True
         show_gravity_waves = True
@@ -248,38 +270,65 @@ def run_simulation(screen, state, experiment=None):
 
             rng_flash = max(0.0, rng_flash - 2.0 * delta_time)
 
+            due = (elapsed_ms * PHYSICS_HZ + tick_remainder) // 1000
+            computed = 0
+            started = perf_counter()
             ticks, tick_remainder = physics_ticks(elapsed_ms, tick_remainder)
             reset_reason = None
-            if reset_requested:
+            if owner:
+                if reset_requested:
+                    reset_reason = ("Manual reset", b'manual-reset')
+                packet = owner.poll(0 if reset_requested else due,
+                                    bool(experiment.stop_reason or reset_requested))
+                cost = 0.
+                if packet:
+                    new, ticker, computed, cost, current_year, automatic = packet
+                    reset_reason = reset_reason or automatic
+                    new.entropy_pool = state.entropy_pool
+                    reuse_sprites(state, new)
+                    state, experiment = new, new.experiment
+                    if overlay.target is not None:
+                        key = overlay.target.timeline.record['id']
+                        overlay.target = next((u for u in state.universes if u.timeline.record['id'] == key), None)
+                    if experiment.stop_reason:
+                        reason = f'Paused: {experiment.stop_reason}   R restart or relaunch with higher limits'
+                        warning = render._get_hotkeys_font().render(reason, True, (255, 216, 156), BACKGROUND_COLOR)
+                due = computed + owner.dropped
+            elif reset_requested:
                 reset_reason = ("Manual reset", b'manual-reset')
-            else:
+            elif not experiment.stop_reason:
                 for _ in ticks_within_frame(ticks):
-                    experiment.step(state, ticker, physics_dt)
-                    year_rate = min(MAX_YEAR_RATE, math.log(10) / COSMIC_DECADE_SECONDS * (current_year + 1000.0))
-                    current_year += physics_dt * year_rate
-                    overlay.advance_years(state, year_rate)
-                    if not state.universes or state.entity_count() == 0 or state.total_mass() <= 0:
-                        heat_death_timer += physics_dt
-                    else:
-                        heat_death_timer = 0.0
-
-                    if current_year >= MAX_SIMULATION_YEARS:
-                        reset_reason = ("Age limit reset", b'age-limit-reset')
-                    elif state.mean_metallicity() >= MAX_SIMULATION_METALLICITY:
-                        reset_reason = ("Metallicity limit reset", b'metallicity-limit-reset')
-                    elif heat_death_timer >= HEAT_DEATH_LINGER_DURATION:
-                        reset_reason = ("Reset", b'heat-death-reset')
+                    try:
+                        current_year, heat_death_timer, reset_reason = advance(
+                            state, ticker, current_year, heat_death_timer)
+                    except resources.CapacityStop as exc:
+                        reason = f'Paused: {exc}   R restart or relaunch with higher limits'
+                        print(reason)
+                        warning = render._get_hotkeys_font().render(reason, True, (255, 216, 156), BACKGROUND_COLOR)
+                        break
+                    computed += 1
                     if reset_reason:
                         break
 
+            if experiment.stop_reason or reset_reason:
+                due = computed
+            if not owner:
+                cost = perf_counter() - started
             state.entropy_pool.fold_frame(state, current_time, clock.get_rawtime())
             if reset_reason:
                 reason, fold_tag = reset_reason
                 print(f"{reason} at year {current_year}")
                 entropy_pool = state.entropy_pool
                 entropy_pool.fold(fold_tag)
-                state = physics.initialize_state()
-                experiment.attach(state)
+                if owner:
+                    owner.restart()
+                    overlay.target = None
+                    overlay.probes.history.clear()
+                else:
+                    state = physics.initialize_state()
+                    experiment.attach(state)
+                pacing = experiment.pacing = resources.Pacing(TARGET_FPS)
+                warning = None
                 state.entropy_pool = entropy_pool  # the pool remembers past universes
                 tick_remainder = 0
                 current_year = 0.0
@@ -288,6 +337,12 @@ def run_simulation(screen, state, experiment=None):
                 view_center_y = target_center_y = SCREEN_HEIGHT / 2.0
                 heat_death_timer = 0.0
 
+            hotkeys_age += delta_time
+            now = perf_counter()
+            if not pacing.due(now):
+                pacing.sample(elapsed_ms/1000, cost, computed, None, due-computed)
+                clock.tick(TARGET_FPS)
+                continue
             renderer.render(screen, state, zoom, view_center_x, view_center_y, show_barrier,
                             show_gravity_waves, overlay=overlay)
 
@@ -301,14 +356,13 @@ def run_simulation(screen, state, experiment=None):
 
             if show_ticker:
                 draw_ticker(screen, ticker)
-            draw_stats(screen, clock.get_fps(), current_year, len(state.universes),
+            draw_stats(screen, pacing.report.get("fps", clock.get_fps()), current_year, len(state.universes),
                        state.entity_count(), rng_number,
                        state.mean_metallicity(), rng_flash)
 
             # Help overlay: hotkeys + entity key (top right) and the element inventory row
             # (above the stats table) show and fade together.
             if show_hotkeys:
-                hotkeys_age += delta_time
                 alpha = hotkeys_alpha(hotkeys_age)
                 if alpha <= 0:
                     show_hotkeys = False
@@ -316,7 +370,24 @@ def run_simulation(screen, state, experiment=None):
                     draw_hotkeys(screen, alpha)
                     draw_elements(screen, state.present_elements(), alpha)
 
+            if owner and owner.paused:
+                screen.blit(render._get_hotkeys_font().render("Paused", True, (255, 216, 156)), (10, 10))
+            if warning is not None:
+                screen.blit(warning, (10, screen.get_height()//2))
             pygame.display.flip()
+            previous = pacing.report
+            pacing.sample(elapsed_ms/1000, cost, computed, perf_counter()-now, due-computed)
+            if pacing.report is not previous:
+                m = pacing.report
+                backend = owner.backend if owner else physics.gravity.backend_name()
+                detail = ''
+                if owner:
+                    detail = (f" | snapshot {(perf_counter()-owner.stamp)*1000:.0f} ms"
+                              f" transfer {owner.transfer*1000:.1f} ms ack {owner.latency*1000:.1f} ms")
+                pygame.display.set_caption(
+                    f"{title} | {experiment.policy.mode} {backend} | {m['ticks_s']:.1f} ticks/s "
+                    f"{m['speed']:.2f}x | physics {m['physics_ms']:.1f} ms draw {m['draw_ms']:.1f} ms "
+                    f"{m['fps']:.0f} fps | {m['discarded']} dropped{detail}")
             clock.tick(TARGET_FPS)
 
         print("Exited simulation")
@@ -333,10 +404,26 @@ def run_simulation(screen, state, experiment=None):
         print(f"Error occurred in simulation loop: {e}")
         traceback.print_exc()
     finally:
+        if owner:
+            owner.close()
         pygame.quit()
 
 
 def main(initial_state=None, experiment=None):
+    worker = False
+    if initial_state is None and experiment is None:
+        import argparse
+        from sim.hyperspace.evolution import Experiment
+        parser = argparse.ArgumentParser(description='Simcraft')
+        resources.options(parser)
+        parser.add_argument('--worker', action=argparse.BooleanOptionalAction, default=True,
+                            help='Run physics separately (default). Space pauses the worker.')
+        args = parser.parse_args()
+        worker = args.worker
+        try:
+            experiment = Experiment('coupled', policy=resources.policy_from(args))
+        except ValueError as exc:
+            parser.error(str(exc))
     pygame.init()
     pygame.display.set_caption("A long time ago in a universe far, far away...")
     # RESIZABLE puts the maximize button in the title bar. Rendering happens at the window's
@@ -348,7 +435,7 @@ def main(initial_state=None, experiment=None):
     state = initial_state if initial_state is not None else physics.initialize_state()
 
     print("Starting simulation")
-    run_simulation(screen, state, experiment)
+    run_simulation(screen, state, experiment, worker=worker)
 
 
 if __name__ == "__main__":
