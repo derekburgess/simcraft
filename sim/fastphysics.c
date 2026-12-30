@@ -11,7 +11,7 @@
             "-fopenmp"
         ],
         "include_dirs": [
-            "/tmp/pip-build-env-dbdwedj0/overlay/lib/python3.12/site-packages/numpy/_core/include"
+            "/tmp/pip-build-env-1dq90ov0/overlay/lib/python3.12/site-packages/numpy/_core/include"
         ],
         "name": "sim.fastphysics",
         "sources": [
@@ -1774,9 +1774,25 @@ struct __pyx_array_obj;
 struct __pyx_MemviewEnum_obj;
 struct __pyx_memoryview_obj;
 struct __pyx_memoryviewslice_obj;
+struct __pyx_t_3sim_11fastphysics_DiskKick;
 struct __pyx_t_3sim_11fastphysics_WaveHit;
 
-/* "sim/fastphysics.pyx":542
+/* "sim/fastphysics.pyx":453
+ * 
+ * 
+ * cdef struct DiskKick:             # <<<<<<<<<<<<<<
+ *     double ux, uy, magnitude, target, falloff
+ * 
+*/
+struct __pyx_t_3sim_11fastphysics_DiskKick {
+  double ux;
+  double uy;
+  double magnitude;
+  double target;
+  double falloff;
+};
+
+/* "sim/fastphysics.pyx":581
  * 
  * 
  * cdef struct WaveHit:             # <<<<<<<<<<<<<<
@@ -1789,7 +1805,7 @@ struct __pyx_t_3sim_11fastphysics_WaveHit {
   double dvy;
 };
 
-/* "sim/fastphysics.pyx":696
+/* "sim/fastphysics.pyx":735
  * 
  * 
  * def nearby_trials(const Py_ssize_t[::1] trials, const double[::1] x, const double[::1] y,             # <<<<<<<<<<<<<<
@@ -2003,6 +2019,95 @@ static struct __pyx_vtabstruct__memoryviewslice *__pyx_vtabptr__memoryviewslice;
 #define __Pyx_CLEAR(r)    do { PyObject* tmp = ((PyObject*)(r)); r = NULL; __Pyx_DECREF(tmp);} while(0)
 #define __Pyx_XCLEAR(r)   do { if((r) != NULL) {PyObject* tmp = ((PyObject*)(r)); r = NULL; __Pyx_DECREF(tmp);}} while(0)
 
+/* FastTypeChecks.proto (used by GivenExceptionMatches) */
+#if CYTHON_COMPILING_IN_CPYTHON
+#define __Pyx_TypeCheck(obj, type) __Pyx_IsSubtype(Py_TYPE(obj), (PyTypeObject *)type)
+#define __Pyx_TypeCheck2(obj, type1, type2) __Pyx_IsAnySubtype2(Py_TYPE(obj), (PyTypeObject *)type1, (PyTypeObject *)type2)
+static CYTHON_INLINE int __Pyx_IsSubtype(PyTypeObject *a, PyTypeObject *b);
+static CYTHON_INLINE int __Pyx_IsAnySubtype2(PyTypeObject *cls, PyTypeObject *a, PyTypeObject *b);
+#define __Pyx_PyAnySet_Check(obj)  __Pyx_TypeCheck2(obj, &PySet_Type, &PyFrozenSet_Type)
+#else
+#define __Pyx_TypeCheck(obj, type) PyObject_TypeCheck(obj, (PyTypeObject *)type)
+#define __Pyx_TypeCheck2(obj, type1, type2) (PyObject_TypeCheck(obj, (PyTypeObject *)type1) || PyObject_TypeCheck(obj, (PyTypeObject *)type2))
+#define __Pyx_PyAnySet_Check(obj)  PyAnySet_Check(obj)
+#endif
+
+/* PyThreadStateGet.proto (used by PyErrFetchRestore) */
+#if CYTHON_FAST_THREAD_STATE
+#define __Pyx_PyThreadState_declare  PyThreadState *__pyx_tstate;
+#define __Pyx_PyThreadState_assign  __pyx_tstate = __Pyx_PyThreadState_Current;
+#if PY_VERSION_HEX >= 0x030C00A6
+#define __Pyx_PyErr_Occurred()  (__pyx_tstate->current_exception != NULL)
+#define __Pyx_PyErr_CurrentExceptionType()  (__pyx_tstate->current_exception ? (PyObject*) Py_TYPE(__pyx_tstate->current_exception) : (PyObject*) NULL)
+#else
+#define __Pyx_PyErr_Occurred()  (__pyx_tstate->curexc_type != NULL)
+#define __Pyx_PyErr_CurrentExceptionType()  (__pyx_tstate->curexc_type)
+#endif
+#else
+#define __Pyx_PyThreadState_declare
+#define __Pyx_PyThreadState_assign
+#define __Pyx_PyErr_Occurred()  (PyErr_Occurred() != NULL)
+#define __Pyx_PyErr_CurrentExceptionType()  PyErr_Occurred()
+#endif
+
+/* PyErrFetchRestore.proto (used by GivenExceptionMatches) */
+#if CYTHON_FAST_THREAD_STATE
+#define __Pyx_PyErr_Clear() __Pyx_ErrRestore(NULL, NULL, NULL)
+#define __Pyx_ErrRestoreWithState(type, value, tb)  __Pyx_ErrRestoreInState(PyThreadState_GET(), type, value, tb)
+#define __Pyx_ErrFetchWithState(type, value, tb)    __Pyx_ErrFetchInState(PyThreadState_GET(), type, value, tb)
+#define __Pyx_ErrRestore(type, value, tb)  __Pyx_ErrRestoreInState(__pyx_tstate, type, value, tb)
+#define __Pyx_ErrFetch(type, value, tb)    __Pyx_ErrFetchInState(__pyx_tstate, type, value, tb)
+static CYTHON_INLINE void __Pyx_ErrRestoreInState(PyThreadState *tstate, PyObject *type, PyObject *value, PyObject *tb);
+static CYTHON_INLINE void __Pyx_ErrFetchInState(PyThreadState *tstate, PyObject **type, PyObject **value, PyObject **tb);
+#if CYTHON_COMPILING_IN_CPYTHON && PY_VERSION_HEX < 0x030C00A6
+#define __Pyx_PyErr_SetNone(exc) (Py_INCREF(exc), __Pyx_ErrRestore((exc), NULL, NULL))
+#else
+#define __Pyx_PyErr_SetNone(exc) PyErr_SetNone(exc)
+#endif
+#else
+#define __Pyx_PyErr_Clear() PyErr_Clear()
+#define __Pyx_PyErr_SetNone(exc) PyErr_SetNone(exc)
+#define __Pyx_ErrRestoreWithState(type, value, tb)  PyErr_Restore(type, value, tb)
+#define __Pyx_ErrFetchWithState(type, value, tb)  PyErr_Fetch(type, value, tb)
+#define __Pyx_ErrRestoreInState(tstate, type, value, tb)  PyErr_Restore(type, value, tb)
+#define __Pyx_ErrFetchInState(tstate, type, value, tb)  PyErr_Fetch(type, value, tb)
+#define __Pyx_ErrRestore(type, value, tb)  PyErr_Restore(type, value, tb)
+#define __Pyx_ErrFetch(type, value, tb)  PyErr_Fetch(type, value, tb)
+#endif
+
+/* GivenExceptionMatches.proto (used by PyErrExceptionMatches) */
+#if CYTHON_COMPILING_IN_CPYTHON
+static CYTHON_INLINE int __Pyx_PyErr_GivenExceptionMatches(PyObject *err, PyObject *type);
+static CYTHON_INLINE int __Pyx_PyErr_GivenExceptionMatches2(PyObject *err, PyObject *type1, PyObject *type2);
+#else
+#define __Pyx_PyErr_GivenExceptionMatches(err, type) PyErr_GivenExceptionMatches(err, type)
+static CYTHON_INLINE int __Pyx_PyErr_GivenExceptionMatches2(PyObject *err, PyObject *type1, PyObject *type2) {
+    return PyErr_GivenExceptionMatches(err, type1) || PyErr_GivenExceptionMatches(err, type2);
+}
+#endif
+#define __Pyx_PyErr_ExceptionMatches2(err1, err2)  __Pyx_PyErr_GivenExceptionMatches2(__Pyx_PyErr_CurrentExceptionType(), err1, err2)
+
+/* PyErrExceptionMatches.proto (used by PyObjectGetAttrStrNoError) */
+#if CYTHON_FAST_THREAD_STATE
+#define __Pyx_PyErr_ExceptionMatches(err) __Pyx_PyErr_ExceptionMatchesInState(__pyx_tstate, err)
+static CYTHON_INLINE int __Pyx_PyErr_ExceptionMatchesInState(PyThreadState* tstate, PyObject* err);
+#else
+#define __Pyx_PyErr_ExceptionMatches(err)  PyErr_ExceptionMatches(err)
+#endif
+
+/* PyObjectGetAttrStr.proto (used by PyObjectGetAttrStrNoError) */
+#if CYTHON_USE_TYPE_SLOTS
+static CYTHON_INLINE PyObject* __Pyx_PyObject_GetAttrStr(PyObject* obj, PyObject* attr_name);
+#else
+#define __Pyx_PyObject_GetAttrStr(o,n) PyObject_GetAttr(o,n)
+#endif
+
+/* PyObjectGetAttrStrNoError.proto (used by GetBuiltinName) */
+static CYTHON_INLINE PyObject* __Pyx_PyObject_GetAttrStrNoError(PyObject* obj, PyObject* attr_name);
+
+/* GetBuiltinName.proto */
+static PyObject *__Pyx_GetBuiltinName(PyObject *name);
+
 /* CopyObjectArray.proto (used by TupleOrListFromArrayImpl) */
 #if CYTHON_COMPILING_IN_CPYTHON
 static CYTHON_INLINE void __Pyx_copy_object_array(PyObject *const *CYTHON_RESTRICT src, PyObject** CYTHON_RESTRICT dest, Py_ssize_t length);
@@ -2131,26 +2236,6 @@ typedef struct {
 static CYTHON_INLINE int __Pyx_IgnoreGivenException(PyObject *given_exception, PyObject *ignorable_exception);
 #define __Pyx_IgnoreException(ignorable_exception) __Pyx_IgnoreGivenException(NULL, ignorable_exception)
 
-/* FastTypeChecks.proto (used by UnpackUnboundCMethod_impl) */
-#if CYTHON_COMPILING_IN_CPYTHON
-#define __Pyx_TypeCheck(obj, type) __Pyx_IsSubtype(Py_TYPE(obj), (PyTypeObject *)type)
-#define __Pyx_TypeCheck2(obj, type1, type2) __Pyx_IsAnySubtype2(Py_TYPE(obj), (PyTypeObject *)type1, (PyTypeObject *)type2)
-static CYTHON_INLINE int __Pyx_IsSubtype(PyTypeObject *a, PyTypeObject *b);
-static CYTHON_INLINE int __Pyx_IsAnySubtype2(PyTypeObject *cls, PyTypeObject *a, PyTypeObject *b);
-#define __Pyx_PyAnySet_Check(obj)  __Pyx_TypeCheck2(obj, &PySet_Type, &PyFrozenSet_Type)
-#else
-#define __Pyx_TypeCheck(obj, type) PyObject_TypeCheck(obj, (PyTypeObject *)type)
-#define __Pyx_TypeCheck2(obj, type1, type2) (PyObject_TypeCheck(obj, (PyTypeObject *)type1) || PyObject_TypeCheck(obj, (PyTypeObject *)type2))
-#define __Pyx_PyAnySet_Check(obj)  PyAnySet_Check(obj)
-#endif
-
-/* PyObjectGetAttrStr.proto (used by UnpackUnboundCMethod_impl) */
-#if CYTHON_USE_TYPE_SLOTS
-static CYTHON_INLINE PyObject* __Pyx_PyObject_GetAttrStr(PyObject* obj, PyObject* attr_name);
-#else
-#define __Pyx_PyObject_GetAttrStr(o,n) PyObject_GetAttr(o,n)
-#endif
-
 /* UnpackUnboundCMethod_impl.export */
 static int __Pyx_TryUnpackUnboundCMethod(__Pyx_CachedCFunction* target);
 
@@ -2260,75 +2345,6 @@ static void __Pyx_ArgTypeError(PyObject *obj, PyTypeObject *type, const char *na
 
 /* ArgTypeTest.proto */
 static CYTHON_INLINE int __Pyx_ArgTypeTest(PyObject *obj, PyTypeObject *type, int none_allowed, const char *name, int exact);
-
-/* PyThreadStateGet.proto (used by PyErrFetchRestore) */
-#if CYTHON_FAST_THREAD_STATE
-#define __Pyx_PyThreadState_declare  PyThreadState *__pyx_tstate;
-#define __Pyx_PyThreadState_assign  __pyx_tstate = __Pyx_PyThreadState_Current;
-#if PY_VERSION_HEX >= 0x030C00A6
-#define __Pyx_PyErr_Occurred()  (__pyx_tstate->current_exception != NULL)
-#define __Pyx_PyErr_CurrentExceptionType()  (__pyx_tstate->current_exception ? (PyObject*) Py_TYPE(__pyx_tstate->current_exception) : (PyObject*) NULL)
-#else
-#define __Pyx_PyErr_Occurred()  (__pyx_tstate->curexc_type != NULL)
-#define __Pyx_PyErr_CurrentExceptionType()  (__pyx_tstate->curexc_type)
-#endif
-#else
-#define __Pyx_PyThreadState_declare
-#define __Pyx_PyThreadState_assign
-#define __Pyx_PyErr_Occurred()  (PyErr_Occurred() != NULL)
-#define __Pyx_PyErr_CurrentExceptionType()  PyErr_Occurred()
-#endif
-
-/* PyErrFetchRestore.proto (used by GivenExceptionMatches) */
-#if CYTHON_FAST_THREAD_STATE
-#define __Pyx_PyErr_Clear() __Pyx_ErrRestore(NULL, NULL, NULL)
-#define __Pyx_ErrRestoreWithState(type, value, tb)  __Pyx_ErrRestoreInState(PyThreadState_GET(), type, value, tb)
-#define __Pyx_ErrFetchWithState(type, value, tb)    __Pyx_ErrFetchInState(PyThreadState_GET(), type, value, tb)
-#define __Pyx_ErrRestore(type, value, tb)  __Pyx_ErrRestoreInState(__pyx_tstate, type, value, tb)
-#define __Pyx_ErrFetch(type, value, tb)    __Pyx_ErrFetchInState(__pyx_tstate, type, value, tb)
-static CYTHON_INLINE void __Pyx_ErrRestoreInState(PyThreadState *tstate, PyObject *type, PyObject *value, PyObject *tb);
-static CYTHON_INLINE void __Pyx_ErrFetchInState(PyThreadState *tstate, PyObject **type, PyObject **value, PyObject **tb);
-#if CYTHON_COMPILING_IN_CPYTHON && PY_VERSION_HEX < 0x030C00A6
-#define __Pyx_PyErr_SetNone(exc) (Py_INCREF(exc), __Pyx_ErrRestore((exc), NULL, NULL))
-#else
-#define __Pyx_PyErr_SetNone(exc) PyErr_SetNone(exc)
-#endif
-#else
-#define __Pyx_PyErr_Clear() PyErr_Clear()
-#define __Pyx_PyErr_SetNone(exc) PyErr_SetNone(exc)
-#define __Pyx_ErrRestoreWithState(type, value, tb)  PyErr_Restore(type, value, tb)
-#define __Pyx_ErrFetchWithState(type, value, tb)  PyErr_Fetch(type, value, tb)
-#define __Pyx_ErrRestoreInState(tstate, type, value, tb)  PyErr_Restore(type, value, tb)
-#define __Pyx_ErrFetchInState(tstate, type, value, tb)  PyErr_Fetch(type, value, tb)
-#define __Pyx_ErrRestore(type, value, tb)  PyErr_Restore(type, value, tb)
-#define __Pyx_ErrFetch(type, value, tb)  PyErr_Fetch(type, value, tb)
-#endif
-
-/* GivenExceptionMatches.proto (used by PyErrExceptionMatches) */
-#if CYTHON_COMPILING_IN_CPYTHON
-static CYTHON_INLINE int __Pyx_PyErr_GivenExceptionMatches(PyObject *err, PyObject *type);
-static CYTHON_INLINE int __Pyx_PyErr_GivenExceptionMatches2(PyObject *err, PyObject *type1, PyObject *type2);
-#else
-#define __Pyx_PyErr_GivenExceptionMatches(err, type) PyErr_GivenExceptionMatches(err, type)
-static CYTHON_INLINE int __Pyx_PyErr_GivenExceptionMatches2(PyObject *err, PyObject *type1, PyObject *type2) {
-    return PyErr_GivenExceptionMatches(err, type1) || PyErr_GivenExceptionMatches(err, type2);
-}
-#endif
-#define __Pyx_PyErr_ExceptionMatches2(err1, err2)  __Pyx_PyErr_GivenExceptionMatches2(__Pyx_PyErr_CurrentExceptionType(), err1, err2)
-
-/* PyErrExceptionMatches.proto (used by PyObjectGetAttrStrNoError) */
-#if CYTHON_FAST_THREAD_STATE
-#define __Pyx_PyErr_ExceptionMatches(err) __Pyx_PyErr_ExceptionMatchesInState(__pyx_tstate, err)
-static CYTHON_INLINE int __Pyx_PyErr_ExceptionMatchesInState(PyThreadState* tstate, PyObject* err);
-#else
-#define __Pyx_PyErr_ExceptionMatches(err)  PyErr_ExceptionMatches(err)
-#endif
-
-/* PyObjectGetAttrStrNoError.proto (used by GetBuiltinName) */
-static CYTHON_INLINE PyObject* __Pyx_PyObject_GetAttrStrNoError(PyObject* obj, PyObject* attr_name);
-
-/* GetBuiltinName.proto */
-static PyObject *__Pyx_GetBuiltinName(PyObject *name);
 
 /* PyObjectFastCallMethod.proto */
 #if CYTHON_VECTORCALL
@@ -2801,6 +2817,14 @@ static CYTHON_INLINE int __Pyx_PyObject_SetAttrStr(PyObject* obj, PyObject* attr
 #define __Pyx_PyObject_SetAttrStr(o,n,v) PyObject_SetAttr(o,n,v)
 #endif
 
+/* PyLongBinop.proto */
+#if !CYTHON_COMPILING_IN_PYPY
+static CYTHON_INLINE PyObject* __Pyx_PyLong_AddObjC(PyObject *op1, PyObject *op2, long intval, int inplace, int zerodivision_check);
+#else
+#define __Pyx_PyLong_AddObjC(op1, op2, intval, inplace, zerodivision_check)\
+    (inplace ? PyNumber_InPlaceAdd(op1, op2) : PyNumber_Add(op1, op2))
+#endif
+
 /* SliceMemoryviewSlice.proto */
 static CYTHON_INLINE int __pyx_memoryview_slice_memviewslice(
         __Pyx_memviewslice *dst,
@@ -3180,6 +3204,10 @@ static CYTHON_INLINE __Pyx_memviewslice __Pyx_PyObject_to_MemoryviewSlice_dc_int
 static CYTHON_INLINE __Pyx_memviewslice __Pyx_PyObject_to_MemoryviewSlice_dc_signed_char(PyObject *, int writable_flag);
 
 /* MemviewDtypeToObject.proto */
+static CYTHON_INLINE PyObject *__pyx_memview_get_int(const char *itemp);
+static CYTHON_INLINE int __pyx_memview_set_int(char *itemp, PyObject *obj);
+
+/* MemviewDtypeToObject.proto */
 static CYTHON_INLINE PyObject *__pyx_memview_get_double(const char *itemp);
 static CYTHON_INLINE int __pyx_memview_set_double(char *itemp, PyObject *obj);
 
@@ -3207,6 +3235,9 @@ static PyObject *__Pyx_Object_VectorcallMethodKwds(PyObject *name, PyObject *con
 /* CIntToPy.proto */
 static CYTHON_INLINE PyObject* __Pyx_PyLong_From_unsigned_char(unsigned char value);
 
+/* CIntToPy.proto */
+static CYTHON_INLINE PyObject* __Pyx_PyLong_From_int(int value);
+
 /* PyObjectCallMethod1.proto (used by UpdateUnpickledDict) */
 static CYTHON_INLINE PyObject* __Pyx_PyObject_CallMethod1(PyObject* obj, PyObject* method_name, PyObject* arg);
 
@@ -3221,9 +3252,6 @@ static CYTHON_INLINE int __Pyx_CheckUnpickleChecksum(long checksum, long checksu
 
 /* CIntFromPy.proto */
 static CYTHON_INLINE long __Pyx_PyLong_As_long(PyObject *);
-
-/* CIntToPy.proto */
-static CYTHON_INLINE PyObject* __Pyx_PyLong_From_int(int value);
 
 /* CIntToPy.proto */
 static CYTHON_INLINE PyObject* __Pyx_PyLong_From_long(long value);
@@ -3355,6 +3383,7 @@ static void __pyx_f_3sim_11fastphysics_collide(__Pyx_memviewslice, __Pyx_memview
 static void __pyx_f_3sim_11fastphysics_collide_shocked(__Pyx_memviewslice, __Pyx_memviewslice, __Pyx_memviewslice, __Pyx_memviewslice, __Pyx_memviewslice, __Pyx_memviewslice, __Pyx_memviewslice, __Pyx_memviewslice, __Pyx_memviewslice, Py_ssize_t, double, double, double, double, double, double, double, int __pyx_skip_dispatch); /*proto*/
 static int __pyx_f_3sim_11fastphysics_bh_forces(__Pyx_memviewslice, __Pyx_memviewslice, __Pyx_memviewslice, __Pyx_memviewslice, __Pyx_memviewslice, Py_ssize_t, double, double, double, int, int __pyx_skip_dispatch); /*proto*/
 static PyObject *__pyx_f_3sim_11fastphysics_local_compact_gravity(__Pyx_memviewslice, __Pyx_memviewslice, __Pyx_memviewslice, __Pyx_memviewslice, __Pyx_memviewslice, Py_ssize_t, double, double, double, double, double, double, int __pyx_skip_dispatch); /*proto*/
+static CYTHON_INLINE struct __pyx_t_3sim_11fastphysics_DiskKick __pyx_f_3sim_11fastphysics__disk_kick(double, double, double, double, double, double, double, double); /*proto*/
 static PyObject *__pyx_f_3sim_11fastphysics_black_hole_cloud_kicks(__Pyx_memviewslice, __Pyx_memviewslice, __Pyx_memviewslice, __Pyx_memviewslice, __Pyx_memviewslice, __Pyx_memviewslice, Py_ssize_t, double, double, double, double, double, double, double, double, double, double, double, double, double, int __pyx_skip_dispatch); /*proto*/
 static void __pyx_f_3sim_11fastphysics_black_hole_captures(__Pyx_memviewslice, __Pyx_memviewslice, __Pyx_memviewslice, __Pyx_memviewslice, __Pyx_memviewslice, __Pyx_memviewslice, Py_ssize_t, double, double, double, double, double, double, int __pyx_skip_dispatch); /*proto*/
 static CYTHON_INLINE int __pyx_f_3sim_11fastphysics__outside(double *, double, double, double, double); /*proto*/
@@ -3414,6 +3443,7 @@ int __pyx_module_is_main_sim__fastphysics = 0;
 
 /* Implementation of "sim.fastphysics" */
 /* #### Code section: global_var ### */
+static PyObject *__pyx_builtin_max;
 static PyObject *__pyx_builtin___import__;
 static PyObject *__pyx_builtin_enumerate;
 static PyObject *__pyx_builtin_Ellipsis;
@@ -3482,13 +3512,14 @@ static PyObject *__pyx_pf_3sim_11fastphysics_2collide_shocked(CYTHON_UNUSED PyOb
 static PyObject *__pyx_pf_3sim_11fastphysics_4bh_forces(CYTHON_UNUSED PyObject *__pyx_self, __Pyx_memviewslice __pyx_v_x, __Pyx_memviewslice __pyx_v_y, __Pyx_memviewslice __pyx_v_gm, __Pyx_memviewslice __pyx_v_fx, __Pyx_memviewslice __pyx_v_fy, Py_ssize_t __pyx_v_n, double __pyx_v_G, double __pyx_v_soft2, double __pyx_v_theta, int __pyx_v_max_depth); /* proto */
 static PyObject *__pyx_pf_3sim_11fastphysics_6local_compact_gravity(CYTHON_UNUSED PyObject *__pyx_self, __Pyx_memviewslice __pyx_v_x, __Pyx_memviewslice __pyx_v_y, __Pyx_memviewslice __pyx_v_vx, __Pyx_memviewslice __pyx_v_vy, __Pyx_memviewslice __pyx_v_mass, Py_ssize_t __pyx_v_n, double __pyx_v_body_x, double __pyx_v_body_y, double __pyx_v_body_mass, double __pyx_v_gravity, double __pyx_v_delta_time, double __pyx_v_cell_size); /* proto */
 static PyObject *__pyx_pf_3sim_11fastphysics_8compact_pairs(CYTHON_UNUSED PyObject *__pyx_self, PyObject *__pyx_v_bodies, Py_ssize_t __pyx_v_first_dwarf, double __pyx_v_gravity, double __pyx_v_dt, double __pyx_v_kilonova_distance, double __pyx_v_ia_distance); /* proto */
-static PyObject *__pyx_pf_3sim_11fastphysics_10black_hole_cloud_kicks(CYTHON_UNUSED PyObject *__pyx_self, __Pyx_memviewslice __pyx_v_x, __Pyx_memviewslice __pyx_v_y, __Pyx_memviewslice __pyx_v_vx, __Pyx_memviewslice __pyx_v_vy, __Pyx_memviewslice __pyx_v_cloud_mass, __Pyx_memviewslice __pyx_v_alive, Py_ssize_t __pyx_v_n, double __pyx_v_hole_x, double __pyx_v_hole_y, double __pyx_v_hole_vx, double __pyx_v_hole_vy, double __pyx_v_hole_mass, double __pyx_v_delta_time, double __pyx_v_swirl_radius, double __pyx_v_angular_momentum, double __pyx_v_gravity, double __pyx_v_softening, double __pyx_v_swirl_exponent, double __pyx_v_swirl_rate, double __pyx_v_circularization); /* proto */
-static PyObject *__pyx_pf_3sim_11fastphysics_12black_hole_captures(CYTHON_UNUSED PyObject *__pyx_self, __Pyx_memviewslice __pyx_v_x, __Pyx_memviewslice __pyx_v_y, __Pyx_memviewslice __pyx_v_vx, __Pyx_memviewslice __pyx_v_vy, __Pyx_memviewslice __pyx_v_alive, __Pyx_memviewslice __pyx_v_captured, Py_ssize_t __pyx_v_n, double __pyx_v_hole_x, double __pyx_v_hole_y, double __pyx_v_hole_vx, double __pyx_v_hole_vy, double __pyx_v_delta_time, double __pyx_v_capture_radius); /* proto */
-static PyObject *__pyx_pf_3sim_11fastphysics_14pulse_cloud_kicks(CYTHON_UNUSED PyObject *__pyx_self, __Pyx_memviewslice __pyx_v_x, __Pyx_memviewslice __pyx_v_y, __Pyx_memviewslice __pyx_v_vx, __Pyx_memviewslice __pyx_v_vy, __Pyx_memviewslice __pyx_v_shock, double __pyx_v_origin_x, double __pyx_v_origin_y, double __pyx_v_radius, double __pyx_v_width, double __pyx_v_strength, double __pyx_v_exponent, double __pyx_v_delta_time, double __pyx_v_shock_duration, double __pyx_v_budget); /* proto */
-static PyObject *__pyx_pf_3sim_11fastphysics_16merger_cloud_batch(CYTHON_UNUSED PyObject *__pyx_self, __Pyx_memviewslice __pyx_v_x, __Pyx_memviewslice __pyx_v_y, __Pyx_memviewslice __pyx_v_vx, __Pyx_memviewslice __pyx_v_vy, __Pyx_memviewslice __pyx_v_shock, __Pyx_memviewslice __pyx_v_waves, double __pyx_v_width, double __pyx_v_delta_time, double __pyx_v_shock_duration); /* proto */
-static PyObject *__pyx_pf_3sim_11fastphysics_18merger_wall(CYTHON_UNUSED PyObject *__pyx_self, __Pyx_memviewslice __pyx_v_radii, __Pyx_memviewslice __pyx_v_cos_a, __Pyx_memviewslice __pyx_v_sin_a, __Pyx_memviewslice __pyx_v_velocity, __Pyx_memviewslice __pyx_v_flash, __Pyx_memviewslice __pyx_v_crossed, double __pyx_v_offset_x, double __pyx_v_offset_y, double __pyx_v_radius, double __pyx_v_width, double __pyx_v_impulse, double __pyx_v_limit, double __pyx_v_expansion, double __pyx_v_ripple); /* proto */
-static PyObject *__pyx_pf_3sim_11fastphysics_22__defaults__(CYTHON_UNUSED PyObject *__pyx_self); /* proto */
-static PyObject *__pyx_pf_3sim_11fastphysics_20nearby_trials(CYTHON_UNUSED PyObject *__pyx_self, __Pyx_memviewslice __pyx_v_trials, __Pyx_memviewslice __pyx_v_x, __Pyx_memviewslice __pyx_v_y, Py_ssize_t __pyx_v_n, double __pyx_v_reach, __Pyx_memviewslice __pyx_v_shocked); /* proto */
+static PyObject *__pyx_pf_3sim_11fastphysics_10kernel_threads(CYTHON_UNUSED PyObject *__pyx_self); /* proto */
+static PyObject *__pyx_pf_3sim_11fastphysics_12black_hole_cloud_kicks(CYTHON_UNUSED PyObject *__pyx_self, __Pyx_memviewslice __pyx_v_x, __Pyx_memviewslice __pyx_v_y, __Pyx_memviewslice __pyx_v_vx, __Pyx_memviewslice __pyx_v_vy, __Pyx_memviewslice __pyx_v_cloud_mass, __Pyx_memviewslice __pyx_v_alive, Py_ssize_t __pyx_v_n, double __pyx_v_hole_x, double __pyx_v_hole_y, double __pyx_v_hole_vx, double __pyx_v_hole_vy, double __pyx_v_hole_mass, double __pyx_v_delta_time, double __pyx_v_swirl_radius, double __pyx_v_angular_momentum, double __pyx_v_gravity, double __pyx_v_softening, double __pyx_v_swirl_exponent, double __pyx_v_swirl_rate, double __pyx_v_circularization); /* proto */
+static PyObject *__pyx_pf_3sim_11fastphysics_14black_hole_captures(CYTHON_UNUSED PyObject *__pyx_self, __Pyx_memviewslice __pyx_v_x, __Pyx_memviewslice __pyx_v_y, __Pyx_memviewslice __pyx_v_vx, __Pyx_memviewslice __pyx_v_vy, __Pyx_memviewslice __pyx_v_alive, __Pyx_memviewslice __pyx_v_captured, Py_ssize_t __pyx_v_n, double __pyx_v_hole_x, double __pyx_v_hole_y, double __pyx_v_hole_vx, double __pyx_v_hole_vy, double __pyx_v_delta_time, double __pyx_v_capture_radius); /* proto */
+static PyObject *__pyx_pf_3sim_11fastphysics_16pulse_cloud_kicks(CYTHON_UNUSED PyObject *__pyx_self, __Pyx_memviewslice __pyx_v_x, __Pyx_memviewslice __pyx_v_y, __Pyx_memviewslice __pyx_v_vx, __Pyx_memviewslice __pyx_v_vy, __Pyx_memviewslice __pyx_v_shock, double __pyx_v_origin_x, double __pyx_v_origin_y, double __pyx_v_radius, double __pyx_v_width, double __pyx_v_strength, double __pyx_v_exponent, double __pyx_v_delta_time, double __pyx_v_shock_duration, double __pyx_v_budget); /* proto */
+static PyObject *__pyx_pf_3sim_11fastphysics_18merger_cloud_batch(CYTHON_UNUSED PyObject *__pyx_self, __Pyx_memviewslice __pyx_v_x, __Pyx_memviewslice __pyx_v_y, __Pyx_memviewslice __pyx_v_vx, __Pyx_memviewslice __pyx_v_vy, __Pyx_memviewslice __pyx_v_shock, __Pyx_memviewslice __pyx_v_waves, double __pyx_v_width, double __pyx_v_delta_time, double __pyx_v_shock_duration); /* proto */
+static PyObject *__pyx_pf_3sim_11fastphysics_20merger_wall(CYTHON_UNUSED PyObject *__pyx_self, __Pyx_memviewslice __pyx_v_radii, __Pyx_memviewslice __pyx_v_cos_a, __Pyx_memviewslice __pyx_v_sin_a, __Pyx_memviewslice __pyx_v_velocity, __Pyx_memviewslice __pyx_v_flash, __Pyx_memviewslice __pyx_v_crossed, double __pyx_v_offset_x, double __pyx_v_offset_y, double __pyx_v_radius, double __pyx_v_width, double __pyx_v_impulse, double __pyx_v_limit, double __pyx_v_expansion, double __pyx_v_ripple); /* proto */
+static PyObject *__pyx_pf_3sim_11fastphysics_24__defaults__(CYTHON_UNUSED PyObject *__pyx_self); /* proto */
+static PyObject *__pyx_pf_3sim_11fastphysics_22nearby_trials(CYTHON_UNUSED PyObject *__pyx_self, __Pyx_memviewslice __pyx_v_trials, __Pyx_memviewslice __pyx_v_x, __Pyx_memviewslice __pyx_v_y, Py_ssize_t __pyx_v_n, double __pyx_v_reach, __Pyx_memviewslice __pyx_v_shocked); /* proto */
 static PyObject *__pyx_tp_new__initialisation_3sim_11fastphysics___pyx_defaults(PyObject *o, 
 #if CYTHON_VECTORCALL_TPNEW
     PyObject *const *args, Py_ssize_t nargs, PyObject *kwnames
@@ -3648,9 +3679,9 @@ namespace {
     __Pyx_CachedCFunction __pyx_umethod_PyDict_Type_values;
     PyObject *__pyx_slice[1];
     PyObject *__pyx_tuple[3];
-    PyObject *__pyx_codeobj_tab[11];
-    PyObject *__pyx_string_tab[238];
-    PyObject *__pyx_number_tab[4];
+    PyObject *__pyx_codeobj_tab[12];
+    PyObject *__pyx_string_tab[243];
+    PyObject *__pyx_number_tab[6];
 /* #### Code section: module_state_contents ### */
 /* PyFrozenDict.module_state_decls */
 #if CYTHON_COMPILING_IN_LIMITED_API
@@ -3841,106 +3872,113 @@ static __pyx_mstatetype * const __pyx_mstate_global = &__pyx_mstate_global_stati
 #define __pyx_n_u_index __pyx_string_tab[139]
 #define __pyx_n_u_int32 __pyx_string_tab[140]
 #define __pyx_n_u_int8 __pyx_string_tab[141]
-#define __pyx_n_u_intp __pyx_string_tab[142]
-#define __pyx_n_u_items __pyx_string_tab[143]
-#define __pyx_n_u_itemsize __pyx_string_tab[144]
-#define __pyx_n_u_ix __pyx_string_tab[145]
-#define __pyx_n_u_iy __pyx_string_tab[146]
-#define __pyx_n_u_j __pyx_string_tab[147]
-#define __pyx_n_u_k __pyx_string_tab[148]
-#define __pyx_n_u_kilonova_distance __pyx_string_tab[149]
-#define __pyx_n_u_limit __pyx_string_tab[150]
-#define __pyx_n_u_local_compact_gravity __pyx_string_tab[151]
-#define __pyx_n_u_m __pyx_string_tab[152]
-#define __pyx_n_u_mass __pyx_string_tab[153]
-#define __pyx_n_u_matched __pyx_string_tab[154]
-#define __pyx_n_u_max_depth __pyx_string_tab[155]
-#define __pyx_n_u_max_mass __pyx_string_tab[156]
-#define __pyx_n_u_memview __pyx_string_tab[157]
-#define __pyx_n_u_merge_chance __pyx_string_tab[158]
-#define __pyx_n_u_merger_cloud_batch __pyx_string_tab[159]
-#define __pyx_n_u_merger_wall __pyx_string_tab[160]
-#define __pyx_n_u_min_size __pyx_string_tab[161]
-#define __pyx_n_u_mode __pyx_string_tab[162]
-#define __pyx_n_u_n __pyx_string_tab[163]
-#define __pyx_n_u_name __pyx_string_tab[164]
-#define __pyx_n_u_ndim __pyx_string_tab[165]
-#define __pyx_n_u_nearby_trials __pyx_string_tab[166]
-#define __pyx_n_u_neutron_stars __pyx_string_tab[167]
-#define __pyx_n_u_np __pyx_string_tab[168]
-#define __pyx_n_u_numpy __pyx_string_tab[169]
-#define __pyx_n_u_obj __pyx_string_tab[170]
-#define __pyx_n_u_offset_x __pyx_string_tab[171]
-#define __pyx_n_u_offset_y __pyx_string_tab[172]
-#define __pyx_n_u_origin_x __pyx_string_tab[173]
-#define __pyx_n_u_origin_y __pyx_string_tab[174]
-#define __pyx_n_u_pack __pyx_string_tab[175]
-#define __pyx_n_u_pop __pyx_string_tab[176]
-#define __pyx_n_u_protostar_threshold __pyx_string_tab[177]
-#define __pyx_n_u_pulse_cloud_kicks __pyx_string_tab[178]
-#define __pyx_n_u_radii __pyx_string_tab[179]
-#define __pyx_n_u_radius __pyx_string_tab[180]
-#define __pyx_n_u_ravel __pyx_string_tab[181]
-#define __pyx_n_u_reach __pyx_string_tab[182]
-#define __pyx_n_u_register __pyx_string_tab[183]
-#define __pyx_n_u_removed __pyx_string_tab[184]
-#define __pyx_n_u_ripple __pyx_string_tab[185]
-#define __pyx_n_u_row __pyx_string_tab[186]
-#define __pyx_n_u_scratch __pyx_string_tab[187]
-#define __pyx_n_u_setdefault __pyx_string_tab[188]
-#define __pyx_n_u_shape __pyx_string_tab[189]
-#define __pyx_n_u_shock __pyx_string_tab[190]
-#define __pyx_n_u_shock_duration __pyx_string_tab[191]
-#define __pyx_n_u_shocked __pyx_string_tab[192]
-#define __pyx_n_u_sim_fastphysics __pyx_string_tab[193]
-#define __pyx_n_u_sin_a __pyx_string_tab[194]
-#define __pyx_n_u_size __pyx_string_tab[195]
-#define __pyx_n_u_soft2 __pyx_string_tab[196]
-#define __pyx_n_u_softening __pyx_string_tab[197]
-#define __pyx_n_u_src __pyx_string_tab[198]
-#define __pyx_n_u_start __pyx_string_tab[199]
-#define __pyx_n_u_start_mass __pyx_string_tab[200]
-#define __pyx_n_u_start_size __pyx_string_tab[201]
-#define __pyx_n_u_state __pyx_string_tab[202]
-#define __pyx_n_u_step __pyx_string_tab[203]
-#define __pyx_n_u_stop __pyx_string_tab[204]
-#define __pyx_n_u_strength __pyx_string_tab[205]
-#define __pyx_n_u_struct __pyx_string_tab[206]
-#define __pyx_n_u_swirl_exponent __pyx_string_tab[207]
-#define __pyx_n_u_swirl_radius __pyx_string_tab[208]
-#define __pyx_n_u_swirl_rate __pyx_string_tab[209]
-#define __pyx_n_u_theta __pyx_string_tab[210]
-#define __pyx_n_u_trials __pyx_string_tab[211]
-#define __pyx_n_u_triangular __pyx_string_tab[212]
-#define __pyx_n_u_uint8 __pyx_string_tab[213]
-#define __pyx_n_u_unpack __pyx_string_tab[214]
-#define __pyx_n_u_update __pyx_string_tab[215]
-#define __pyx_n_u_used __pyx_string_tab[216]
-#define __pyx_n_u_values __pyx_string_tab[217]
-#define __pyx_n_u_velocity __pyx_string_tab[218]
-#define __pyx_n_u_vx __pyx_string_tab[219]
-#define __pyx_n_u_vy __pyx_string_tab[220]
-#define __pyx_n_u_waves __pyx_string_tab[221]
-#define __pyx_n_u_width __pyx_string_tab[222]
-#define __pyx_n_u_x __pyx_string_tab[223]
-#define __pyx_n_u_y __pyx_string_tab[224]
-#define __pyx_n_u_zeros __pyx_string_tab[225]
-#define __pyx_n_b_O __pyx_string_tab[226]
-#define __pyx_kp_b_iso88591_LM_r_q_fAT_r_r_q_fAT_r_1AQj_87 __pyx_string_tab[227]
-#define __pyx_kp_b_iso88591_1A_Q_b_as_1_U_1_F_1_Qc_aq_Qc_aq __pyx_string_tab[228]
-#define __pyx_kp_b_iso88591_q_V1A_r_q_uF_3c_7_6_b_at2V1D_VS __pyx_string_tab[229]
-#define __pyx_kp_b_iso88591_6_awb_6_awb_E_aq_uAQas_A_uAQas __pyx_string_tab[230]
-#define __pyx_kp_b_iso88591_r_1_1AT_gQat7_1D_t1A_U_3a_1AS_q __pyx_string_tab[231]
-#define __pyx_kp_b_iso88591_U_1_Cq_7_1_E_ar_3a_1A_waq_z_S_f __pyx_string_tab[232]
-#define __pyx_kp_b_iso88591_1_E_aq_AU_t5_1A_1A_AS_2Q_AS_2Q __pyx_string_tab[233]
-#define __pyx_kp_b_iso88591_A_F_33ha_E_aq_t5_1A_1A_4q_2S_Rq __pyx_string_tab[234]
-#define __pyx_kp_b_iso88591_A_r_1_q_Bb_Jb_E_Bd_V2Q_2V1A_2V1 __pyx_string_tab[235]
-#define __pyx_kp_b_iso88591_a_E_auF_1_waq_E_RuAQ_E_RuAQ_t1C __pyx_string_tab[236]
-#define __pyx_kp_b_iso88591_a_uAS_4t7_Jha_z_5EXVSYYZ __pyx_string_tab[237]
+#define __pyx_n_u_intc __pyx_string_tab[142]
+#define __pyx_n_u_intp __pyx_string_tab[143]
+#define __pyx_n_u_items __pyx_string_tab[144]
+#define __pyx_n_u_itemsize __pyx_string_tab[145]
+#define __pyx_n_u_ix __pyx_string_tab[146]
+#define __pyx_n_u_iy __pyx_string_tab[147]
+#define __pyx_n_u_j __pyx_string_tab[148]
+#define __pyx_n_u_k __pyx_string_tab[149]
+#define __pyx_n_u_kernel_threads __pyx_string_tab[150]
+#define __pyx_n_u_kilonova_distance __pyx_string_tab[151]
+#define __pyx_n_u_limit __pyx_string_tab[152]
+#define __pyx_n_u_local_compact_gravity __pyx_string_tab[153]
+#define __pyx_n_u_m __pyx_string_tab[154]
+#define __pyx_n_u_mass __pyx_string_tab[155]
+#define __pyx_n_u_matched __pyx_string_tab[156]
+#define __pyx_n_u_max __pyx_string_tab[157]
+#define __pyx_n_u_max_depth __pyx_string_tab[158]
+#define __pyx_n_u_max_mass __pyx_string_tab[159]
+#define __pyx_n_u_memview __pyx_string_tab[160]
+#define __pyx_n_u_merge_chance __pyx_string_tab[161]
+#define __pyx_n_u_merger_cloud_batch __pyx_string_tab[162]
+#define __pyx_n_u_merger_wall __pyx_string_tab[163]
+#define __pyx_n_u_min_size __pyx_string_tab[164]
+#define __pyx_n_u_mode __pyx_string_tab[165]
+#define __pyx_n_u_n __pyx_string_tab[166]
+#define __pyx_n_u_name __pyx_string_tab[167]
+#define __pyx_n_u_ndim __pyx_string_tab[168]
+#define __pyx_n_u_nearby_trials __pyx_string_tab[169]
+#define __pyx_n_u_neutron_stars __pyx_string_tab[170]
+#define __pyx_n_u_np __pyx_string_tab[171]
+#define __pyx_n_u_numpy __pyx_string_tab[172]
+#define __pyx_n_u_obj __pyx_string_tab[173]
+#define __pyx_n_u_offset_x __pyx_string_tab[174]
+#define __pyx_n_u_offset_y __pyx_string_tab[175]
+#define __pyx_n_u_origin_x __pyx_string_tab[176]
+#define __pyx_n_u_origin_y __pyx_string_tab[177]
+#define __pyx_n_u_pack __pyx_string_tab[178]
+#define __pyx_n_u_pop __pyx_string_tab[179]
+#define __pyx_n_u_protostar_threshold __pyx_string_tab[180]
+#define __pyx_n_u_pulse_cloud_kicks __pyx_string_tab[181]
+#define __pyx_n_u_radii __pyx_string_tab[182]
+#define __pyx_n_u_radius __pyx_string_tab[183]
+#define __pyx_n_u_ravel __pyx_string_tab[184]
+#define __pyx_n_u_reach __pyx_string_tab[185]
+#define __pyx_n_u_register __pyx_string_tab[186]
+#define __pyx_n_u_removed __pyx_string_tab[187]
+#define __pyx_n_u_ripple __pyx_string_tab[188]
+#define __pyx_n_u_row __pyx_string_tab[189]
+#define __pyx_n_u_scratch __pyx_string_tab[190]
+#define __pyx_n_u_setdefault __pyx_string_tab[191]
+#define __pyx_n_u_shape __pyx_string_tab[192]
+#define __pyx_n_u_shock __pyx_string_tab[193]
+#define __pyx_n_u_shock_duration __pyx_string_tab[194]
+#define __pyx_n_u_shocked __pyx_string_tab[195]
+#define __pyx_n_u_sim_fastphysics __pyx_string_tab[196]
+#define __pyx_n_u_sin_a __pyx_string_tab[197]
+#define __pyx_n_u_size __pyx_string_tab[198]
+#define __pyx_n_u_soft2 __pyx_string_tab[199]
+#define __pyx_n_u_softening __pyx_string_tab[200]
+#define __pyx_n_u_src __pyx_string_tab[201]
+#define __pyx_n_u_start __pyx_string_tab[202]
+#define __pyx_n_u_start_mass __pyx_string_tab[203]
+#define __pyx_n_u_start_size __pyx_string_tab[204]
+#define __pyx_n_u_state __pyx_string_tab[205]
+#define __pyx_n_u_step __pyx_string_tab[206]
+#define __pyx_n_u_stop __pyx_string_tab[207]
+#define __pyx_n_u_strength __pyx_string_tab[208]
+#define __pyx_n_u_struct __pyx_string_tab[209]
+#define __pyx_n_u_swirl_exponent __pyx_string_tab[210]
+#define __pyx_n_u_swirl_radius __pyx_string_tab[211]
+#define __pyx_n_u_swirl_rate __pyx_string_tab[212]
+#define __pyx_n_u_theta __pyx_string_tab[213]
+#define __pyx_n_u_trials __pyx_string_tab[214]
+#define __pyx_n_u_triangular __pyx_string_tab[215]
+#define __pyx_n_u_uint8 __pyx_string_tab[216]
+#define __pyx_n_u_unpack __pyx_string_tab[217]
+#define __pyx_n_u_update __pyx_string_tab[218]
+#define __pyx_n_u_used __pyx_string_tab[219]
+#define __pyx_n_u_values __pyx_string_tab[220]
+#define __pyx_n_u_velocity __pyx_string_tab[221]
+#define __pyx_n_u_vx __pyx_string_tab[222]
+#define __pyx_n_u_vy __pyx_string_tab[223]
+#define __pyx_n_u_waves __pyx_string_tab[224]
+#define __pyx_n_u_width __pyx_string_tab[225]
+#define __pyx_n_u_workers __pyx_string_tab[226]
+#define __pyx_n_u_x __pyx_string_tab[227]
+#define __pyx_n_u_y __pyx_string_tab[228]
+#define __pyx_n_u_zeros __pyx_string_tab[229]
+#define __pyx_n_b_O __pyx_string_tab[230]
+#define __pyx_kp_b_iso88591_LM_r_q_fAT_r_r_q_fAT_r_1AQj_87 __pyx_string_tab[231]
+#define __pyx_kp_b_iso88591_BfAS_b_1_q_q_Q_3ay __pyx_string_tab[232]
+#define __pyx_kp_b_iso88591_1A_Q_b_as_1_U_1_F_1_Qc_aq_Qc_aq __pyx_string_tab[233]
+#define __pyx_kp_b_iso88591_q_V1A_r_q_uF_3c_7_6_b_at2V1D_VS __pyx_string_tab[234]
+#define __pyx_kp_b_iso88591_6_awb_6_awb_E_aq_uAQas_A_uAQas __pyx_string_tab[235]
+#define __pyx_kp_b_iso88591_r_1_1AT_gQat7_1D_t1A_U_3a_1AS_q __pyx_string_tab[236]
+#define __pyx_kp_b_iso88591_U_1_Cq_7_1_E_ar_3a_1A_waq_z_S_f __pyx_string_tab[237]
+#define __pyx_kp_b_iso88591_1_E_aq_AU_t5_1A_1A_AS_2Q_AS_2Q __pyx_string_tab[238]
+#define __pyx_kp_b_iso88591_A_F_33ha_XR_2_Ba_A_r_A_F_C_2_q __pyx_string_tab[239]
+#define __pyx_kp_b_iso88591_A_r_1_q_Bb_Jb_E_Bd_V2Q_2V1A_2V1 __pyx_string_tab[240]
+#define __pyx_kp_b_iso88591_a_E_auF_1_waq_E_RuAQ_E_RuAQ_t1C __pyx_string_tab[241]
+#define __pyx_kp_b_iso88591_a_uAS_4t7_Jha_z_5EXVSYYZ __pyx_string_tab[242]
 #define __pyx_int_0 __pyx_number_tab[0]
 #define __pyx_int_neg_1 __pyx_number_tab[1]
-#define __pyx_int_5 __pyx_number_tab[2]
-#define __pyx_int_136983863 __pyx_number_tab[3]
+#define __pyx_int_1 __pyx_number_tab[2]
+#define __pyx_int_4 __pyx_number_tab[3]
+#define __pyx_int_5 __pyx_number_tab[4]
+#define __pyx_int_136983863 __pyx_number_tab[5]
 /* #### Code section: module_state_clear ### */
 #if CYTHON_USE_MODULE_STATE
 static CYTHON_SMALL_CODE int __pyx_m_clear(PyObject *m) {
@@ -3970,9 +4008,9 @@ static CYTHON_SMALL_CODE int __pyx_m_clear(PyObject *m) {
   Py_CLEAR(clear_module_state->__pyx_umethod_PyDict_Type_values.method);
   for (int i=0; i<1; ++i) { Py_CLEAR(clear_module_state->__pyx_slice[i]); }
   for (int i=0; i<3; ++i) { Py_CLEAR(clear_module_state->__pyx_tuple[i]); }
-  for (int i=0; i<11; ++i) { Py_CLEAR(clear_module_state->__pyx_codeobj_tab[i]); }
-  for (int i=0; i<238; ++i) { Py_CLEAR(clear_module_state->__pyx_string_tab[i]); }
-  for (int i=0; i<4; ++i) { Py_CLEAR(clear_module_state->__pyx_number_tab[i]); }
+  for (int i=0; i<12; ++i) { Py_CLEAR(clear_module_state->__pyx_codeobj_tab[i]); }
+  for (int i=0; i<243; ++i) { Py_CLEAR(clear_module_state->__pyx_string_tab[i]); }
+  for (int i=0; i<6; ++i) { Py_CLEAR(clear_module_state->__pyx_number_tab[i]); }
 /* #### Code section: module_state_clear_contents ### */
 /* CommonTypesMetaclass.module_state_clear */
 Py_CLEAR(clear_module_state->__pyx_CommonTypesMetaclassType);
@@ -4010,9 +4048,9 @@ static CYTHON_SMALL_CODE int __pyx_m_traverse(PyObject *m, visitproc visit, void
   Py_VISIT(traverse_module_state->__pyx_umethod_PyDict_Type_values.method);
   for (int i=0; i<1; ++i) { __Pyx_VISIT_CONST(traverse_module_state->__pyx_slice[i]); }
   for (int i=0; i<3; ++i) { __Pyx_VISIT_CONST(traverse_module_state->__pyx_tuple[i]); }
-  for (int i=0; i<11; ++i) { __Pyx_VISIT_CONST(traverse_module_state->__pyx_codeobj_tab[i]); }
-  for (int i=0; i<238; ++i) { __Pyx_VISIT_CONST(traverse_module_state->__pyx_string_tab[i]); }
-  for (int i=0; i<4; ++i) { __Pyx_VISIT_CONST(traverse_module_state->__pyx_number_tab[i]); }
+  for (int i=0; i<12; ++i) { __Pyx_VISIT_CONST(traverse_module_state->__pyx_codeobj_tab[i]); }
+  for (int i=0; i<243; ++i) { __Pyx_VISIT_CONST(traverse_module_state->__pyx_string_tab[i]); }
+  for (int i=0; i<6; ++i) { __Pyx_VISIT_CONST(traverse_module_state->__pyx_number_tab[i]); }
 /* #### Code section: module_state_traverse_contents ### */
 /* CommonTypesMetaclass.module_state_traverse */
 Py_VISIT(traverse_module_state->__pyx_CommonTypesMetaclassType);
@@ -25220,12 +25258,432 @@ static PyObject *__pyx_pf_3sim_11fastphysics_8compact_pairs(CYTHON_UNUSED PyObje
 /* "sim/fastphysics.pyx":444
  * 
  * 
+ * def kernel_threads():             # <<<<<<<<<<<<<<
+ *     """Observe the runtime team size for the four-thread physics regions."""
+ *     cdef int[::1] workers = np.zeros(4, dtype=np.intc)
+*/
+
+/* Python wrapper */
+static PyObject *__pyx_pw_3sim_11fastphysics_11kernel_threads(PyObject *__pyx_self, CYTHON_UNUSED PyObject *unused); /*proto*/
+PyDoc_STRVAR(__pyx_doc_3sim_11fastphysics_10kernel_threads, "Observe the runtime team size for the four-thread physics regions.");
+static PyMethodDef __pyx_mdef_3sim_11fastphysics_11kernel_threads = {"kernel_threads", (PyCFunction)__pyx_pw_3sim_11fastphysics_11kernel_threads, METH_NOARGS, __pyx_doc_3sim_11fastphysics_10kernel_threads};
+static PyObject *__pyx_pw_3sim_11fastphysics_11kernel_threads(PyObject *__pyx_self, CYTHON_UNUSED PyObject *unused) {
+  CYTHON_UNUSED PyObject *const *__pyx_kwvalues;
+  PyObject *__pyx_r = 0;
+  __Pyx_RefNannyDeclarations
+  __Pyx_RefNannySetupContext("kernel_threads (wrapper)", 0);
+  __pyx_kwvalues = __Pyx_KwValues_VARARGS(__pyx_args, __pyx_nargs);
+  __pyx_r = __pyx_pf_3sim_11fastphysics_10kernel_threads(__pyx_self);
+
+  /* function exit code */
+  __Pyx_RefNannyFinishContext();
+  return __pyx_r;
+}
+
+static PyObject *__pyx_pf_3sim_11fastphysics_10kernel_threads(CYTHON_UNUSED PyObject *__pyx_self) {
+  __Pyx_memviewslice __pyx_v_workers = { 0, 0, { 0 }, { 0 }, { 0 } };
+  int __pyx_v_i;
+  PyObject *__pyx_r = NULL;
+  __Pyx_RefNannyDeclarations
+  PyObject *__pyx_t_1 = NULL;
+  PyObject *__pyx_t_2 = NULL;
+  PyObject *__pyx_t_3 = NULL;
+  PyObject *__pyx_t_4 = NULL;
+  PyObject *__pyx_t_5 = NULL;
+  size_t __pyx_t_6;
+  __Pyx_memviewslice __pyx_t_7 = { 0, 0, { 0 }, { 0 }, { 0 } };
+  long __pyx_t_8;
+  long __pyx_t_9;
+  int __pyx_t_10;
+  Py_ssize_t __pyx_t_11;
+  int __pyx_lineno = 0;
+  const char *__pyx_filename = NULL;
+  int __pyx_clineno = 0;
+  __Pyx_RefNannySetupContext("kernel_threads", 0);
+
+  /* "sim/fastphysics.pyx":446
+ * def kernel_threads():
+ *     """Observe the runtime team size for the four-thread physics regions."""
+ *     cdef int[::1] workers = np.zeros(4, dtype=np.intc)             # <<<<<<<<<<<<<<
+ *     cdef int i
+ *     for i in prange(4, nogil=True, num_threads=4, schedule='static'):
+*/
+  __pyx_t_2 = NULL;
+  __Pyx_GetModuleGlobalName(__pyx_t_3, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 446, __pyx_L1_error)
+  __Pyx_GOTREF(__pyx_t_3);
+  __pyx_t_4 = __Pyx_PyObject_GetAttrStr(__pyx_t_3, __pyx_mstate_global->__pyx_n_u_zeros); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 446, __pyx_L1_error)
+  __Pyx_GOTREF(__pyx_t_4);
+  __Pyx_DECREF(__pyx_t_3); __pyx_t_3 = 0;
+  __Pyx_GetModuleGlobalName(__pyx_t_3, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 446, __pyx_L1_error)
+  __Pyx_GOTREF(__pyx_t_3);
+  __pyx_t_5 = __Pyx_PyObject_GetAttrStr(__pyx_t_3, __pyx_mstate_global->__pyx_n_u_intc); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 446, __pyx_L1_error)
+  __Pyx_GOTREF(__pyx_t_5);
+  __Pyx_DECREF(__pyx_t_3); __pyx_t_3 = 0;
+  #if CYTHON_VECTORCALL
+  #endif
+  __pyx_t_6 = 1;
+  #if CYTHON_UNPACK_METHODS
+  if (unlikely(PyMethod_Check(__pyx_t_4))) {
+    __pyx_t_2 = PyMethod_GET_SELF(__pyx_t_4);
+    assert(__pyx_t_2);
+    PyObject* __pyx__function = PyMethod_GET_FUNCTION(__pyx_t_4);
+    __Pyx_INCREF(__pyx_t_2);
+    __Pyx_INCREF(__pyx__function);
+    __Pyx_DECREF_SET(__pyx_t_4, __pyx__function);
+    __pyx_t_6 = 0;
+  }
+  #endif
+  {
+    PyObject *__pyx_callargs[3] = {__pyx_t_2, __pyx_mstate_global->__pyx_int_4, __pyx_t_5};
+    #if CYTHON_VECTORCALL
+    __pyx_t_3 = __pyx_mstate_global->__pyx_tuple[2];
+    if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 446, __pyx_L1_error)
+    __Pyx_INCREF(__pyx_t_3);
+    #else
+    {
+      PyObject *__pyx_temp[1] = {__pyx_mstate_global->__pyx_n_u_dtype};
+      __pyx_t_3 = __Pyx_MakeKwargDict(__pyx_temp, __pyx_callargs+2, 1);
+      if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 446, __pyx_L1_error)
+      __Pyx_GOTREF(__pyx_t_3);
+    }
+    #endif
+    __pyx_t_1 = __Pyx_Object_VectorcallKwds((PyObject*)__pyx_t_4, __pyx_callargs+__pyx_t_6, (2-__pyx_t_6) | (__pyx_t_6*__Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET), __pyx_t_3);
+    __Pyx_XDECREF(__pyx_t_2); __pyx_t_2 = 0;
+    #if CYTHON_VECTORCALL
+    #endif
+    __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
+    __Pyx_DECREF(__pyx_t_3); __pyx_t_3 = 0;
+    __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
+    if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 446, __pyx_L1_error)
+    __Pyx_GOTREF(__pyx_t_1);
+  }
+  __pyx_t_7 = __Pyx_PyObject_to_MemoryviewSlice_dc_int(__pyx_t_1, PyBUF_WRITABLE); if (unlikely(!__pyx_t_7.memview)) __PYX_ERR(0, 446, __pyx_L1_error)
+  __Pyx_DECREF(__pyx_t_1); __pyx_t_1 = 0;
+  __pyx_v_workers = __pyx_t_7;
+  __pyx_t_7.memview = NULL;
+  __pyx_t_7.data = NULL;
+
+  /* "sim/fastphysics.pyx":448
+ *     cdef int[::1] workers = np.zeros(4, dtype=np.intc)
+ *     cdef int i
+ *     for i in prange(4, nogil=True, num_threads=4, schedule='static'):             # <<<<<<<<<<<<<<
+ *         workers[i] = threadid()
+ *     return max(workers) + 1
+*/
+  {
+      PyThreadState * _save;
+      _save = PyEval_SaveThread();
+      __Pyx_FastGIL_Remember();
+      /*try:*/ {
+        {
+            #if ((defined(__APPLE__) || defined(__OSX__)) && (defined(__GNUC__) && (__GNUC__ > 2 || (__GNUC__ == 2 && (__GNUC_MINOR__ > 95)))))
+                #undef likely
+                #undef unlikely
+                #define likely(x)   (x)
+                #define unlikely(x) (x)
+            #endif
+            __pyx_t_9 = (4 - 0 + 1 - 1/abs(1)) / 1;
+            if (__pyx_t_9 > 0)
+            {
+                #ifdef _OPENMP
+                #pragma omp parallel num_threads(4) private(__pyx_t_10, __pyx_t_11)
+                #endif /* _OPENMP */
+                {
+                    #ifdef _OPENMP
+                    #pragma omp for nowait firstprivate(__pyx_v_i) lastprivate(__pyx_v_i) schedule(static)
+                    #endif /* _OPENMP */
+                    for (__pyx_t_8 = 0; __pyx_t_8 < __pyx_t_9; __pyx_t_8++){
+                        {
+                            __pyx_v_i = (int)(0 + 1 * __pyx_t_8);
+
+                            /* "sim/fastphysics.pyx":449
+ *     cdef int i
+ *     for i in prange(4, nogil=True, num_threads=4, schedule='static'):
+ *         workers[i] = threadid()             # <<<<<<<<<<<<<<
+ *     return max(workers) + 1
+ * 
+*/
+                            #ifdef _OPENMP
+                            __pyx_t_10 = omp_get_thread_num();
+                            #else
+                            __pyx_t_10 = 0;
+                            #endif
+                            __pyx_t_11 = __pyx_v_i;
+                            *((int *) ( /* dim=0 */ ((char *) (((int *) __pyx_v_workers.data) + __pyx_t_11)) )) = __pyx_t_10;
+
+                        }
+                    }
+                }
+            }
+        }
+        #if ((defined(__APPLE__) || defined(__OSX__)) && (defined(__GNUC__) && (__GNUC__ > 2 || (__GNUC__ == 2 && (__GNUC_MINOR__ > 95)))))
+            #undef likely
+            #undef unlikely
+            #define likely(x)   __builtin_expect(!!(x), 1)
+            #define unlikely(x) __builtin_expect(!!(x), 0)
+        #endif
+      }
+
+      /* "sim/fastphysics.pyx":448
+ *     cdef int[::1] workers = np.zeros(4, dtype=np.intc)
+ *     cdef int i
+ *     for i in prange(4, nogil=True, num_threads=4, schedule='static'):             # <<<<<<<<<<<<<<
+ *         workers[i] = threadid()
+ *     return max(workers) + 1
+*/
+      /*finally:*/ {
+        /*normal exit:*/{
+          __Pyx_FastGIL_Forget();
+          PyEval_RestoreThread(_save);
+          goto __pyx_L5;
+        }
+        __pyx_L5:;
+      }
+  }
+
+  /* "sim/fastphysics.pyx":450
+ *     for i in prange(4, nogil=True, num_threads=4, schedule='static'):
+ *         workers[i] = threadid()
+ *     return max(workers) + 1             # <<<<<<<<<<<<<<
+ * 
+ * 
+*/
+  __pyx_t_4 = NULL;
+  __pyx_t_3 = __pyx_memoryview_fromslice(__pyx_v_workers, 1, (PyObject *(*)(char *)) __pyx_memview_get_int, (int (*)(char *, PyObject *)) __pyx_memview_set_int, 0);; if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 450, __pyx_L1_error)
+  __Pyx_GOTREF(__pyx_t_3);
+  __pyx_t_6 = 1;
+  {
+    PyObject *__pyx_callargs[2] = {__pyx_t_4, __pyx_t_3};
+    __pyx_t_1 = __Pyx_PyObject_FastCall((PyObject*)__pyx_builtin_max, __pyx_callargs+__pyx_t_6, (2-__pyx_t_6) | (__pyx_t_6*__Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET));
+    __Pyx_XDECREF(__pyx_t_4); __pyx_t_4 = 0;
+    __Pyx_DECREF(__pyx_t_3); __pyx_t_3 = 0;
+    if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 450, __pyx_L1_error)
+    __Pyx_GOTREF(__pyx_t_1);
+  }
+  __pyx_t_3 = __Pyx_PyLong_AddObjC(__pyx_t_1, __pyx_mstate_global->__pyx_int_1, 1, 0, 0); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 450, __pyx_L1_error)
+  __Pyx_GOTREF(__pyx_t_3);
+  __Pyx_DECREF(__pyx_t_1); __pyx_t_1 = 0;
+  {
+    PyObject *__pyx_temp;
+    {
+      __pyx_temp = __pyx_r;
+      __pyx_r = __pyx_t_3;
+    }
+    __Pyx_XDECREF(__pyx_temp);
+  }
+  __pyx_t_3 = 0;
+  goto __pyx_L0;
+
+  /* "sim/fastphysics.pyx":444
+ * 
+ * 
+ * def kernel_threads():             # <<<<<<<<<<<<<<
+ *     """Observe the runtime team size for the four-thread physics regions."""
+ *     cdef int[::1] workers = np.zeros(4, dtype=np.intc)
+*/
+
+  /* function exit code */
+  __pyx_L1_error:;
+  __Pyx_XDECREF(__pyx_t_1);
+  __Pyx_XDECREF(__pyx_t_2);
+  __Pyx_XDECREF(__pyx_t_3);
+  __Pyx_XDECREF(__pyx_t_4);
+  __Pyx_XDECREF(__pyx_t_5);
+  __PYX_XCLEAR_MEMVIEW(&__pyx_t_7, 1);
+  __Pyx_AddTraceback("sim.fastphysics.kernel_threads", __pyx_clineno, __pyx_lineno, __pyx_filename);
+  __pyx_r = NULL;
+  __pyx_L0:;
+  __PYX_XCLEAR_MEMVIEW(&__pyx_v_workers, 1);
+
+  __Pyx_XGIVEREF(__pyx_r);
+  __Pyx_RefNannyFinishContext();
+  return __pyx_r;
+}
+
+/* "sim/fastphysics.pyx":457
+ * 
+ * 
+ * cdef inline DiskKick _disk_kick(double dx, double dy, double gm, double soft2,             # <<<<<<<<<<<<<<
+ *                                 double dt, double radius, double direction,
+ *                                 double exponent) noexcept nogil:
+*/
+
+static CYTHON_INLINE struct __pyx_t_3sim_11fastphysics_DiskKick __pyx_f_3sim_11fastphysics__disk_kick(double __pyx_v_dx, double __pyx_v_dy, double __pyx_v_gm, double __pyx_v_soft2, double __pyx_v_dt, double __pyx_v_radius, double __pyx_v_direction, double __pyx_v_exponent) {
+  double __pyx_v_dist;
+  double __pyx_v_soft;
+  double __pyx_v_accel;
+  struct __pyx_t_3sim_11fastphysics_DiskKick __pyx_v_result;
+  struct __pyx_t_3sim_11fastphysics_DiskKick __pyx_r;
+  double __pyx_t_1;
+  double __pyx_t_2;
+  double __pyx_t_3;
+  int __pyx_t_4;
+
+  /* "sim/fastphysics.pyx":460
+ *                                 double dt, double radius, double direction,
+ *                                 double exponent) noexcept nogil:
+ *     cdef double dist = max(1., sqrt(dx*dx + dy*dy))             # <<<<<<<<<<<<<<
+ *     cdef double soft = sqrt(dist*dist + soft2)
+ *     cdef double accel = gm / (soft*soft)
+*/
+
+  __pyx_t_1 = sqrt(((__pyx_v_dx * __pyx_v_dx) + (__pyx_v_dy * __pyx_v_dy)));
+
+  __pyx_t_2 = 1.;
+  __pyx_t_4 = (__pyx_t_1 > __pyx_t_2);
+
+  if (__pyx_t_4) {
+
+    __pyx_t_3 = __pyx_t_1;
+  } else {
+
+    __pyx_t_3 = __pyx_t_2;
+  }
+
+  __pyx_v_dist = __pyx_t_3;
+
+
+  /* "sim/fastphysics.pyx":461
+ *                                 double exponent) noexcept nogil:
+ *     cdef double dist = max(1., sqrt(dx*dx + dy*dy))
+ *     cdef double soft = sqrt(dist*dist + soft2)             # <<<<<<<<<<<<<<
+ *     cdef double accel = gm / (soft*soft)
+ *     cdef DiskKick result
+*/
+  __pyx_v_soft = sqrt(((__pyx_v_dist * __pyx_v_dist) + __pyx_v_soft2));
+
+  /* "sim/fastphysics.pyx":462
+ *     cdef double dist = max(1., sqrt(dx*dx + dy*dy))
+ *     cdef double soft = sqrt(dist*dist + soft2)
+ *     cdef double accel = gm / (soft*soft)             # <<<<<<<<<<<<<<
+ *     cdef DiskKick result
+ *     result.ux = dx / soft
+*/
+  __pyx_v_accel = (__pyx_v_gm / (__pyx_v_soft * __pyx_v_soft));
+
+  /* "sim/fastphysics.pyx":464
+ *     cdef double accel = gm / (soft*soft)
+ *     cdef DiskKick result
+ *     result.ux = dx / soft             # <<<<<<<<<<<<<<
+ *     result.uy = dy / soft
+ *     result.magnitude = accel * dt
+*/
+  __pyx_v_result.ux = (__pyx_v_dx / __pyx_v_soft);
+
+  /* "sim/fastphysics.pyx":465
+ *     cdef DiskKick result
+ *     result.ux = dx / soft
+ *     result.uy = dy / soft             # <<<<<<<<<<<<<<
+ *     result.magnitude = accel * dt
+ *     result.target = 0.
+*/
+  __pyx_v_result.uy = (__pyx_v_dy / __pyx_v_soft);
+
+  /* "sim/fastphysics.pyx":466
+ *     result.ux = dx / soft
+ *     result.uy = dy / soft
+ *     result.magnitude = accel * dt             # <<<<<<<<<<<<<<
+ *     result.target = 0.
+ *     result.falloff = -1.
+*/
+  __pyx_v_result.magnitude = (__pyx_v_accel * __pyx_v_dt);
+
+  /* "sim/fastphysics.pyx":467
+ *     result.uy = dy / soft
+ *     result.magnitude = accel * dt
+ *     result.target = 0.             # <<<<<<<<<<<<<<
+ *     result.falloff = -1.
+ *     if dist < radius:
+*/
+  __pyx_v_result.target = 0.;
+
+  /* "sim/fastphysics.pyx":468
+ *     result.magnitude = accel * dt
+ *     result.target = 0.
+ *     result.falloff = -1.             # <<<<<<<<<<<<<<
+ *     if dist < radius:
+ *         result.target = direction * sqrt(accel*dist)
+*/
+  __pyx_v_result.falloff = -1.;
+
+  /* "sim/fastphysics.pyx":469
+ *     result.target = 0.
+ *     result.falloff = -1.
+ *     if dist < radius:             # <<<<<<<<<<<<<<
+ *         result.target = direction * sqrt(accel*dist)
+ *         result.falloff = pow(1. - dist/radius, exponent)
+*/
+  __pyx_t_4 = (__pyx_v_dist < __pyx_v_radius);
+
+  if (__pyx_t_4) {
+
+
+    /* "sim/fastphysics.pyx":470
+ *     result.falloff = -1.
+ *     if dist < radius:
+ *         result.target = direction * sqrt(accel*dist)             # <<<<<<<<<<<<<<
+ *         result.falloff = pow(1. - dist/radius, exponent)
+ *     return result
+*/
+    __pyx_v_result.target = (__pyx_v_direction * sqrt((__pyx_v_accel * __pyx_v_dist)));
+
+    /* "sim/fastphysics.pyx":471
+ *     if dist < radius:
+ *         result.target = direction * sqrt(accel*dist)
+ *         result.falloff = pow(1. - dist/radius, exponent)             # <<<<<<<<<<<<<<
+ *     return result
+ * 
+*/
+    __pyx_v_result.falloff = pow((1. - (__pyx_v_dist / __pyx_v_radius)), __pyx_v_exponent);
+
+    /* "sim/fastphysics.pyx":469
+ *     result.target = 0.
+ *     result.falloff = -1.
+ *     if dist < radius:             # <<<<<<<<<<<<<<
+ *         result.target = direction * sqrt(accel*dist)
+ *         result.falloff = pow(1. - dist/radius, exponent)
+*/
+  }
+
+  /* "sim/fastphysics.pyx":472
+ *         result.target = direction * sqrt(accel*dist)
+ *         result.falloff = pow(1. - dist/radius, exponent)
+ *     return result             # <<<<<<<<<<<<<<
+ * 
+ * 
+*/
+  {
+
+    __pyx_r = __pyx_v_result;
+  }
+  goto __pyx_L0;
+
+  /* "sim/fastphysics.pyx":457
+ * 
+ * 
+ * cdef inline DiskKick _disk_kick(double dx, double dy, double gm, double soft2,             # <<<<<<<<<<<<<<
+ *                                 double dt, double radius, double direction,
+ *                                 double exponent) noexcept nogil:
+*/
+
+  /* function exit code */
+  __pyx_L0:;
+
+
+
+
+  return __pyx_r;
+}
+
+/* "sim/fastphysics.pyx":475
+ * 
+ * 
  * cpdef tuple black_hole_cloud_kicks(double[::1] x, double[::1] y,             # <<<<<<<<<<<<<<
  *                                    double[::1] vx, double[::1] vy,
  *                                    double[::1] cloud_mass,
 */
 
-static PyObject *__pyx_pw_3sim_11fastphysics_11black_hole_cloud_kicks(PyObject *__pyx_self, 
+static PyObject *__pyx_pw_3sim_11fastphysics_13black_hole_cloud_kicks(PyObject *__pyx_self, 
 #if CYTHON_VECTORCALL
 PyObject *const *__pyx_args, Py_ssize_t __pyx_nargs, PyObject *__pyx_kwds
 #else
@@ -25234,11 +25692,6 @@ PyObject *__pyx_args, PyObject *__pyx_kwds
 ); /*proto*/
 static PyObject *__pyx_f_3sim_11fastphysics_black_hole_cloud_kicks(__Pyx_memviewslice __pyx_v_x, __Pyx_memviewslice __pyx_v_y, __Pyx_memviewslice __pyx_v_vx, __Pyx_memviewslice __pyx_v_vy, __Pyx_memviewslice __pyx_v_cloud_mass, __Pyx_memviewslice __pyx_v_alive, Py_ssize_t __pyx_v_n, double __pyx_v_hole_x, double __pyx_v_hole_y, double __pyx_v_hole_vx, double __pyx_v_hole_vy, double __pyx_v_hole_mass, double __pyx_v_delta_time, double __pyx_v_swirl_radius, double __pyx_v_angular_momentum, double __pyx_v_gravity, double __pyx_v_softening, double __pyx_v_swirl_exponent, double __pyx_v_swirl_rate, double __pyx_v_circularization, CYTHON_UNUSED int __pyx_skip_dispatch) {
   Py_ssize_t __pyx_v_i;
-  double __pyx_v_dx;
-  double __pyx_v_dy;
-  double __pyx_v_dist;
-  double __pyx_v_soft_dist;
-  double __pyx_v_accel;
   double __pyx_v_ux;
   double __pyx_v_uy;
   double __pyx_v_kick;
@@ -25257,26 +25710,40 @@ static PyObject *__pyx_f_3sim_11fastphysics_black_hole_cloud_kicks(__Pyx_memview
   double __pyx_v_circ;
   double __pyx_v_dvr;
   double __pyx_v_swirl_dir;
+  double __pyx_v_gm;
+  double __pyx_v_soft2;
+  struct __pyx_t_3sim_11fastphysics_DiskKick __pyx_v_field;
+  struct __pyx_t_3sim_11fastphysics_DiskKick *__pyx_v_fields;
+  __Pyx_memviewslice __pyx_v_scratch = { 0, 0, { 0 }, { 0 }, { 0 } };
   PyObject *__pyx_r = NULL;
   __Pyx_RefNannyDeclarations
   double __pyx_t_1;
   int __pyx_t_2;
-  Py_ssize_t __pyx_t_3;
-  Py_ssize_t __pyx_t_4;
-  Py_ssize_t __pyx_t_5;
-  Py_ssize_t __pyx_t_6;
-  Py_ssize_t __pyx_t_7;
+  PyObject *__pyx_t_3 = NULL;
+  PyObject *__pyx_t_4 = NULL;
+  PyObject *__pyx_t_5 = NULL;
+  PyObject *__pyx_t_6 = NULL;
+  PyObject *__pyx_t_7 = NULL;
   PyObject *__pyx_t_8 = NULL;
   PyObject *__pyx_t_9 = NULL;
   PyObject *__pyx_t_10 = NULL;
+  size_t __pyx_t_11;
+  __Pyx_memviewslice __pyx_t_12 = { 0, 0, { 0 }, { 0 }, { 0 } };
+  Py_ssize_t __pyx_t_13;
+  Py_ssize_t __pyx_t_14;
+  Py_ssize_t __pyx_t_15;
+  Py_ssize_t __pyx_t_16;
+  Py_ssize_t __pyx_t_17;
+  double __pyx_t_18;
+  double __pyx_t_19;
   int __pyx_lineno = 0;
   const char *__pyx_filename = NULL;
   int __pyx_clineno = 0;
   __Pyx_RefNannySetupContext("black_hole_cloud_kicks", 0);
 
-  /* "sim/fastphysics.pyx":458
+  /* "sim/fastphysics.pyx":489
  *     cdef Py_ssize_t i
- *     cdef double dx, dy, dist, soft_dist, accel, ux, uy, kick
+ *     cdef double ux, uy, kick
  *     cdef double rec_x = 0., rec_y = 0., frame_vx, frame_vy             # <<<<<<<<<<<<<<
  *     cdef double tx, ty, cur_t, target_t, falloff, blend, dvt, cur_r, circ, dvr
  *     cdef double swirl_dir = 1. if angular_momentum >= 0. else -1.
@@ -25284,12 +25751,12 @@ static PyObject *__pyx_f_3sim_11fastphysics_black_hole_cloud_kicks(__Pyx_memview
   __pyx_v_rec_x = 0.;
   __pyx_v_rec_y = 0.;
 
-  /* "sim/fastphysics.pyx":460
+  /* "sim/fastphysics.pyx":491
  *     cdef double rec_x = 0., rec_y = 0., frame_vx, frame_vy
  *     cdef double tx, ty, cur_t, target_t, falloff, blend, dvt, cur_r, circ, dvr
  *     cdef double swirl_dir = 1. if angular_momentum >= 0. else -1.             # <<<<<<<<<<<<<<
- *     with nogil:
- *         for i in range(n):
+ *     cdef double gm = gravity * hole_mass, soft2 = softening * softening
+ *     cdef DiskKick field
 */
   __pyx_t_2 = (__pyx_v_angular_momentum >= 0.);
 
@@ -25303,9 +25770,251 @@ static PyObject *__pyx_f_3sim_11fastphysics_black_hole_cloud_kicks(__Pyx_memview
 
   __pyx_v_swirl_dir = __pyx_t_1;
 
-  /* "sim/fastphysics.pyx":461
+  /* "sim/fastphysics.pyx":492
  *     cdef double tx, ty, cur_t, target_t, falloff, blend, dvt, cur_r, circ, dvr
  *     cdef double swirl_dir = 1. if angular_momentum >= 0. else -1.
+ *     cdef double gm = gravity * hole_mass, soft2 = softening * softening             # <<<<<<<<<<<<<<
+ *     cdef DiskKick field
+ *     cdef DiskKick* fields = NULL
+*/
+  __pyx_v_gm = (__pyx_v_gravity * __pyx_v_hole_mass);
+  __pyx_v_soft2 = (__pyx_v_softening * __pyx_v_softening);
+
+  /* "sim/fastphysics.pyx":494
+ *     cdef double gm = gravity * hole_mass, soft2 = softening * softening
+ *     cdef DiskKick field
+ *     cdef DiskKick* fields = NULL             # <<<<<<<<<<<<<<
+ *     cdef unsigned char[::1] scratch
+ *     # Precompute only position-dependent terms. Recoil, the moving frame
+*/
+  __pyx_v_fields = NULL;
+
+  /* "sim/fastphysics.pyx":498
+ *     # Precompute only position-dependent terms. Recoil, the moving frame
+ *     # and every update of live velocities must stay in cloud row order.
+ *     if n >= 4096:             # <<<<<<<<<<<<<<
+ *         scratch = np.empty((n, sizeof(DiskKick)), dtype=np.uint8).ravel()
+ *         fields = <DiskKick*>&scratch[0]
+*/
+  __pyx_t_2 = (__pyx_v_n >= 0x1000);
+
+  if (__pyx_t_2) {
+
+
+    /* "sim/fastphysics.pyx":499
+ *     # and every update of live velocities must stay in cloud row order.
+ *     if n >= 4096:
+ *         scratch = np.empty((n, sizeof(DiskKick)), dtype=np.uint8).ravel()             # <<<<<<<<<<<<<<
+ *         fields = <DiskKick*>&scratch[0]
+ *         for i in prange(n, nogil=True, num_threads=4, schedule='static'):
+*/
+    __pyx_t_6 = NULL;
+    __Pyx_GetModuleGlobalName(__pyx_t_7, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 499, __pyx_L1_error)
+    __Pyx_GOTREF(__pyx_t_7);
+    __pyx_t_8 = __Pyx_PyObject_GetAttrStr(__pyx_t_7, __pyx_mstate_global->__pyx_n_u_empty); if (unlikely(!__pyx_t_8)) __PYX_ERR(0, 499, __pyx_L1_error)
+    __Pyx_GOTREF(__pyx_t_8);
+    __Pyx_DECREF(__pyx_t_7); __pyx_t_7 = 0;
+    __pyx_t_7 = PyLong_FromSsize_t(__pyx_v_n); if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 499, __pyx_L1_error)
+    __Pyx_GOTREF(__pyx_t_7);
+    __pyx_t_9 = __Pyx_PyLong_FromSize_t((sizeof(struct __pyx_t_3sim_11fastphysics_DiskKick))); if (unlikely(!__pyx_t_9)) __PYX_ERR(0, 499, __pyx_L1_error)
+    __Pyx_GOTREF(__pyx_t_9);
+    __pyx_t_10 = PyTuple_New(2); if (unlikely(!__pyx_t_10)) __PYX_ERR(0, 499, __pyx_L1_error)
+    __Pyx_GOTREF(__pyx_t_10);
+    __Pyx_GIVEREF(__pyx_t_7);
+    if (__Pyx_PyTuple_SET_ITEM(__pyx_t_10, 0, __pyx_t_7) != (0)) __PYX_ERR(0, 499, __pyx_L1_error);
+    __Pyx_GIVEREF(__pyx_t_9);
+    if (__Pyx_PyTuple_SET_ITEM(__pyx_t_10, 1, __pyx_t_9) != (0)) __PYX_ERR(0, 499, __pyx_L1_error);
+    __pyx_t_7 = 0;
+    __pyx_t_9 = 0;
+    __Pyx_GetModuleGlobalName(__pyx_t_9, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_9)) __PYX_ERR(0, 499, __pyx_L1_error)
+    __Pyx_GOTREF(__pyx_t_9);
+    __pyx_t_7 = __Pyx_PyObject_GetAttrStr(__pyx_t_9, __pyx_mstate_global->__pyx_n_u_uint8); if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 499, __pyx_L1_error)
+    __Pyx_GOTREF(__pyx_t_7);
+    __Pyx_DECREF(__pyx_t_9); __pyx_t_9 = 0;
+    #if CYTHON_VECTORCALL
+    #endif
+    __pyx_t_11 = 1;
+    #if CYTHON_UNPACK_METHODS
+    if (unlikely(PyMethod_Check(__pyx_t_8))) {
+      __pyx_t_6 = PyMethod_GET_SELF(__pyx_t_8);
+      assert(__pyx_t_6);
+      PyObject* __pyx__function = PyMethod_GET_FUNCTION(__pyx_t_8);
+      __Pyx_INCREF(__pyx_t_6);
+      __Pyx_INCREF(__pyx__function);
+      __Pyx_DECREF_SET(__pyx_t_8, __pyx__function);
+      __pyx_t_11 = 0;
+    }
+    #endif
+    {
+      PyObject *__pyx_callargs[3] = {__pyx_t_6, __pyx_t_10, __pyx_t_7};
+      #if CYTHON_VECTORCALL
+      __pyx_t_9 = __pyx_mstate_global->__pyx_tuple[2];
+      if (unlikely(!__pyx_t_9)) __PYX_ERR(0, 499, __pyx_L1_error)
+      __Pyx_INCREF(__pyx_t_9);
+      #else
+      {
+        PyObject *__pyx_temp[1] = {__pyx_mstate_global->__pyx_n_u_dtype};
+        __pyx_t_9 = __Pyx_MakeKwargDict(__pyx_temp, __pyx_callargs+2, 1);
+        if (unlikely(!__pyx_t_9)) __PYX_ERR(0, 499, __pyx_L1_error)
+        __Pyx_GOTREF(__pyx_t_9);
+      }
+      #endif
+      __pyx_t_5 = __Pyx_Object_VectorcallKwds((PyObject*)__pyx_t_8, __pyx_callargs+__pyx_t_11, (2-__pyx_t_11) | (__pyx_t_11*__Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET), __pyx_t_9);
+      __Pyx_XDECREF(__pyx_t_6); __pyx_t_6 = 0;
+      __Pyx_DECREF(__pyx_t_10); __pyx_t_10 = 0;
+      #if CYTHON_VECTORCALL
+      #endif
+      __Pyx_DECREF(__pyx_t_7); __pyx_t_7 = 0;
+      __Pyx_DECREF(__pyx_t_9); __pyx_t_9 = 0;
+      __Pyx_DECREF(__pyx_t_8); __pyx_t_8 = 0;
+      if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 499, __pyx_L1_error)
+      __Pyx_GOTREF(__pyx_t_5);
+    }
+    __pyx_t_4 = __pyx_t_5;
+    __Pyx_INCREF(__pyx_t_4);
+    __pyx_t_11 = 0;
+    {
+      PyObject *__pyx_callargs[2] = {__pyx_t_4, NULL};
+      __pyx_t_3 = __Pyx_PyObject_FastCallMethod((PyObject*)__pyx_mstate_global->__pyx_n_u_ravel, __pyx_callargs+__pyx_t_11, (1-__pyx_t_11) | (1*__Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET));
+      __Pyx_XDECREF(__pyx_t_4); __pyx_t_4 = 0;
+      __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
+      if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 499, __pyx_L1_error)
+      __Pyx_GOTREF(__pyx_t_3);
+    }
+    __pyx_t_12 = __Pyx_PyObject_to_MemoryviewSlice_dc_unsigned_char(__pyx_t_3, PyBUF_WRITABLE); if (unlikely(!__pyx_t_12.memview)) __PYX_ERR(0, 499, __pyx_L1_error)
+    __Pyx_DECREF(__pyx_t_3); __pyx_t_3 = 0;
+    __pyx_v_scratch = __pyx_t_12;
+    __pyx_t_12.memview = NULL;
+    __pyx_t_12.data = NULL;
+
+    /* "sim/fastphysics.pyx":500
+ *     if n >= 4096:
+ *         scratch = np.empty((n, sizeof(DiskKick)), dtype=np.uint8).ravel()
+ *         fields = <DiskKick*>&scratch[0]             # <<<<<<<<<<<<<<
+ *         for i in prange(n, nogil=True, num_threads=4, schedule='static'):
+ *             if alive[i]:
+*/
+    __pyx_t_13 = 0;
+    __pyx_v_fields = ((struct __pyx_t_3sim_11fastphysics_DiskKick *)(&(*((unsigned char *) ( /* dim=0 */ ((char *) (((unsigned char *) __pyx_v_scratch.data) + __pyx_t_13)) )))));
+
+    /* "sim/fastphysics.pyx":501
+ *         scratch = np.empty((n, sizeof(DiskKick)), dtype=np.uint8).ravel()
+ *         fields = <DiskKick*>&scratch[0]
+ *         for i in prange(n, nogil=True, num_threads=4, schedule='static'):             # <<<<<<<<<<<<<<
+ *             if alive[i]:
+ *                 fields[i] = _disk_kick(hole_x-x[i], hole_y-y[i], gm, soft2, delta_time,
+*/
+    {
+        PyThreadState * _save;
+        _save = PyEval_SaveThread();
+        __Pyx_FastGIL_Remember();
+        /*try:*/ {
+          __pyx_t_14 = __pyx_v_n;
+
+          {
+              #if ((defined(__APPLE__) || defined(__OSX__)) && (defined(__GNUC__) && (__GNUC__ > 2 || (__GNUC__ == 2 && (__GNUC_MINOR__ > 95)))))
+                  #undef likely
+                  #undef unlikely
+                  #define likely(x)   (x)
+                  #define unlikely(x) (x)
+              #endif
+              __pyx_t_16 = (__pyx_t_14 - 0 + 1 - 1/abs(1)) / 1;
+              if (__pyx_t_16 > 0)
+              {
+                  #ifdef _OPENMP
+                  #pragma omp parallel num_threads(4) private(__pyx_t_13, __pyx_t_17, __pyx_t_2)
+                  #endif /* _OPENMP */
+                  {
+                      #ifdef _OPENMP
+                      #pragma omp for nowait firstprivate(__pyx_v_i) lastprivate(__pyx_v_i) schedule(static)
+                      #endif /* _OPENMP */
+                      for (__pyx_t_15 = 0; __pyx_t_15 < __pyx_t_16; __pyx_t_15++){
+                          {
+                              __pyx_v_i = (Py_ssize_t)(0 + 1 * __pyx_t_15);
+
+                              /* "sim/fastphysics.pyx":502
+ *         fields = <DiskKick*>&scratch[0]
+ *         for i in prange(n, nogil=True, num_threads=4, schedule='static'):
+ *             if alive[i]:             # <<<<<<<<<<<<<<
+ *                 fields[i] = _disk_kick(hole_x-x[i], hole_y-y[i], gm, soft2, delta_time,
+ *                                        swirl_radius, swirl_dir, swirl_exponent)
+*/
+                              __pyx_t_13 = __pyx_v_i;
+                              __pyx_t_2 = ((*((unsigned char *) ( /* dim=0 */ ((char *) (((unsigned char *) __pyx_v_alive.data) + __pyx_t_13)) ))) != 0);
+
+                              if (__pyx_t_2) {
+
+
+                                /* "sim/fastphysics.pyx":503
+ *         for i in prange(n, nogil=True, num_threads=4, schedule='static'):
+ *             if alive[i]:
+ *                 fields[i] = _disk_kick(hole_x-x[i], hole_y-y[i], gm, soft2, delta_time,             # <<<<<<<<<<<<<<
+ *                                        swirl_radius, swirl_dir, swirl_exponent)
+ *     with nogil:
+*/
+                                __pyx_t_13 = __pyx_v_i;
+                                __pyx_t_17 = __pyx_v_i;
+
+                                /* "sim/fastphysics.pyx":504
+ *             if alive[i]:
+ *                 fields[i] = _disk_kick(hole_x-x[i], hole_y-y[i], gm, soft2, delta_time,
+ *                                        swirl_radius, swirl_dir, swirl_exponent)             # <<<<<<<<<<<<<<
+ *     with nogil:
+ *         for i in range(n):
+*/
+                                (__pyx_v_fields[__pyx_v_i]) = __pyx_f_3sim_11fastphysics__disk_kick((__pyx_v_hole_x - (*((double *) ( /* dim=0 */ ((char *) (((double *) __pyx_v_x.data) + __pyx_t_13)) )))), (__pyx_v_hole_y - (*((double *) ( /* dim=0 */ ((char *) (((double *) __pyx_v_y.data) + __pyx_t_17)) )))), __pyx_v_gm, __pyx_v_soft2, __pyx_v_delta_time, __pyx_v_swirl_radius, __pyx_v_swirl_dir, __pyx_v_swirl_exponent);
+
+                                /* "sim/fastphysics.pyx":502
+ *         fields = <DiskKick*>&scratch[0]
+ *         for i in prange(n, nogil=True, num_threads=4, schedule='static'):
+ *             if alive[i]:             # <<<<<<<<<<<<<<
+ *                 fields[i] = _disk_kick(hole_x-x[i], hole_y-y[i], gm, soft2, delta_time,
+ *                                        swirl_radius, swirl_dir, swirl_exponent)
+*/
+                              }
+                          }
+                      }
+                  }
+              }
+          }
+          #if ((defined(__APPLE__) || defined(__OSX__)) && (defined(__GNUC__) && (__GNUC__ > 2 || (__GNUC__ == 2 && (__GNUC_MINOR__ > 95)))))
+              #undef likely
+              #undef unlikely
+              #define likely(x)   __builtin_expect(!!(x), 1)
+              #define unlikely(x) __builtin_expect(!!(x), 0)
+          #endif
+
+        }
+
+        /* "sim/fastphysics.pyx":501
+ *         scratch = np.empty((n, sizeof(DiskKick)), dtype=np.uint8).ravel()
+ *         fields = <DiskKick*>&scratch[0]
+ *         for i in prange(n, nogil=True, num_threads=4, schedule='static'):             # <<<<<<<<<<<<<<
+ *             if alive[i]:
+ *                 fields[i] = _disk_kick(hole_x-x[i], hole_y-y[i], gm, soft2, delta_time,
+*/
+        /*finally:*/ {
+          /*normal exit:*/{
+            __Pyx_FastGIL_Forget();
+            PyEval_RestoreThread(_save);
+            goto __pyx_L6;
+          }
+          __pyx_L6:;
+        }
+    }
+
+    /* "sim/fastphysics.pyx":498
+ *     # Precompute only position-dependent terms. Recoil, the moving frame
+ *     # and every update of live velocities must stay in cloud row order.
+ *     if n >= 4096:             # <<<<<<<<<<<<<<
+ *         scratch = np.empty((n, sizeof(DiskKick)), dtype=np.uint8).ravel()
+ *         fields = <DiskKick*>&scratch[0]
+*/
+  }
+
+  /* "sim/fastphysics.pyx":505
+ *                 fields[i] = _disk_kick(hole_x-x[i], hole_y-y[i], gm, soft2, delta_time,
+ *                                        swirl_radius, swirl_dir, swirl_exponent)
  *     with nogil:             # <<<<<<<<<<<<<<
  *         for i in range(n):
  *             if not alive[i]:
@@ -25316,166 +26025,146 @@ static PyObject *__pyx_f_3sim_11fastphysics_black_hole_cloud_kicks(__Pyx_memview
       __Pyx_FastGIL_Remember();
       /*try:*/ {
 
-        /* "sim/fastphysics.pyx":462
- *     cdef double swirl_dir = 1. if angular_momentum >= 0. else -1.
+        /* "sim/fastphysics.pyx":506
+ *                                        swirl_radius, swirl_dir, swirl_exponent)
  *     with nogil:
  *         for i in range(n):             # <<<<<<<<<<<<<<
  *             if not alive[i]:
  *                 continue
 */
 
-        __pyx_t_3 = __pyx_v_n;
-        __pyx_t_4 = __pyx_t_3;
+        __pyx_t_16 = __pyx_v_n;
+        __pyx_t_15 = __pyx_t_16;
 
-        for (__pyx_t_5 = 0; __pyx_t_5 < __pyx_t_4; __pyx_t_5+=1) {
-          __pyx_v_i = __pyx_t_5;
+        for (__pyx_t_14 = 0; __pyx_t_14 < __pyx_t_15; __pyx_t_14+=1) {
+          __pyx_v_i = __pyx_t_14;
 
-          /* "sim/fastphysics.pyx":463
+          /* "sim/fastphysics.pyx":507
  *     with nogil:
  *         for i in range(n):
  *             if not alive[i]:             # <<<<<<<<<<<<<<
  *                 continue
- *             dx = hole_x - x[i]
+ *             if fields != NULL:
 */
-          __pyx_t_6 = __pyx_v_i;
-          __pyx_t_2 = (!((*((unsigned char *) ( /* dim=0 */ ((char *) (((unsigned char *) __pyx_v_alive.data) + __pyx_t_6)) ))) != 0));
+          __pyx_t_17 = __pyx_v_i;
+          __pyx_t_2 = (!((*((unsigned char *) ( /* dim=0 */ ((char *) (((unsigned char *) __pyx_v_alive.data) + __pyx_t_17)) ))) != 0));
 
           if (__pyx_t_2) {
 
 
-            /* "sim/fastphysics.pyx":464
+            /* "sim/fastphysics.pyx":508
  *         for i in range(n):
  *             if not alive[i]:
  *                 continue             # <<<<<<<<<<<<<<
- *             dx = hole_x - x[i]
- *             dy = hole_y - y[i]
+ *             if fields != NULL:
+ *                 field = fields[i]
 */
-            goto __pyx_L6_continue;
+            goto __pyx_L17_continue;
 
-            /* "sim/fastphysics.pyx":463
+            /* "sim/fastphysics.pyx":507
  *     with nogil:
  *         for i in range(n):
  *             if not alive[i]:             # <<<<<<<<<<<<<<
  *                 continue
- *             dx = hole_x - x[i]
+ *             if fields != NULL:
 */
           }
 
-          /* "sim/fastphysics.pyx":465
+          /* "sim/fastphysics.pyx":509
  *             if not alive[i]:
  *                 continue
- *             dx = hole_x - x[i]             # <<<<<<<<<<<<<<
- *             dy = hole_y - y[i]
- *             dist = sqrt(dx * dx + dy * dy)
+ *             if fields != NULL:             # <<<<<<<<<<<<<<
+ *                 field = fields[i]
+ *             else:
 */
-          __pyx_t_6 = __pyx_v_i;
-          __pyx_v_dx = (__pyx_v_hole_x - (*((double *) ( /* dim=0 */ ((char *) (((double *) __pyx_v_x.data) + __pyx_t_6)) ))));
-
-          /* "sim/fastphysics.pyx":466
- *                 continue
- *             dx = hole_x - x[i]
- *             dy = hole_y - y[i]             # <<<<<<<<<<<<<<
- *             dist = sqrt(dx * dx + dy * dy)
- *             if dist < 1.:
-*/
-          __pyx_t_6 = __pyx_v_i;
-          __pyx_v_dy = (__pyx_v_hole_y - (*((double *) ( /* dim=0 */ ((char *) (((double *) __pyx_v_y.data) + __pyx_t_6)) ))));
-
-          /* "sim/fastphysics.pyx":467
- *             dx = hole_x - x[i]
- *             dy = hole_y - y[i]
- *             dist = sqrt(dx * dx + dy * dy)             # <<<<<<<<<<<<<<
- *             if dist < 1.:
- *                 dist = 1.
-*/
-          __pyx_v_dist = sqrt(((__pyx_v_dx * __pyx_v_dx) + (__pyx_v_dy * __pyx_v_dy)));
-
-          /* "sim/fastphysics.pyx":468
- *             dy = hole_y - y[i]
- *             dist = sqrt(dx * dx + dy * dy)
- *             if dist < 1.:             # <<<<<<<<<<<<<<
- *                 dist = 1.
- *             soft_dist = sqrt(dist * dist + softening * softening)
-*/
-          __pyx_t_2 = (__pyx_v_dist < 1.);
+          __pyx_t_2 = (__pyx_v_fields != NULL);
 
           if (__pyx_t_2) {
 
 
-            /* "sim/fastphysics.pyx":469
- *             dist = sqrt(dx * dx + dy * dy)
- *             if dist < 1.:
- *                 dist = 1.             # <<<<<<<<<<<<<<
- *             soft_dist = sqrt(dist * dist + softening * softening)
- *             accel = gravity * hole_mass / (soft_dist * soft_dist)
+            /* "sim/fastphysics.pyx":510
+ *                 continue
+ *             if fields != NULL:
+ *                 field = fields[i]             # <<<<<<<<<<<<<<
+ *             else:
+ *                 field = _disk_kick(hole_x-x[i], hole_y-y[i], gm, soft2, delta_time,
 */
-            __pyx_v_dist = 1.;
+            __pyx_v_field = (__pyx_v_fields[__pyx_v_i]);
 
-            /* "sim/fastphysics.pyx":468
- *             dy = hole_y - y[i]
- *             dist = sqrt(dx * dx + dy * dy)
- *             if dist < 1.:             # <<<<<<<<<<<<<<
- *                 dist = 1.
- *             soft_dist = sqrt(dist * dist + softening * softening)
+            /* "sim/fastphysics.pyx":509
+ *             if not alive[i]:
+ *                 continue
+ *             if fields != NULL:             # <<<<<<<<<<<<<<
+ *                 field = fields[i]
+ *             else:
 */
+            goto __pyx_L20;
           }
 
-          /* "sim/fastphysics.pyx":470
- *             if dist < 1.:
- *                 dist = 1.
- *             soft_dist = sqrt(dist * dist + softening * softening)             # <<<<<<<<<<<<<<
- *             accel = gravity * hole_mass / (soft_dist * soft_dist)
- *             ux = dx / soft_dist
+          /* "sim/fastphysics.pyx":512
+ *                 field = fields[i]
+ *             else:
+ *                 field = _disk_kick(hole_x-x[i], hole_y-y[i], gm, soft2, delta_time,             # <<<<<<<<<<<<<<
+ *                                    swirl_radius, swirl_dir, swirl_exponent)
+ *             ux, uy, kick = field.ux, field.uy, field.magnitude
 */
-          __pyx_v_soft_dist = sqrt(((__pyx_v_dist * __pyx_v_dist) + (__pyx_v_softening * __pyx_v_softening)));
+          /*else*/ {
+            __pyx_t_17 = __pyx_v_i;
+            __pyx_t_13 = __pyx_v_i;
 
-          /* "sim/fastphysics.pyx":471
- *                 dist = 1.
- *             soft_dist = sqrt(dist * dist + softening * softening)
- *             accel = gravity * hole_mass / (soft_dist * soft_dist)             # <<<<<<<<<<<<<<
- *             ux = dx / soft_dist
- *             uy = dy / soft_dist
+            /* "sim/fastphysics.pyx":513
+ *             else:
+ *                 field = _disk_kick(hole_x-x[i], hole_y-y[i], gm, soft2, delta_time,
+ *                                    swirl_radius, swirl_dir, swirl_exponent)             # <<<<<<<<<<<<<<
+ *             ux, uy, kick = field.ux, field.uy, field.magnitude
+ *             falloff, target_t = field.falloff, field.target
 */
-          __pyx_v_accel = ((__pyx_v_gravity * __pyx_v_hole_mass) / (__pyx_v_soft_dist * __pyx_v_soft_dist));
+            __pyx_v_field = __pyx_f_3sim_11fastphysics__disk_kick((__pyx_v_hole_x - (*((double *) ( /* dim=0 */ ((char *) (((double *) __pyx_v_x.data) + __pyx_t_17)) )))), (__pyx_v_hole_y - (*((double *) ( /* dim=0 */ ((char *) (((double *) __pyx_v_y.data) + __pyx_t_13)) )))), __pyx_v_gm, __pyx_v_soft2, __pyx_v_delta_time, __pyx_v_swirl_radius, __pyx_v_swirl_dir, __pyx_v_swirl_exponent);
+          }
+          __pyx_L20:;
 
-          /* "sim/fastphysics.pyx":472
- *             soft_dist = sqrt(dist * dist + softening * softening)
- *             accel = gravity * hole_mass / (soft_dist * soft_dist)
- *             ux = dx / soft_dist             # <<<<<<<<<<<<<<
- *             uy = dy / soft_dist
- *             kick = accel * delta_time
-*/
-          __pyx_v_ux = (__pyx_v_dx / __pyx_v_soft_dist);
-
-          /* "sim/fastphysics.pyx":473
- *             accel = gravity * hole_mass / (soft_dist * soft_dist)
- *             ux = dx / soft_dist
- *             uy = dy / soft_dist             # <<<<<<<<<<<<<<
- *             kick = accel * delta_time
+          /* "sim/fastphysics.pyx":514
+ *                 field = _disk_kick(hole_x-x[i], hole_y-y[i], gm, soft2, delta_time,
+ *                                    swirl_radius, swirl_dir, swirl_exponent)
+ *             ux, uy, kick = field.ux, field.uy, field.magnitude             # <<<<<<<<<<<<<<
+ *             falloff, target_t = field.falloff, field.target
  *             frame_vx = hole_vx - rec_x
 */
-          __pyx_v_uy = (__pyx_v_dy / __pyx_v_soft_dist);
+          __pyx_t_1 = __pyx_v_field.ux;
 
-          /* "sim/fastphysics.pyx":474
- *             ux = dx / soft_dist
- *             uy = dy / soft_dist
- *             kick = accel * delta_time             # <<<<<<<<<<<<<<
+          __pyx_t_18 = __pyx_v_field.uy;
+
+          __pyx_t_19 = __pyx_v_field.magnitude;
+
+          __pyx_v_ux = __pyx_t_1;
+          __pyx_v_uy = __pyx_t_18;
+          __pyx_v_kick = __pyx_t_19;
+
+          /* "sim/fastphysics.pyx":515
+ *                                    swirl_radius, swirl_dir, swirl_exponent)
+ *             ux, uy, kick = field.ux, field.uy, field.magnitude
+ *             falloff, target_t = field.falloff, field.target             # <<<<<<<<<<<<<<
  *             frame_vx = hole_vx - rec_x
  *             frame_vy = hole_vy - rec_y
 */
-          __pyx_v_kick = (__pyx_v_accel * __pyx_v_delta_time);
+          __pyx_t_19 = __pyx_v_field.falloff;
 
-          /* "sim/fastphysics.pyx":475
- *             uy = dy / soft_dist
- *             kick = accel * delta_time
+          __pyx_t_18 = __pyx_v_field.target;
+
+          __pyx_v_falloff = __pyx_t_19;
+          __pyx_v_target_t = __pyx_t_18;
+
+          /* "sim/fastphysics.pyx":516
+ *             ux, uy, kick = field.ux, field.uy, field.magnitude
+ *             falloff, target_t = field.falloff, field.target
  *             frame_vx = hole_vx - rec_x             # <<<<<<<<<<<<<<
  *             frame_vy = hole_vy - rec_y
  *             vx[i] += ux * kick
 */
           __pyx_v_frame_vx = (__pyx_v_hole_vx - __pyx_v_rec_x);
 
-          /* "sim/fastphysics.pyx":476
- *             kick = accel * delta_time
+          /* "sim/fastphysics.pyx":517
+ *             falloff, target_t = field.falloff, field.target
  *             frame_vx = hole_vx - rec_x
  *             frame_vy = hole_vy - rec_y             # <<<<<<<<<<<<<<
  *             vx[i] += ux * kick
@@ -25483,96 +26172,78 @@ static PyObject *__pyx_f_3sim_11fastphysics_black_hole_cloud_kicks(__Pyx_memview
 */
           __pyx_v_frame_vy = (__pyx_v_hole_vy - __pyx_v_rec_y);
 
-          /* "sim/fastphysics.pyx":477
+          /* "sim/fastphysics.pyx":518
  *             frame_vx = hole_vx - rec_x
  *             frame_vy = hole_vy - rec_y
  *             vx[i] += ux * kick             # <<<<<<<<<<<<<<
  *             vy[i] += uy * kick
- *             if dist < swirl_radius:
+ *             if falloff >= 0.:
 */
-          __pyx_t_6 = __pyx_v_i;
-          *((double *) ( /* dim=0 */ ((char *) (((double *) __pyx_v_vx.data) + __pyx_t_6)) )) += (__pyx_v_ux * __pyx_v_kick);
+          __pyx_t_13 = __pyx_v_i;
+          *((double *) ( /* dim=0 */ ((char *) (((double *) __pyx_v_vx.data) + __pyx_t_13)) )) += (__pyx_v_ux * __pyx_v_kick);
 
-          /* "sim/fastphysics.pyx":478
+          /* "sim/fastphysics.pyx":519
  *             frame_vy = hole_vy - rec_y
  *             vx[i] += ux * kick
  *             vy[i] += uy * kick             # <<<<<<<<<<<<<<
- *             if dist < swirl_radius:
+ *             if falloff >= 0.:
  *                 tx = -uy
 */
-          __pyx_t_6 = __pyx_v_i;
-          *((double *) ( /* dim=0 */ ((char *) (((double *) __pyx_v_vy.data) + __pyx_t_6)) )) += (__pyx_v_uy * __pyx_v_kick);
+          __pyx_t_13 = __pyx_v_i;
+          *((double *) ( /* dim=0 */ ((char *) (((double *) __pyx_v_vy.data) + __pyx_t_13)) )) += (__pyx_v_uy * __pyx_v_kick);
 
-          /* "sim/fastphysics.pyx":479
+          /* "sim/fastphysics.pyx":520
  *             vx[i] += ux * kick
  *             vy[i] += uy * kick
- *             if dist < swirl_radius:             # <<<<<<<<<<<<<<
+ *             if falloff >= 0.:             # <<<<<<<<<<<<<<
  *                 tx = -uy
  *                 ty = ux
 */
-          __pyx_t_2 = (__pyx_v_dist < __pyx_v_swirl_radius);
+          __pyx_t_2 = (__pyx_v_falloff >= 0.);
 
           if (__pyx_t_2) {
 
 
-            /* "sim/fastphysics.pyx":480
+            /* "sim/fastphysics.pyx":521
  *             vy[i] += uy * kick
- *             if dist < swirl_radius:
+ *             if falloff >= 0.:
  *                 tx = -uy             # <<<<<<<<<<<<<<
  *                 ty = ux
  *                 cur_t = (vx[i] - frame_vx) * tx + (vy[i] - frame_vy) * ty
 */
             __pyx_v_tx = (-__pyx_v_uy);
 
-            /* "sim/fastphysics.pyx":481
- *             if dist < swirl_radius:
+            /* "sim/fastphysics.pyx":522
+ *             if falloff >= 0.:
  *                 tx = -uy
  *                 ty = ux             # <<<<<<<<<<<<<<
  *                 cur_t = (vx[i] - frame_vx) * tx + (vy[i] - frame_vy) * ty
- *                 target_t = swirl_dir * sqrt(accel * dist)
+ *                 blend = swirl_rate * falloff * delta_time
 */
             __pyx_v_ty = __pyx_v_ux;
 
-            /* "sim/fastphysics.pyx":482
+            /* "sim/fastphysics.pyx":523
  *                 tx = -uy
  *                 ty = ux
  *                 cur_t = (vx[i] - frame_vx) * tx + (vy[i] - frame_vy) * ty             # <<<<<<<<<<<<<<
- *                 target_t = swirl_dir * sqrt(accel * dist)
- *                 falloff = pow(1. - dist / swirl_radius, swirl_exponent)
-*/
-            __pyx_t_6 = __pyx_v_i;
-            __pyx_t_7 = __pyx_v_i;
-            __pyx_v_cur_t = ((((*((double *) ( /* dim=0 */ ((char *) (((double *) __pyx_v_vx.data) + __pyx_t_6)) ))) - __pyx_v_frame_vx) * __pyx_v_tx) + (((*((double *) ( /* dim=0 */ ((char *) (((double *) __pyx_v_vy.data) + __pyx_t_7)) ))) - __pyx_v_frame_vy) * __pyx_v_ty));
-
-            /* "sim/fastphysics.pyx":483
- *                 ty = ux
- *                 cur_t = (vx[i] - frame_vx) * tx + (vy[i] - frame_vy) * ty
- *                 target_t = swirl_dir * sqrt(accel * dist)             # <<<<<<<<<<<<<<
- *                 falloff = pow(1. - dist / swirl_radius, swirl_exponent)
- *                 blend = swirl_rate * falloff * delta_time
-*/
-            __pyx_v_target_t = (__pyx_v_swirl_dir * sqrt((__pyx_v_accel * __pyx_v_dist)));
-
-            /* "sim/fastphysics.pyx":484
- *                 cur_t = (vx[i] - frame_vx) * tx + (vy[i] - frame_vy) * ty
- *                 target_t = swirl_dir * sqrt(accel * dist)
- *                 falloff = pow(1. - dist / swirl_radius, swirl_exponent)             # <<<<<<<<<<<<<<
  *                 blend = swirl_rate * falloff * delta_time
  *                 if blend > 1.:
 */
-            __pyx_v_falloff = pow((1. - (__pyx_v_dist / __pyx_v_swirl_radius)), __pyx_v_swirl_exponent);
+            __pyx_t_13 = __pyx_v_i;
+            __pyx_t_17 = __pyx_v_i;
+            __pyx_v_cur_t = ((((*((double *) ( /* dim=0 */ ((char *) (((double *) __pyx_v_vx.data) + __pyx_t_13)) ))) - __pyx_v_frame_vx) * __pyx_v_tx) + (((*((double *) ( /* dim=0 */ ((char *) (((double *) __pyx_v_vy.data) + __pyx_t_17)) ))) - __pyx_v_frame_vy) * __pyx_v_ty));
 
-            /* "sim/fastphysics.pyx":485
- *                 target_t = swirl_dir * sqrt(accel * dist)
- *                 falloff = pow(1. - dist / swirl_radius, swirl_exponent)
+            /* "sim/fastphysics.pyx":524
+ *                 ty = ux
+ *                 cur_t = (vx[i] - frame_vx) * tx + (vy[i] - frame_vy) * ty
  *                 blend = swirl_rate * falloff * delta_time             # <<<<<<<<<<<<<<
  *                 if blend > 1.:
  *                     blend = 1.
 */
             __pyx_v_blend = ((__pyx_v_swirl_rate * __pyx_v_falloff) * __pyx_v_delta_time);
 
-            /* "sim/fastphysics.pyx":486
- *                 falloff = pow(1. - dist / swirl_radius, swirl_exponent)
+            /* "sim/fastphysics.pyx":525
+ *                 cur_t = (vx[i] - frame_vx) * tx + (vy[i] - frame_vy) * ty
  *                 blend = swirl_rate * falloff * delta_time
  *                 if blend > 1.:             # <<<<<<<<<<<<<<
  *                     blend = 1.
@@ -25583,7 +26254,7 @@ static PyObject *__pyx_f_3sim_11fastphysics_black_hole_cloud_kicks(__Pyx_memview
             if (__pyx_t_2) {
 
 
-              /* "sim/fastphysics.pyx":487
+              /* "sim/fastphysics.pyx":526
  *                 blend = swirl_rate * falloff * delta_time
  *                 if blend > 1.:
  *                     blend = 1.             # <<<<<<<<<<<<<<
@@ -25592,8 +26263,8 @@ static PyObject *__pyx_f_3sim_11fastphysics_black_hole_cloud_kicks(__Pyx_memview
 */
               __pyx_v_blend = 1.;
 
-              /* "sim/fastphysics.pyx":486
- *                 falloff = pow(1. - dist / swirl_radius, swirl_exponent)
+              /* "sim/fastphysics.pyx":525
+ *                 cur_t = (vx[i] - frame_vx) * tx + (vy[i] - frame_vy) * ty
  *                 blend = swirl_rate * falloff * delta_time
  *                 if blend > 1.:             # <<<<<<<<<<<<<<
  *                     blend = 1.
@@ -25601,7 +26272,7 @@ static PyObject *__pyx_f_3sim_11fastphysics_black_hole_cloud_kicks(__Pyx_memview
 */
             }
 
-            /* "sim/fastphysics.pyx":488
+            /* "sim/fastphysics.pyx":527
  *                 if blend > 1.:
  *                     blend = 1.
  *                 dvt = (target_t - cur_t) * blend             # <<<<<<<<<<<<<<
@@ -25610,38 +26281,38 @@ static PyObject *__pyx_f_3sim_11fastphysics_black_hole_cloud_kicks(__Pyx_memview
 */
             __pyx_v_dvt = ((__pyx_v_target_t - __pyx_v_cur_t) * __pyx_v_blend);
 
-            /* "sim/fastphysics.pyx":489
+            /* "sim/fastphysics.pyx":528
  *                     blend = 1.
  *                 dvt = (target_t - cur_t) * blend
  *                 vx[i] += dvt * tx             # <<<<<<<<<<<<<<
  *                 vy[i] += dvt * ty
  *                 cur_r = (vx[i] - frame_vx) * ux + (vy[i] - frame_vy) * uy
 */
-            __pyx_t_7 = __pyx_v_i;
-            *((double *) ( /* dim=0 */ ((char *) (((double *) __pyx_v_vx.data) + __pyx_t_7)) )) += (__pyx_v_dvt * __pyx_v_tx);
+            __pyx_t_17 = __pyx_v_i;
+            *((double *) ( /* dim=0 */ ((char *) (((double *) __pyx_v_vx.data) + __pyx_t_17)) )) += (__pyx_v_dvt * __pyx_v_tx);
 
-            /* "sim/fastphysics.pyx":490
+            /* "sim/fastphysics.pyx":529
  *                 dvt = (target_t - cur_t) * blend
  *                 vx[i] += dvt * tx
  *                 vy[i] += dvt * ty             # <<<<<<<<<<<<<<
  *                 cur_r = (vx[i] - frame_vx) * ux + (vy[i] - frame_vy) * uy
  *                 circ = circularization * falloff * delta_time
 */
-            __pyx_t_7 = __pyx_v_i;
-            *((double *) ( /* dim=0 */ ((char *) (((double *) __pyx_v_vy.data) + __pyx_t_7)) )) += (__pyx_v_dvt * __pyx_v_ty);
+            __pyx_t_17 = __pyx_v_i;
+            *((double *) ( /* dim=0 */ ((char *) (((double *) __pyx_v_vy.data) + __pyx_t_17)) )) += (__pyx_v_dvt * __pyx_v_ty);
 
-            /* "sim/fastphysics.pyx":491
+            /* "sim/fastphysics.pyx":530
  *                 vx[i] += dvt * tx
  *                 vy[i] += dvt * ty
  *                 cur_r = (vx[i] - frame_vx) * ux + (vy[i] - frame_vy) * uy             # <<<<<<<<<<<<<<
  *                 circ = circularization * falloff * delta_time
  *                 if circ > 1.:
 */
-            __pyx_t_7 = __pyx_v_i;
-            __pyx_t_6 = __pyx_v_i;
-            __pyx_v_cur_r = ((((*((double *) ( /* dim=0 */ ((char *) (((double *) __pyx_v_vx.data) + __pyx_t_7)) ))) - __pyx_v_frame_vx) * __pyx_v_ux) + (((*((double *) ( /* dim=0 */ ((char *) (((double *) __pyx_v_vy.data) + __pyx_t_6)) ))) - __pyx_v_frame_vy) * __pyx_v_uy));
+            __pyx_t_17 = __pyx_v_i;
+            __pyx_t_13 = __pyx_v_i;
+            __pyx_v_cur_r = ((((*((double *) ( /* dim=0 */ ((char *) (((double *) __pyx_v_vx.data) + __pyx_t_17)) ))) - __pyx_v_frame_vx) * __pyx_v_ux) + (((*((double *) ( /* dim=0 */ ((char *) (((double *) __pyx_v_vy.data) + __pyx_t_13)) ))) - __pyx_v_frame_vy) * __pyx_v_uy));
 
-            /* "sim/fastphysics.pyx":492
+            /* "sim/fastphysics.pyx":531
  *                 vy[i] += dvt * ty
  *                 cur_r = (vx[i] - frame_vx) * ux + (vy[i] - frame_vy) * uy
  *                 circ = circularization * falloff * delta_time             # <<<<<<<<<<<<<<
@@ -25650,7 +26321,7 @@ static PyObject *__pyx_f_3sim_11fastphysics_black_hole_cloud_kicks(__Pyx_memview
 */
             __pyx_v_circ = ((__pyx_v_circularization * __pyx_v_falloff) * __pyx_v_delta_time);
 
-            /* "sim/fastphysics.pyx":493
+            /* "sim/fastphysics.pyx":532
  *                 cur_r = (vx[i] - frame_vx) * ux + (vy[i] - frame_vy) * uy
  *                 circ = circularization * falloff * delta_time
  *                 if circ > 1.:             # <<<<<<<<<<<<<<
@@ -25662,7 +26333,7 @@ static PyObject *__pyx_f_3sim_11fastphysics_black_hole_cloud_kicks(__Pyx_memview
             if (__pyx_t_2) {
 
 
-              /* "sim/fastphysics.pyx":494
+              /* "sim/fastphysics.pyx":533
  *                 circ = circularization * falloff * delta_time
  *                 if circ > 1.:
  *                     circ = 1.             # <<<<<<<<<<<<<<
@@ -25671,7 +26342,7 @@ static PyObject *__pyx_f_3sim_11fastphysics_black_hole_cloud_kicks(__Pyx_memview
 */
               __pyx_v_circ = 1.;
 
-              /* "sim/fastphysics.pyx":493
+              /* "sim/fastphysics.pyx":532
  *                 cur_r = (vx[i] - frame_vx) * ux + (vy[i] - frame_vy) * uy
  *                 circ = circularization * falloff * delta_time
  *                 if circ > 1.:             # <<<<<<<<<<<<<<
@@ -25680,7 +26351,7 @@ static PyObject *__pyx_f_3sim_11fastphysics_black_hole_cloud_kicks(__Pyx_memview
 */
             }
 
-            /* "sim/fastphysics.pyx":495
+            /* "sim/fastphysics.pyx":534
  *                 if circ > 1.:
  *                     circ = 1.
  *                 dvr = -cur_r * circ             # <<<<<<<<<<<<<<
@@ -25689,62 +26360,62 @@ static PyObject *__pyx_f_3sim_11fastphysics_black_hole_cloud_kicks(__Pyx_memview
 */
             __pyx_v_dvr = ((-__pyx_v_cur_r) * __pyx_v_circ);
 
-            /* "sim/fastphysics.pyx":496
+            /* "sim/fastphysics.pyx":535
  *                     circ = 1.
  *                 dvr = -cur_r * circ
  *                 vx[i] += dvr * ux             # <<<<<<<<<<<<<<
  *                 vy[i] += dvr * uy
  *             rec_x += ux * kick * cloud_mass[i] / hole_mass
 */
-            __pyx_t_6 = __pyx_v_i;
-            *((double *) ( /* dim=0 */ ((char *) (((double *) __pyx_v_vx.data) + __pyx_t_6)) )) += (__pyx_v_dvr * __pyx_v_ux);
+            __pyx_t_13 = __pyx_v_i;
+            *((double *) ( /* dim=0 */ ((char *) (((double *) __pyx_v_vx.data) + __pyx_t_13)) )) += (__pyx_v_dvr * __pyx_v_ux);
 
-            /* "sim/fastphysics.pyx":497
+            /* "sim/fastphysics.pyx":536
  *                 dvr = -cur_r * circ
  *                 vx[i] += dvr * ux
  *                 vy[i] += dvr * uy             # <<<<<<<<<<<<<<
  *             rec_x += ux * kick * cloud_mass[i] / hole_mass
  *             rec_y += uy * kick * cloud_mass[i] / hole_mass
 */
-            __pyx_t_6 = __pyx_v_i;
-            *((double *) ( /* dim=0 */ ((char *) (((double *) __pyx_v_vy.data) + __pyx_t_6)) )) += (__pyx_v_dvr * __pyx_v_uy);
+            __pyx_t_13 = __pyx_v_i;
+            *((double *) ( /* dim=0 */ ((char *) (((double *) __pyx_v_vy.data) + __pyx_t_13)) )) += (__pyx_v_dvr * __pyx_v_uy);
 
-            /* "sim/fastphysics.pyx":479
+            /* "sim/fastphysics.pyx":520
  *             vx[i] += ux * kick
  *             vy[i] += uy * kick
- *             if dist < swirl_radius:             # <<<<<<<<<<<<<<
+ *             if falloff >= 0.:             # <<<<<<<<<<<<<<
  *                 tx = -uy
  *                 ty = ux
 */
           }
 
-          /* "sim/fastphysics.pyx":498
+          /* "sim/fastphysics.pyx":537
  *                 vx[i] += dvr * ux
  *                 vy[i] += dvr * uy
  *             rec_x += ux * kick * cloud_mass[i] / hole_mass             # <<<<<<<<<<<<<<
  *             rec_y += uy * kick * cloud_mass[i] / hole_mass
  *     return rec_x, rec_y
 */
-          __pyx_t_6 = __pyx_v_i;
-          __pyx_v_rec_x = (__pyx_v_rec_x + (((__pyx_v_ux * __pyx_v_kick) * (*((double *) ( /* dim=0 */ ((char *) (((double *) __pyx_v_cloud_mass.data) + __pyx_t_6)) )))) / __pyx_v_hole_mass));
+          __pyx_t_13 = __pyx_v_i;
+          __pyx_v_rec_x = (__pyx_v_rec_x + (((__pyx_v_ux * __pyx_v_kick) * (*((double *) ( /* dim=0 */ ((char *) (((double *) __pyx_v_cloud_mass.data) + __pyx_t_13)) )))) / __pyx_v_hole_mass));
 
-          /* "sim/fastphysics.pyx":499
+          /* "sim/fastphysics.pyx":538
  *                 vy[i] += dvr * uy
  *             rec_x += ux * kick * cloud_mass[i] / hole_mass
  *             rec_y += uy * kick * cloud_mass[i] / hole_mass             # <<<<<<<<<<<<<<
  *     return rec_x, rec_y
  * 
 */
-          __pyx_t_6 = __pyx_v_i;
-          __pyx_v_rec_y = (__pyx_v_rec_y + (((__pyx_v_uy * __pyx_v_kick) * (*((double *) ( /* dim=0 */ ((char *) (((double *) __pyx_v_cloud_mass.data) + __pyx_t_6)) )))) / __pyx_v_hole_mass));
-          __pyx_L6_continue:;
+          __pyx_t_13 = __pyx_v_i;
+          __pyx_v_rec_y = (__pyx_v_rec_y + (((__pyx_v_uy * __pyx_v_kick) * (*((double *) ( /* dim=0 */ ((char *) (((double *) __pyx_v_cloud_mass.data) + __pyx_t_13)) )))) / __pyx_v_hole_mass));
+          __pyx_L17_continue:;
         }
 
       }
 
-      /* "sim/fastphysics.pyx":461
- *     cdef double tx, ty, cur_t, target_t, falloff, blend, dvt, cur_r, circ, dvr
- *     cdef double swirl_dir = 1. if angular_momentum >= 0. else -1.
+      /* "sim/fastphysics.pyx":505
+ *                 fields[i] = _disk_kick(hole_x-x[i], hole_y-y[i], gm, soft2, delta_time,
+ *                                        swirl_radius, swirl_dir, swirl_exponent)
  *     with nogil:             # <<<<<<<<<<<<<<
  *         for i in range(n):
  *             if not alive[i]:
@@ -25753,43 +26424,43 @@ static PyObject *__pyx_f_3sim_11fastphysics_black_hole_cloud_kicks(__Pyx_memview
         /*normal exit:*/{
           __Pyx_FastGIL_Forget();
           PyEval_RestoreThread(_save);
-          goto __pyx_L5;
+          goto __pyx_L16;
         }
-        __pyx_L5:;
+        __pyx_L16:;
       }
   }
 
-  /* "sim/fastphysics.pyx":500
+  /* "sim/fastphysics.pyx":539
  *             rec_x += ux * kick * cloud_mass[i] / hole_mass
  *             rec_y += uy * kick * cloud_mass[i] / hole_mass
  *     return rec_x, rec_y             # <<<<<<<<<<<<<<
  * 
  * 
 */
-  __pyx_t_8 = PyFloat_FromDouble(__pyx_v_rec_x); if (unlikely(!__pyx_t_8)) __PYX_ERR(0, 500, __pyx_L1_error)
-  __Pyx_GOTREF(__pyx_t_8);
-  __pyx_t_9 = PyFloat_FromDouble(__pyx_v_rec_y); if (unlikely(!__pyx_t_9)) __PYX_ERR(0, 500, __pyx_L1_error)
-  __Pyx_GOTREF(__pyx_t_9);
-  __pyx_t_10 = PyTuple_New(2); if (unlikely(!__pyx_t_10)) __PYX_ERR(0, 500, __pyx_L1_error)
-  __Pyx_GOTREF(__pyx_t_10);
-  __Pyx_GIVEREF(__pyx_t_8);
-  if (__Pyx_PyTuple_SET_ITEM(__pyx_t_10, 0, __pyx_t_8) != (0)) __PYX_ERR(0, 500, __pyx_L1_error);
-  __Pyx_GIVEREF(__pyx_t_9);
-  if (__Pyx_PyTuple_SET_ITEM(__pyx_t_10, 1, __pyx_t_9) != (0)) __PYX_ERR(0, 500, __pyx_L1_error);
-  __pyx_t_8 = 0;
-  __pyx_t_9 = 0;
+  __pyx_t_3 = PyFloat_FromDouble(__pyx_v_rec_x); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 539, __pyx_L1_error)
+  __Pyx_GOTREF(__pyx_t_3);
+  __pyx_t_5 = PyFloat_FromDouble(__pyx_v_rec_y); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 539, __pyx_L1_error)
+  __Pyx_GOTREF(__pyx_t_5);
+  __pyx_t_4 = PyTuple_New(2); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 539, __pyx_L1_error)
+  __Pyx_GOTREF(__pyx_t_4);
+  __Pyx_GIVEREF(__pyx_t_3);
+  if (__Pyx_PyTuple_SET_ITEM(__pyx_t_4, 0, __pyx_t_3) != (0)) __PYX_ERR(0, 539, __pyx_L1_error);
+  __Pyx_GIVEREF(__pyx_t_5);
+  if (__Pyx_PyTuple_SET_ITEM(__pyx_t_4, 1, __pyx_t_5) != (0)) __PYX_ERR(0, 539, __pyx_L1_error);
+  __pyx_t_3 = 0;
+  __pyx_t_5 = 0;
   {
     PyObject *__pyx_temp;
     {
       __pyx_temp = __pyx_r;
-      __pyx_r = ((PyObject*)__pyx_t_10);
+      __pyx_r = ((PyObject*)__pyx_t_4);
     }
     __Pyx_XDECREF(__pyx_temp);
   }
-  __pyx_t_10 = 0;
+  __pyx_t_4 = 0;
   goto __pyx_L0;
 
-  /* "sim/fastphysics.pyx":444
+  /* "sim/fastphysics.pyx":475
  * 
  * 
  * cpdef tuple black_hole_cloud_kicks(double[::1] x, double[::1] y,             # <<<<<<<<<<<<<<
@@ -25799,9 +26470,15 @@ static PyObject *__pyx_f_3sim_11fastphysics_black_hole_cloud_kicks(__Pyx_memview
 
   /* function exit code */
   __pyx_L1_error:;
+  __Pyx_XDECREF(__pyx_t_3);
+  __Pyx_XDECREF(__pyx_t_4);
+  __Pyx_XDECREF(__pyx_t_5);
+  __Pyx_XDECREF(__pyx_t_6);
+  __Pyx_XDECREF(__pyx_t_7);
   __Pyx_XDECREF(__pyx_t_8);
   __Pyx_XDECREF(__pyx_t_9);
   __Pyx_XDECREF(__pyx_t_10);
+  __PYX_XCLEAR_MEMVIEW(&__pyx_t_12, 1);
   __Pyx_AddTraceback("sim.fastphysics.black_hole_cloud_kicks", __pyx_clineno, __pyx_lineno, __pyx_filename);
   __pyx_r = 0;
   __pyx_L0:;
@@ -25828,23 +26505,23 @@ static PyObject *__pyx_f_3sim_11fastphysics_black_hole_cloud_kicks(__Pyx_memview
 
 
 
-
+  __PYX_XCLEAR_MEMVIEW(&__pyx_v_scratch, 1);
   __Pyx_XGIVEREF(__pyx_r);
   __Pyx_RefNannyFinishContext();
   return __pyx_r;
 }
 
 /* Python wrapper */
-static PyObject *__pyx_pw_3sim_11fastphysics_11black_hole_cloud_kicks(PyObject *__pyx_self, 
+static PyObject *__pyx_pw_3sim_11fastphysics_13black_hole_cloud_kicks(PyObject *__pyx_self, 
 #if CYTHON_VECTORCALL
 PyObject *const *__pyx_args, Py_ssize_t __pyx_nargs, PyObject *__pyx_kwds
 #else
 PyObject *__pyx_args, PyObject *__pyx_kwds
 #endif
 ); /*proto*/
-PyDoc_STRVAR(__pyx_doc_3sim_11fastphysics_10black_hole_cloud_kicks, "Apply uncaptured cloud gravity and disk kicks, returning hole recoil.");
-static PyMethodDef __pyx_mdef_3sim_11fastphysics_11black_hole_cloud_kicks = {"black_hole_cloud_kicks", (PyCFunction)(void(*)(void))(__Pyx_PyCFunction_FastCallWithKeywords)__pyx_pw_3sim_11fastphysics_11black_hole_cloud_kicks, __Pyx_METH_FASTCALL|METH_KEYWORDS, __pyx_doc_3sim_11fastphysics_10black_hole_cloud_kicks};
-static PyObject *__pyx_pw_3sim_11fastphysics_11black_hole_cloud_kicks(PyObject *__pyx_self, 
+PyDoc_STRVAR(__pyx_doc_3sim_11fastphysics_12black_hole_cloud_kicks, "Apply uncaptured cloud gravity and disk kicks, returning hole recoil.");
+static PyMethodDef __pyx_mdef_3sim_11fastphysics_13black_hole_cloud_kicks = {"black_hole_cloud_kicks", (PyCFunction)(void(*)(void))(__Pyx_PyCFunction_FastCallWithKeywords)__pyx_pw_3sim_11fastphysics_13black_hole_cloud_kicks, __Pyx_METH_FASTCALL|METH_KEYWORDS, __pyx_doc_3sim_11fastphysics_12black_hole_cloud_kicks};
+static PyObject *__pyx_pw_3sim_11fastphysics_13black_hole_cloud_kicks(PyObject *__pyx_self, 
 #if CYTHON_VECTORCALL
 PyObject *const *__pyx_args, Py_ssize_t __pyx_nargs, PyObject *__pyx_kwds
 #else
@@ -25893,165 +26570,165 @@ PyObject *__pyx_args, PyObject *__pyx_kwds
   {
     PyObject ** const __pyx_pyargnames[] = {&__pyx_mstate_global->__pyx_n_u_x,&__pyx_mstate_global->__pyx_n_u_y,&__pyx_mstate_global->__pyx_n_u_vx,&__pyx_mstate_global->__pyx_n_u_vy,&__pyx_mstate_global->__pyx_n_u_cloud_mass,&__pyx_mstate_global->__pyx_n_u_alive,&__pyx_mstate_global->__pyx_n_u_n,&__pyx_mstate_global->__pyx_n_u_hole_x,&__pyx_mstate_global->__pyx_n_u_hole_y,&__pyx_mstate_global->__pyx_n_u_hole_vx,&__pyx_mstate_global->__pyx_n_u_hole_vy,&__pyx_mstate_global->__pyx_n_u_hole_mass,&__pyx_mstate_global->__pyx_n_u_delta_time,&__pyx_mstate_global->__pyx_n_u_swirl_radius,&__pyx_mstate_global->__pyx_n_u_angular_momentum,&__pyx_mstate_global->__pyx_n_u_gravity,&__pyx_mstate_global->__pyx_n_u_softening,&__pyx_mstate_global->__pyx_n_u_swirl_exponent,&__pyx_mstate_global->__pyx_n_u_swirl_rate,&__pyx_mstate_global->__pyx_n_u_circularization,0};
     const Py_ssize_t __pyx_kwds_len = (__pyx_kwds) ? __Pyx_NumKwargs_FASTCALL(__pyx_kwds) : 0;
-    if (unlikely(__pyx_kwds_len < 0)) __PYX_ERR(0, 444, __pyx_L3_error)
+    if (unlikely(__pyx_kwds_len < 0)) __PYX_ERR(0, 475, __pyx_L3_error)
     if (__pyx_kwds_len > 0) {
       switch (__pyx_nargs) {
         case 20:
         values[19] = __Pyx_ArgRef_FASTCALL(__pyx_args, 19);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[19])) __PYX_ERR(0, 444, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[19])) __PYX_ERR(0, 475, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case 19:
         values[18] = __Pyx_ArgRef_FASTCALL(__pyx_args, 18);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[18])) __PYX_ERR(0, 444, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[18])) __PYX_ERR(0, 475, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case 18:
         values[17] = __Pyx_ArgRef_FASTCALL(__pyx_args, 17);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[17])) __PYX_ERR(0, 444, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[17])) __PYX_ERR(0, 475, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case 17:
         values[16] = __Pyx_ArgRef_FASTCALL(__pyx_args, 16);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[16])) __PYX_ERR(0, 444, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[16])) __PYX_ERR(0, 475, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case 16:
         values[15] = __Pyx_ArgRef_FASTCALL(__pyx_args, 15);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[15])) __PYX_ERR(0, 444, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[15])) __PYX_ERR(0, 475, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case 15:
         values[14] = __Pyx_ArgRef_FASTCALL(__pyx_args, 14);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[14])) __PYX_ERR(0, 444, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[14])) __PYX_ERR(0, 475, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case 14:
         values[13] = __Pyx_ArgRef_FASTCALL(__pyx_args, 13);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[13])) __PYX_ERR(0, 444, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[13])) __PYX_ERR(0, 475, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case 13:
         values[12] = __Pyx_ArgRef_FASTCALL(__pyx_args, 12);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[12])) __PYX_ERR(0, 444, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[12])) __PYX_ERR(0, 475, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case 12:
         values[11] = __Pyx_ArgRef_FASTCALL(__pyx_args, 11);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[11])) __PYX_ERR(0, 444, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[11])) __PYX_ERR(0, 475, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case 11:
         values[10] = __Pyx_ArgRef_FASTCALL(__pyx_args, 10);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[10])) __PYX_ERR(0, 444, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[10])) __PYX_ERR(0, 475, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case 10:
         values[9] = __Pyx_ArgRef_FASTCALL(__pyx_args, 9);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[9])) __PYX_ERR(0, 444, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[9])) __PYX_ERR(0, 475, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  9:
         values[8] = __Pyx_ArgRef_FASTCALL(__pyx_args, 8);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[8])) __PYX_ERR(0, 444, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[8])) __PYX_ERR(0, 475, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  8:
         values[7] = __Pyx_ArgRef_FASTCALL(__pyx_args, 7);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[7])) __PYX_ERR(0, 444, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[7])) __PYX_ERR(0, 475, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  7:
         values[6] = __Pyx_ArgRef_FASTCALL(__pyx_args, 6);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[6])) __PYX_ERR(0, 444, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[6])) __PYX_ERR(0, 475, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  6:
         values[5] = __Pyx_ArgRef_FASTCALL(__pyx_args, 5);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[5])) __PYX_ERR(0, 444, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[5])) __PYX_ERR(0, 475, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  5:
         values[4] = __Pyx_ArgRef_FASTCALL(__pyx_args, 4);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[4])) __PYX_ERR(0, 444, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[4])) __PYX_ERR(0, 475, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  4:
         values[3] = __Pyx_ArgRef_FASTCALL(__pyx_args, 3);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[3])) __PYX_ERR(0, 444, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[3])) __PYX_ERR(0, 475, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  3:
         values[2] = __Pyx_ArgRef_FASTCALL(__pyx_args, 2);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[2])) __PYX_ERR(0, 444, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[2])) __PYX_ERR(0, 475, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  2:
         values[1] = __Pyx_ArgRef_FASTCALL(__pyx_args, 1);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[1])) __PYX_ERR(0, 444, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[1])) __PYX_ERR(0, 475, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  1:
         values[0] = __Pyx_ArgRef_FASTCALL(__pyx_args, 0);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 444, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 475, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  0: break;
         default: goto __pyx_L5_argtuple_error;
       }
       const Py_ssize_t kwd_pos_args = __pyx_nargs;
-      if (__Pyx_ParseKeywords(__pyx_kwds, __pyx_kwvalues, __pyx_pyargnames, 0, values, kwd_pos_args, __pyx_kwds_len, "black_hole_cloud_kicks", 0) < (0)) __PYX_ERR(0, 444, __pyx_L3_error)
+      if (__Pyx_ParseKeywords(__pyx_kwds, __pyx_kwvalues, __pyx_pyargnames, 0, values, kwd_pos_args, __pyx_kwds_len, "black_hole_cloud_kicks", 0) < (0)) __PYX_ERR(0, 475, __pyx_L3_error)
       for (Py_ssize_t i = __pyx_nargs; i < 20; i++) {
-        if (unlikely(!values[i])) { __Pyx_RaiseArgtupleInvalid("black_hole_cloud_kicks", 1, 20, 20, i); __PYX_ERR(0, 444, __pyx_L3_error) }
+        if (unlikely(!values[i])) { __Pyx_RaiseArgtupleInvalid("black_hole_cloud_kicks", 1, 20, 20, i); __PYX_ERR(0, 475, __pyx_L3_error) }
       }
     } else if (unlikely(__pyx_nargs != 20)) {
       goto __pyx_L5_argtuple_error;
     } else {
       values[0] = __Pyx_ArgRef_FASTCALL(__pyx_args, 0);
-      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 444, __pyx_L3_error)
+      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 475, __pyx_L3_error)
       values[1] = __Pyx_ArgRef_FASTCALL(__pyx_args, 1);
-      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[1])) __PYX_ERR(0, 444, __pyx_L3_error)
+      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[1])) __PYX_ERR(0, 475, __pyx_L3_error)
       values[2] = __Pyx_ArgRef_FASTCALL(__pyx_args, 2);
-      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[2])) __PYX_ERR(0, 444, __pyx_L3_error)
+      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[2])) __PYX_ERR(0, 475, __pyx_L3_error)
       values[3] = __Pyx_ArgRef_FASTCALL(__pyx_args, 3);
-      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[3])) __PYX_ERR(0, 444, __pyx_L3_error)
+      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[3])) __PYX_ERR(0, 475, __pyx_L3_error)
       values[4] = __Pyx_ArgRef_FASTCALL(__pyx_args, 4);
-      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[4])) __PYX_ERR(0, 444, __pyx_L3_error)
+      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[4])) __PYX_ERR(0, 475, __pyx_L3_error)
       values[5] = __Pyx_ArgRef_FASTCALL(__pyx_args, 5);
-      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[5])) __PYX_ERR(0, 444, __pyx_L3_error)
+      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[5])) __PYX_ERR(0, 475, __pyx_L3_error)
       values[6] = __Pyx_ArgRef_FASTCALL(__pyx_args, 6);
-      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[6])) __PYX_ERR(0, 444, __pyx_L3_error)
+      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[6])) __PYX_ERR(0, 475, __pyx_L3_error)
       values[7] = __Pyx_ArgRef_FASTCALL(__pyx_args, 7);
-      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[7])) __PYX_ERR(0, 444, __pyx_L3_error)
+      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[7])) __PYX_ERR(0, 475, __pyx_L3_error)
       values[8] = __Pyx_ArgRef_FASTCALL(__pyx_args, 8);
-      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[8])) __PYX_ERR(0, 444, __pyx_L3_error)
+      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[8])) __PYX_ERR(0, 475, __pyx_L3_error)
       values[9] = __Pyx_ArgRef_FASTCALL(__pyx_args, 9);
-      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[9])) __PYX_ERR(0, 444, __pyx_L3_error)
+      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[9])) __PYX_ERR(0, 475, __pyx_L3_error)
       values[10] = __Pyx_ArgRef_FASTCALL(__pyx_args, 10);
-      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[10])) __PYX_ERR(0, 444, __pyx_L3_error)
+      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[10])) __PYX_ERR(0, 475, __pyx_L3_error)
       values[11] = __Pyx_ArgRef_FASTCALL(__pyx_args, 11);
-      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[11])) __PYX_ERR(0, 444, __pyx_L3_error)
+      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[11])) __PYX_ERR(0, 475, __pyx_L3_error)
       values[12] = __Pyx_ArgRef_FASTCALL(__pyx_args, 12);
-      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[12])) __PYX_ERR(0, 444, __pyx_L3_error)
+      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[12])) __PYX_ERR(0, 475, __pyx_L3_error)
       values[13] = __Pyx_ArgRef_FASTCALL(__pyx_args, 13);
-      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[13])) __PYX_ERR(0, 444, __pyx_L3_error)
+      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[13])) __PYX_ERR(0, 475, __pyx_L3_error)
       values[14] = __Pyx_ArgRef_FASTCALL(__pyx_args, 14);
-      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[14])) __PYX_ERR(0, 444, __pyx_L3_error)
+      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[14])) __PYX_ERR(0, 475, __pyx_L3_error)
       values[15] = __Pyx_ArgRef_FASTCALL(__pyx_args, 15);
-      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[15])) __PYX_ERR(0, 444, __pyx_L3_error)
+      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[15])) __PYX_ERR(0, 475, __pyx_L3_error)
       values[16] = __Pyx_ArgRef_FASTCALL(__pyx_args, 16);
-      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[16])) __PYX_ERR(0, 444, __pyx_L3_error)
+      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[16])) __PYX_ERR(0, 475, __pyx_L3_error)
       values[17] = __Pyx_ArgRef_FASTCALL(__pyx_args, 17);
-      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[17])) __PYX_ERR(0, 444, __pyx_L3_error)
+      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[17])) __PYX_ERR(0, 475, __pyx_L3_error)
       values[18] = __Pyx_ArgRef_FASTCALL(__pyx_args, 18);
-      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[18])) __PYX_ERR(0, 444, __pyx_L3_error)
+      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[18])) __PYX_ERR(0, 475, __pyx_L3_error)
       values[19] = __Pyx_ArgRef_FASTCALL(__pyx_args, 19);
-      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[19])) __PYX_ERR(0, 444, __pyx_L3_error)
+      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[19])) __PYX_ERR(0, 475, __pyx_L3_error)
     }
-    __pyx_v_x = __Pyx_PyObject_to_MemoryviewSlice_dc_double(values[0], PyBUF_WRITABLE); if (unlikely(!__pyx_v_x.memview)) __PYX_ERR(0, 444, __pyx_L3_error)
-    __pyx_v_y = __Pyx_PyObject_to_MemoryviewSlice_dc_double(values[1], PyBUF_WRITABLE); if (unlikely(!__pyx_v_y.memview)) __PYX_ERR(0, 444, __pyx_L3_error)
-    __pyx_v_vx = __Pyx_PyObject_to_MemoryviewSlice_dc_double(values[2], PyBUF_WRITABLE); if (unlikely(!__pyx_v_vx.memview)) __PYX_ERR(0, 445, __pyx_L3_error)
-    __pyx_v_vy = __Pyx_PyObject_to_MemoryviewSlice_dc_double(values[3], PyBUF_WRITABLE); if (unlikely(!__pyx_v_vy.memview)) __PYX_ERR(0, 445, __pyx_L3_error)
-    __pyx_v_cloud_mass = __Pyx_PyObject_to_MemoryviewSlice_dc_double(values[4], PyBUF_WRITABLE); if (unlikely(!__pyx_v_cloud_mass.memview)) __PYX_ERR(0, 446, __pyx_L3_error)
-    __pyx_v_alive = __Pyx_PyObject_to_MemoryviewSlice_dc_unsigned_char(values[5], PyBUF_WRITABLE); if (unlikely(!__pyx_v_alive.memview)) __PYX_ERR(0, 447, __pyx_L3_error)
-    __pyx_v_n = __Pyx_PyIndex_AsSsize_t(values[6]); if (unlikely((__pyx_v_n == (Py_ssize_t)-1) && PyErr_Occurred())) __PYX_ERR(0, 447, __pyx_L3_error)
-    __pyx_v_hole_x = __Pyx_PyFloat_AsDouble(values[7]); if (unlikely((__pyx_v_hole_x == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 448, __pyx_L3_error)
-    __pyx_v_hole_y = __Pyx_PyFloat_AsDouble(values[8]); if (unlikely((__pyx_v_hole_y == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 448, __pyx_L3_error)
-    __pyx_v_hole_vx = __Pyx_PyFloat_AsDouble(values[9]); if (unlikely((__pyx_v_hole_vx == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 449, __pyx_L3_error)
-    __pyx_v_hole_vy = __Pyx_PyFloat_AsDouble(values[10]); if (unlikely((__pyx_v_hole_vy == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 449, __pyx_L3_error)
-    __pyx_v_hole_mass = __Pyx_PyFloat_AsDouble(values[11]); if (unlikely((__pyx_v_hole_mass == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 450, __pyx_L3_error)
-    __pyx_v_delta_time = __Pyx_PyFloat_AsDouble(values[12]); if (unlikely((__pyx_v_delta_time == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 450, __pyx_L3_error)
-    __pyx_v_swirl_radius = __Pyx_PyFloat_AsDouble(values[13]); if (unlikely((__pyx_v_swirl_radius == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 451, __pyx_L3_error)
-    __pyx_v_angular_momentum = __Pyx_PyFloat_AsDouble(values[14]); if (unlikely((__pyx_v_angular_momentum == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 451, __pyx_L3_error)
-    __pyx_v_gravity = __Pyx_PyFloat_AsDouble(values[15]); if (unlikely((__pyx_v_gravity == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 452, __pyx_L3_error)
-    __pyx_v_softening = __Pyx_PyFloat_AsDouble(values[16]); if (unlikely((__pyx_v_softening == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 452, __pyx_L3_error)
-    __pyx_v_swirl_exponent = __Pyx_PyFloat_AsDouble(values[17]); if (unlikely((__pyx_v_swirl_exponent == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 453, __pyx_L3_error)
-    __pyx_v_swirl_rate = __Pyx_PyFloat_AsDouble(values[18]); if (unlikely((__pyx_v_swirl_rate == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 453, __pyx_L3_error)
-    __pyx_v_circularization = __Pyx_PyFloat_AsDouble(values[19]); if (unlikely((__pyx_v_circularization == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 454, __pyx_L3_error)
+    __pyx_v_x = __Pyx_PyObject_to_MemoryviewSlice_dc_double(values[0], PyBUF_WRITABLE); if (unlikely(!__pyx_v_x.memview)) __PYX_ERR(0, 475, __pyx_L3_error)
+    __pyx_v_y = __Pyx_PyObject_to_MemoryviewSlice_dc_double(values[1], PyBUF_WRITABLE); if (unlikely(!__pyx_v_y.memview)) __PYX_ERR(0, 475, __pyx_L3_error)
+    __pyx_v_vx = __Pyx_PyObject_to_MemoryviewSlice_dc_double(values[2], PyBUF_WRITABLE); if (unlikely(!__pyx_v_vx.memview)) __PYX_ERR(0, 476, __pyx_L3_error)
+    __pyx_v_vy = __Pyx_PyObject_to_MemoryviewSlice_dc_double(values[3], PyBUF_WRITABLE); if (unlikely(!__pyx_v_vy.memview)) __PYX_ERR(0, 476, __pyx_L3_error)
+    __pyx_v_cloud_mass = __Pyx_PyObject_to_MemoryviewSlice_dc_double(values[4], PyBUF_WRITABLE); if (unlikely(!__pyx_v_cloud_mass.memview)) __PYX_ERR(0, 477, __pyx_L3_error)
+    __pyx_v_alive = __Pyx_PyObject_to_MemoryviewSlice_dc_unsigned_char(values[5], PyBUF_WRITABLE); if (unlikely(!__pyx_v_alive.memview)) __PYX_ERR(0, 478, __pyx_L3_error)
+    __pyx_v_n = __Pyx_PyIndex_AsSsize_t(values[6]); if (unlikely((__pyx_v_n == (Py_ssize_t)-1) && PyErr_Occurred())) __PYX_ERR(0, 478, __pyx_L3_error)
+    __pyx_v_hole_x = __Pyx_PyFloat_AsDouble(values[7]); if (unlikely((__pyx_v_hole_x == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 479, __pyx_L3_error)
+    __pyx_v_hole_y = __Pyx_PyFloat_AsDouble(values[8]); if (unlikely((__pyx_v_hole_y == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 479, __pyx_L3_error)
+    __pyx_v_hole_vx = __Pyx_PyFloat_AsDouble(values[9]); if (unlikely((__pyx_v_hole_vx == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 480, __pyx_L3_error)
+    __pyx_v_hole_vy = __Pyx_PyFloat_AsDouble(values[10]); if (unlikely((__pyx_v_hole_vy == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 480, __pyx_L3_error)
+    __pyx_v_hole_mass = __Pyx_PyFloat_AsDouble(values[11]); if (unlikely((__pyx_v_hole_mass == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 481, __pyx_L3_error)
+    __pyx_v_delta_time = __Pyx_PyFloat_AsDouble(values[12]); if (unlikely((__pyx_v_delta_time == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 481, __pyx_L3_error)
+    __pyx_v_swirl_radius = __Pyx_PyFloat_AsDouble(values[13]); if (unlikely((__pyx_v_swirl_radius == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 482, __pyx_L3_error)
+    __pyx_v_angular_momentum = __Pyx_PyFloat_AsDouble(values[14]); if (unlikely((__pyx_v_angular_momentum == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 482, __pyx_L3_error)
+    __pyx_v_gravity = __Pyx_PyFloat_AsDouble(values[15]); if (unlikely((__pyx_v_gravity == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 483, __pyx_L3_error)
+    __pyx_v_softening = __Pyx_PyFloat_AsDouble(values[16]); if (unlikely((__pyx_v_softening == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 483, __pyx_L3_error)
+    __pyx_v_swirl_exponent = __Pyx_PyFloat_AsDouble(values[17]); if (unlikely((__pyx_v_swirl_exponent == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 484, __pyx_L3_error)
+    __pyx_v_swirl_rate = __Pyx_PyFloat_AsDouble(values[18]); if (unlikely((__pyx_v_swirl_rate == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 484, __pyx_L3_error)
+    __pyx_v_circularization = __Pyx_PyFloat_AsDouble(values[19]); if (unlikely((__pyx_v_circularization == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 485, __pyx_L3_error)
   }
   goto __pyx_L6_skip;
   __pyx_L5_argtuple_error:;
-  __Pyx_RaiseArgtupleInvalid("black_hole_cloud_kicks", 1, 20, 20, __pyx_nargs); __PYX_ERR(0, 444, __pyx_L3_error)
+  __Pyx_RaiseArgtupleInvalid("black_hole_cloud_kicks", 1, 20, 20, __pyx_nargs); __PYX_ERR(0, 475, __pyx_L3_error)
   __pyx_L6_skip:;
   goto __pyx_L4_argument_unpacking_done;
   __pyx_L3_error:;
@@ -26068,7 +26745,7 @@ PyObject *__pyx_args, PyObject *__pyx_kwds
   __Pyx_RefNannyFinishContext();
   return NULL;
   __pyx_L4_argument_unpacking_done:;
-  __pyx_r = __pyx_pf_3sim_11fastphysics_10black_hole_cloud_kicks(__pyx_self, __pyx_v_x, __pyx_v_y, __pyx_v_vx, __pyx_v_vy, __pyx_v_cloud_mass, __pyx_v_alive, __pyx_v_n, __pyx_v_hole_x, __pyx_v_hole_y, __pyx_v_hole_vx, __pyx_v_hole_vy, __pyx_v_hole_mass, __pyx_v_delta_time, __pyx_v_swirl_radius, __pyx_v_angular_momentum, __pyx_v_gravity, __pyx_v_softening, __pyx_v_swirl_exponent, __pyx_v_swirl_rate, __pyx_v_circularization);
+  __pyx_r = __pyx_pf_3sim_11fastphysics_12black_hole_cloud_kicks(__pyx_self, __pyx_v_x, __pyx_v_y, __pyx_v_vx, __pyx_v_vy, __pyx_v_cloud_mass, __pyx_v_alive, __pyx_v_n, __pyx_v_hole_x, __pyx_v_hole_y, __pyx_v_hole_vx, __pyx_v_hole_vy, __pyx_v_hole_mass, __pyx_v_delta_time, __pyx_v_swirl_radius, __pyx_v_angular_momentum, __pyx_v_gravity, __pyx_v_softening, __pyx_v_swirl_exponent, __pyx_v_swirl_rate, __pyx_v_circularization);
 
   /* function exit code */
   for (Py_ssize_t __pyx_temp=0; __pyx_temp < (Py_ssize_t)(sizeof(values)/sizeof(values[0])); ++__pyx_temp) {
@@ -26098,7 +26775,7 @@ PyObject *__pyx_args, PyObject *__pyx_kwds
   return __pyx_r;
 }
 
-static PyObject *__pyx_pf_3sim_11fastphysics_10black_hole_cloud_kicks(CYTHON_UNUSED PyObject *__pyx_self, __Pyx_memviewslice __pyx_v_x, __Pyx_memviewslice __pyx_v_y, __Pyx_memviewslice __pyx_v_vx, __Pyx_memviewslice __pyx_v_vy, __Pyx_memviewslice __pyx_v_cloud_mass, __Pyx_memviewslice __pyx_v_alive, Py_ssize_t __pyx_v_n, double __pyx_v_hole_x, double __pyx_v_hole_y, double __pyx_v_hole_vx, double __pyx_v_hole_vy, double __pyx_v_hole_mass, double __pyx_v_delta_time, double __pyx_v_swirl_radius, double __pyx_v_angular_momentum, double __pyx_v_gravity, double __pyx_v_softening, double __pyx_v_swirl_exponent, double __pyx_v_swirl_rate, double __pyx_v_circularization) {
+static PyObject *__pyx_pf_3sim_11fastphysics_12black_hole_cloud_kicks(CYTHON_UNUSED PyObject *__pyx_self, __Pyx_memviewslice __pyx_v_x, __Pyx_memviewslice __pyx_v_y, __Pyx_memviewslice __pyx_v_vx, __Pyx_memviewslice __pyx_v_vy, __Pyx_memviewslice __pyx_v_cloud_mass, __Pyx_memviewslice __pyx_v_alive, Py_ssize_t __pyx_v_n, double __pyx_v_hole_x, double __pyx_v_hole_y, double __pyx_v_hole_vx, double __pyx_v_hole_vy, double __pyx_v_hole_mass, double __pyx_v_delta_time, double __pyx_v_swirl_radius, double __pyx_v_angular_momentum, double __pyx_v_gravity, double __pyx_v_softening, double __pyx_v_swirl_exponent, double __pyx_v_swirl_rate, double __pyx_v_circularization) {
   PyObject *__pyx_r = NULL;
   __Pyx_RefNannyDeclarations
   PyObject *__pyx_t_1 = NULL;
@@ -26106,13 +26783,13 @@ static PyObject *__pyx_pf_3sim_11fastphysics_10black_hole_cloud_kicks(CYTHON_UNU
   const char *__pyx_filename = NULL;
   int __pyx_clineno = 0;
   __Pyx_RefNannySetupContext("black_hole_cloud_kicks", 0);
-  if (unlikely(!__pyx_v_x.memview)) { __Pyx_RaiseUnboundLocalError("x"); __PYX_ERR(0, 444, __pyx_L1_error) }
-  if (unlikely(!__pyx_v_y.memview)) { __Pyx_RaiseUnboundLocalError("y"); __PYX_ERR(0, 444, __pyx_L1_error) }
-  if (unlikely(!__pyx_v_vx.memview)) { __Pyx_RaiseUnboundLocalError("vx"); __PYX_ERR(0, 444, __pyx_L1_error) }
-  if (unlikely(!__pyx_v_vy.memview)) { __Pyx_RaiseUnboundLocalError("vy"); __PYX_ERR(0, 444, __pyx_L1_error) }
-  if (unlikely(!__pyx_v_cloud_mass.memview)) { __Pyx_RaiseUnboundLocalError("cloud_mass"); __PYX_ERR(0, 444, __pyx_L1_error) }
-  if (unlikely(!__pyx_v_alive.memview)) { __Pyx_RaiseUnboundLocalError("alive"); __PYX_ERR(0, 444, __pyx_L1_error) }
-  __pyx_t_1 = __pyx_f_3sim_11fastphysics_black_hole_cloud_kicks(__pyx_v_x, __pyx_v_y, __pyx_v_vx, __pyx_v_vy, __pyx_v_cloud_mass, __pyx_v_alive, __pyx_v_n, __pyx_v_hole_x, __pyx_v_hole_y, __pyx_v_hole_vx, __pyx_v_hole_vy, __pyx_v_hole_mass, __pyx_v_delta_time, __pyx_v_swirl_radius, __pyx_v_angular_momentum, __pyx_v_gravity, __pyx_v_softening, __pyx_v_swirl_exponent, __pyx_v_swirl_rate, __pyx_v_circularization, 1); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 444, __pyx_L1_error)
+  if (unlikely(!__pyx_v_x.memview)) { __Pyx_RaiseUnboundLocalError("x"); __PYX_ERR(0, 475, __pyx_L1_error) }
+  if (unlikely(!__pyx_v_y.memview)) { __Pyx_RaiseUnboundLocalError("y"); __PYX_ERR(0, 475, __pyx_L1_error) }
+  if (unlikely(!__pyx_v_vx.memview)) { __Pyx_RaiseUnboundLocalError("vx"); __PYX_ERR(0, 475, __pyx_L1_error) }
+  if (unlikely(!__pyx_v_vy.memview)) { __Pyx_RaiseUnboundLocalError("vy"); __PYX_ERR(0, 475, __pyx_L1_error) }
+  if (unlikely(!__pyx_v_cloud_mass.memview)) { __Pyx_RaiseUnboundLocalError("cloud_mass"); __PYX_ERR(0, 475, __pyx_L1_error) }
+  if (unlikely(!__pyx_v_alive.memview)) { __Pyx_RaiseUnboundLocalError("alive"); __PYX_ERR(0, 475, __pyx_L1_error) }
+  __pyx_t_1 = __pyx_f_3sim_11fastphysics_black_hole_cloud_kicks(__pyx_v_x, __pyx_v_y, __pyx_v_vx, __pyx_v_vy, __pyx_v_cloud_mass, __pyx_v_alive, __pyx_v_n, __pyx_v_hole_x, __pyx_v_hole_y, __pyx_v_hole_vx, __pyx_v_hole_vy, __pyx_v_hole_mass, __pyx_v_delta_time, __pyx_v_swirl_radius, __pyx_v_angular_momentum, __pyx_v_gravity, __pyx_v_softening, __pyx_v_swirl_exponent, __pyx_v_swirl_rate, __pyx_v_circularization, 1); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 475, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_1);
   {
     PyObject *__pyx_temp;
@@ -26136,7 +26813,7 @@ static PyObject *__pyx_pf_3sim_11fastphysics_10black_hole_cloud_kicks(CYTHON_UNU
   return __pyx_r;
 }
 
-/* "sim/fastphysics.pyx":503
+/* "sim/fastphysics.pyx":542
  * 
  * 
  * cpdef void black_hole_captures(double[::1] x, double[::1] y,             # <<<<<<<<<<<<<<
@@ -26144,7 +26821,7 @@ static PyObject *__pyx_pf_3sim_11fastphysics_10black_hole_cloud_kicks(CYTHON_UNU
  *                                unsigned char[::1] alive,
 */
 
-static PyObject *__pyx_pw_3sim_11fastphysics_13black_hole_captures(PyObject *__pyx_self, 
+static PyObject *__pyx_pw_3sim_11fastphysics_15black_hole_captures(PyObject *__pyx_self, 
 #if CYTHON_VECTORCALL
 PyObject *const *__pyx_args, Py_ssize_t __pyx_nargs, PyObject *__pyx_kwds
 #else
@@ -26171,7 +26848,7 @@ static void __pyx_f_3sim_11fastphysics_black_hole_captures(__Pyx_memviewslice __
   double __pyx_t_7;
   int __pyx_t_8;
 
-  /* "sim/fastphysics.pyx":513
+  /* "sim/fastphysics.pyx":552
  *     cdef Py_ssize_t i
  *     cdef double dx, dy, mx, my, move2, t, cx, cy
  *     cdef double radius2 = capture_radius * capture_radius             # <<<<<<<<<<<<<<
@@ -26180,7 +26857,7 @@ static void __pyx_f_3sim_11fastphysics_black_hole_captures(__Pyx_memviewslice __
 */
   __pyx_v_radius2 = (__pyx_v_capture_radius * __pyx_v_capture_radius);
 
-  /* "sim/fastphysics.pyx":514
+  /* "sim/fastphysics.pyx":553
  *     cdef double dx, dy, mx, my, move2, t, cx, cy
  *     cdef double radius2 = capture_radius * capture_radius
  *     with nogil:             # <<<<<<<<<<<<<<
@@ -26193,7 +26870,7 @@ static void __pyx_f_3sim_11fastphysics_black_hole_captures(__Pyx_memviewslice __
       __Pyx_FastGIL_Remember();
       /*try:*/ {
 
-        /* "sim/fastphysics.pyx":515
+        /* "sim/fastphysics.pyx":554
  *     cdef double radius2 = capture_radius * capture_radius
  *     with nogil:
  *         for i in range(n):             # <<<<<<<<<<<<<<
@@ -26207,7 +26884,7 @@ static void __pyx_f_3sim_11fastphysics_black_hole_captures(__Pyx_memviewslice __
         for (__pyx_t_3 = 0; __pyx_t_3 < __pyx_t_2; __pyx_t_3+=1) {
           __pyx_v_i = __pyx_t_3;
 
-          /* "sim/fastphysics.pyx":516
+          /* "sim/fastphysics.pyx":555
  *     with nogil:
  *         for i in range(n):
  *             captured[i] = 0             # <<<<<<<<<<<<<<
@@ -26217,7 +26894,7 @@ static void __pyx_f_3sim_11fastphysics_black_hole_captures(__Pyx_memviewslice __
           __pyx_t_4 = __pyx_v_i;
           *((unsigned char *) ( /* dim=0 */ ((char *) (((unsigned char *) __pyx_v_captured.data) + __pyx_t_4)) )) = 0;
 
-          /* "sim/fastphysics.pyx":517
+          /* "sim/fastphysics.pyx":556
  *         for i in range(n):
  *             captured[i] = 0
  *             if not alive[i]:             # <<<<<<<<<<<<<<
@@ -26230,7 +26907,7 @@ static void __pyx_f_3sim_11fastphysics_black_hole_captures(__Pyx_memviewslice __
           if (__pyx_t_5) {
 
 
-            /* "sim/fastphysics.pyx":518
+            /* "sim/fastphysics.pyx":557
  *             captured[i] = 0
  *             if not alive[i]:
  *                 continue             # <<<<<<<<<<<<<<
@@ -26239,7 +26916,7 @@ static void __pyx_f_3sim_11fastphysics_black_hole_captures(__Pyx_memviewslice __
 */
             goto __pyx_L6_continue;
 
-            /* "sim/fastphysics.pyx":517
+            /* "sim/fastphysics.pyx":556
  *         for i in range(n):
  *             captured[i] = 0
  *             if not alive[i]:             # <<<<<<<<<<<<<<
@@ -26248,7 +26925,7 @@ static void __pyx_f_3sim_11fastphysics_black_hole_captures(__Pyx_memviewslice __
 */
           }
 
-          /* "sim/fastphysics.pyx":519
+          /* "sim/fastphysics.pyx":558
  *             if not alive[i]:
  *                 continue
  *             dx = hole_x - x[i]             # <<<<<<<<<<<<<<
@@ -26258,7 +26935,7 @@ static void __pyx_f_3sim_11fastphysics_black_hole_captures(__Pyx_memviewslice __
           __pyx_t_4 = __pyx_v_i;
           __pyx_v_dx = (__pyx_v_hole_x - (*((double *) ( /* dim=0 */ ((char *) (((double *) __pyx_v_x.data) + __pyx_t_4)) ))));
 
-          /* "sim/fastphysics.pyx":520
+          /* "sim/fastphysics.pyx":559
  *                 continue
  *             dx = hole_x - x[i]
  *             dy = hole_y - y[i]             # <<<<<<<<<<<<<<
@@ -26268,7 +26945,7 @@ static void __pyx_f_3sim_11fastphysics_black_hole_captures(__Pyx_memviewslice __
           __pyx_t_4 = __pyx_v_i;
           __pyx_v_dy = (__pyx_v_hole_y - (*((double *) ( /* dim=0 */ ((char *) (((double *) __pyx_v_y.data) + __pyx_t_4)) ))));
 
-          /* "sim/fastphysics.pyx":521
+          /* "sim/fastphysics.pyx":560
  *             dx = hole_x - x[i]
  *             dy = hole_y - y[i]
  *             mx = (vx[i] - hole_vx) * delta_time             # <<<<<<<<<<<<<<
@@ -26278,7 +26955,7 @@ static void __pyx_f_3sim_11fastphysics_black_hole_captures(__Pyx_memviewslice __
           __pyx_t_4 = __pyx_v_i;
           __pyx_v_mx = (((*((double *) ( /* dim=0 */ ((char *) (((double *) __pyx_v_vx.data) + __pyx_t_4)) ))) - __pyx_v_hole_vx) * __pyx_v_delta_time);
 
-          /* "sim/fastphysics.pyx":522
+          /* "sim/fastphysics.pyx":561
  *             dy = hole_y - y[i]
  *             mx = (vx[i] - hole_vx) * delta_time
  *             my = (vy[i] - hole_vy) * delta_time             # <<<<<<<<<<<<<<
@@ -26288,7 +26965,7 @@ static void __pyx_f_3sim_11fastphysics_black_hole_captures(__Pyx_memviewslice __
           __pyx_t_4 = __pyx_v_i;
           __pyx_v_my = (((*((double *) ( /* dim=0 */ ((char *) (((double *) __pyx_v_vy.data) + __pyx_t_4)) ))) - __pyx_v_hole_vy) * __pyx_v_delta_time);
 
-          /* "sim/fastphysics.pyx":525
+          /* "sim/fastphysics.pyx":564
  *             # Reject paths entirely outside the capture square before
  *             # projecting onto the segment. Keep exact tangencies for the test.
  *             if abs(dx) - abs(mx) > capture_radius or abs(dy) - abs(my) > capture_radius:             # <<<<<<<<<<<<<<
@@ -26322,7 +26999,7 @@ static void __pyx_f_3sim_11fastphysics_black_hole_captures(__Pyx_memviewslice __
           if (__pyx_t_5) {
 
 
-            /* "sim/fastphysics.pyx":526
+            /* "sim/fastphysics.pyx":565
  *             # projecting onto the segment. Keep exact tangencies for the test.
  *             if abs(dx) - abs(mx) > capture_radius or abs(dy) - abs(my) > capture_radius:
  *                 continue             # <<<<<<<<<<<<<<
@@ -26331,7 +27008,7 @@ static void __pyx_f_3sim_11fastphysics_black_hole_captures(__Pyx_memviewslice __
 */
             goto __pyx_L6_continue;
 
-            /* "sim/fastphysics.pyx":525
+            /* "sim/fastphysics.pyx":564
  *             # Reject paths entirely outside the capture square before
  *             # projecting onto the segment. Keep exact tangencies for the test.
  *             if abs(dx) - abs(mx) > capture_radius or abs(dy) - abs(my) > capture_radius:             # <<<<<<<<<<<<<<
@@ -26340,7 +27017,7 @@ static void __pyx_f_3sim_11fastphysics_black_hole_captures(__Pyx_memviewslice __
 */
           }
 
-          /* "sim/fastphysics.pyx":527
+          /* "sim/fastphysics.pyx":566
  *             if abs(dx) - abs(mx) > capture_radius or abs(dy) - abs(my) > capture_radius:
  *                 continue
  *             move2 = mx * mx + my * my             # <<<<<<<<<<<<<<
@@ -26349,7 +27026,7 @@ static void __pyx_f_3sim_11fastphysics_black_hole_captures(__Pyx_memviewslice __
 */
           __pyx_v_move2 = ((__pyx_v_mx * __pyx_v_mx) + (__pyx_v_my * __pyx_v_my));
 
-          /* "sim/fastphysics.pyx":528
+          /* "sim/fastphysics.pyx":567
  *                 continue
  *             move2 = mx * mx + my * my
  *             if move2 > 0.:             # <<<<<<<<<<<<<<
@@ -26361,7 +27038,7 @@ static void __pyx_f_3sim_11fastphysics_black_hole_captures(__Pyx_memviewslice __
           if (__pyx_t_5) {
 
 
-            /* "sim/fastphysics.pyx":529
+            /* "sim/fastphysics.pyx":568
  *             move2 = mx * mx + my * my
  *             if move2 > 0.:
  *                 t = (dx * mx + dy * my) / move2             # <<<<<<<<<<<<<<
@@ -26370,7 +27047,7 @@ static void __pyx_f_3sim_11fastphysics_black_hole_captures(__Pyx_memviewslice __
 */
             __pyx_v_t = (((__pyx_v_dx * __pyx_v_mx) + (__pyx_v_dy * __pyx_v_my)) / __pyx_v_move2);
 
-            /* "sim/fastphysics.pyx":530
+            /* "sim/fastphysics.pyx":569
  *             if move2 > 0.:
  *                 t = (dx * mx + dy * my) / move2
  *                 if t < 0.:             # <<<<<<<<<<<<<<
@@ -26382,7 +27059,7 @@ static void __pyx_f_3sim_11fastphysics_black_hole_captures(__Pyx_memviewslice __
             if (__pyx_t_5) {
 
 
-              /* "sim/fastphysics.pyx":531
+              /* "sim/fastphysics.pyx":570
  *                 t = (dx * mx + dy * my) / move2
  *                 if t < 0.:
  *                     t = 0.             # <<<<<<<<<<<<<<
@@ -26391,7 +27068,7 @@ static void __pyx_f_3sim_11fastphysics_black_hole_captures(__Pyx_memviewslice __
 */
               __pyx_v_t = 0.;
 
-              /* "sim/fastphysics.pyx":530
+              /* "sim/fastphysics.pyx":569
  *             if move2 > 0.:
  *                 t = (dx * mx + dy * my) / move2
  *                 if t < 0.:             # <<<<<<<<<<<<<<
@@ -26401,7 +27078,7 @@ static void __pyx_f_3sim_11fastphysics_black_hole_captures(__Pyx_memviewslice __
               goto __pyx_L13;
             }
 
-            /* "sim/fastphysics.pyx":532
+            /* "sim/fastphysics.pyx":571
  *                 if t < 0.:
  *                     t = 0.
  *                 elif t > 1.:             # <<<<<<<<<<<<<<
@@ -26413,7 +27090,7 @@ static void __pyx_f_3sim_11fastphysics_black_hole_captures(__Pyx_memviewslice __
             if (__pyx_t_5) {
 
 
-              /* "sim/fastphysics.pyx":533
+              /* "sim/fastphysics.pyx":572
  *                     t = 0.
  *                 elif t > 1.:
  *                     t = 1.             # <<<<<<<<<<<<<<
@@ -26422,7 +27099,7 @@ static void __pyx_f_3sim_11fastphysics_black_hole_captures(__Pyx_memviewslice __
 */
               __pyx_v_t = 1.;
 
-              /* "sim/fastphysics.pyx":532
+              /* "sim/fastphysics.pyx":571
  *                 if t < 0.:
  *                     t = 0.
  *                 elif t > 1.:             # <<<<<<<<<<<<<<
@@ -26432,7 +27109,7 @@ static void __pyx_f_3sim_11fastphysics_black_hole_captures(__Pyx_memviewslice __
             }
             __pyx_L13:;
 
-            /* "sim/fastphysics.pyx":528
+            /* "sim/fastphysics.pyx":567
  *                 continue
  *             move2 = mx * mx + my * my
  *             if move2 > 0.:             # <<<<<<<<<<<<<<
@@ -26442,7 +27119,7 @@ static void __pyx_f_3sim_11fastphysics_black_hole_captures(__Pyx_memviewslice __
             goto __pyx_L12;
           }
 
-          /* "sim/fastphysics.pyx":535
+          /* "sim/fastphysics.pyx":574
  *                     t = 1.
  *             else:
  *                 t = 0.             # <<<<<<<<<<<<<<
@@ -26454,7 +27131,7 @@ static void __pyx_f_3sim_11fastphysics_black_hole_captures(__Pyx_memviewslice __
           }
           __pyx_L12:;
 
-          /* "sim/fastphysics.pyx":536
+          /* "sim/fastphysics.pyx":575
  *             else:
  *                 t = 0.
  *             cx = dx - t * mx             # <<<<<<<<<<<<<<
@@ -26463,7 +27140,7 @@ static void __pyx_f_3sim_11fastphysics_black_hole_captures(__Pyx_memviewslice __
 */
           __pyx_v_cx = (__pyx_v_dx - (__pyx_v_t * __pyx_v_mx));
 
-          /* "sim/fastphysics.pyx":537
+          /* "sim/fastphysics.pyx":576
  *                 t = 0.
  *             cx = dx - t * mx
  *             cy = dy - t * my             # <<<<<<<<<<<<<<
@@ -26472,7 +27149,7 @@ static void __pyx_f_3sim_11fastphysics_black_hole_captures(__Pyx_memviewslice __
 */
           __pyx_v_cy = (__pyx_v_dy - (__pyx_v_t * __pyx_v_my));
 
-          /* "sim/fastphysics.pyx":538
+          /* "sim/fastphysics.pyx":577
  *             cx = dx - t * mx
  *             cy = dy - t * my
  *             if cx * cx + cy * cy < radius2:             # <<<<<<<<<<<<<<
@@ -26484,7 +27161,7 @@ static void __pyx_f_3sim_11fastphysics_black_hole_captures(__Pyx_memviewslice __
           if (__pyx_t_5) {
 
 
-            /* "sim/fastphysics.pyx":539
+            /* "sim/fastphysics.pyx":578
  *             cy = dy - t * my
  *             if cx * cx + cy * cy < radius2:
  *                 captured[i] = 1             # <<<<<<<<<<<<<<
@@ -26494,7 +27171,7 @@ static void __pyx_f_3sim_11fastphysics_black_hole_captures(__Pyx_memviewslice __
             __pyx_t_4 = __pyx_v_i;
             *((unsigned char *) ( /* dim=0 */ ((char *) (((unsigned char *) __pyx_v_captured.data) + __pyx_t_4)) )) = 1;
 
-            /* "sim/fastphysics.pyx":538
+            /* "sim/fastphysics.pyx":577
  *             cx = dx - t * mx
  *             cy = dy - t * my
  *             if cx * cx + cy * cy < radius2:             # <<<<<<<<<<<<<<
@@ -26507,7 +27184,7 @@ static void __pyx_f_3sim_11fastphysics_black_hole_captures(__Pyx_memviewslice __
 
       }
 
-      /* "sim/fastphysics.pyx":514
+      /* "sim/fastphysics.pyx":553
  *     cdef double dx, dy, mx, my, move2, t, cx, cy
  *     cdef double radius2 = capture_radius * capture_radius
  *     with nogil:             # <<<<<<<<<<<<<<
@@ -26524,7 +27201,7 @@ static void __pyx_f_3sim_11fastphysics_black_hole_captures(__Pyx_memviewslice __
       }
   }
 
-  /* "sim/fastphysics.pyx":503
+  /* "sim/fastphysics.pyx":542
  * 
  * 
  * cpdef void black_hole_captures(double[::1] x, double[::1] y,             # <<<<<<<<<<<<<<
@@ -26547,16 +27224,16 @@ static void __pyx_f_3sim_11fastphysics_black_hole_captures(__Pyx_memviewslice __
 }
 
 /* Python wrapper */
-static PyObject *__pyx_pw_3sim_11fastphysics_13black_hole_captures(PyObject *__pyx_self, 
+static PyObject *__pyx_pw_3sim_11fastphysics_15black_hole_captures(PyObject *__pyx_self, 
 #if CYTHON_VECTORCALL
 PyObject *const *__pyx_args, Py_ssize_t __pyx_nargs, PyObject *__pyx_kwds
 #else
 PyObject *__pyx_args, PyObject *__pyx_kwds
 #endif
 ); /*proto*/
-PyDoc_STRVAR(__pyx_doc_3sim_11fastphysics_12black_hole_captures, "Mark swept cloud paths that cross the hole\047s event horizon.");
-static PyMethodDef __pyx_mdef_3sim_11fastphysics_13black_hole_captures = {"black_hole_captures", (PyCFunction)(void(*)(void))(__Pyx_PyCFunction_FastCallWithKeywords)__pyx_pw_3sim_11fastphysics_13black_hole_captures, __Pyx_METH_FASTCALL|METH_KEYWORDS, __pyx_doc_3sim_11fastphysics_12black_hole_captures};
-static PyObject *__pyx_pw_3sim_11fastphysics_13black_hole_captures(PyObject *__pyx_self, 
+PyDoc_STRVAR(__pyx_doc_3sim_11fastphysics_14black_hole_captures, "Mark swept cloud paths that cross the hole\047s event horizon.");
+static PyMethodDef __pyx_mdef_3sim_11fastphysics_15black_hole_captures = {"black_hole_captures", (PyCFunction)(void(*)(void))(__Pyx_PyCFunction_FastCallWithKeywords)__pyx_pw_3sim_11fastphysics_15black_hole_captures, __Pyx_METH_FASTCALL|METH_KEYWORDS, __pyx_doc_3sim_11fastphysics_14black_hole_captures};
+static PyObject *__pyx_pw_3sim_11fastphysics_15black_hole_captures(PyObject *__pyx_self, 
 #if CYTHON_VECTORCALL
 PyObject *const *__pyx_args, Py_ssize_t __pyx_nargs, PyObject *__pyx_kwds
 #else
@@ -26598,116 +27275,116 @@ PyObject *__pyx_args, PyObject *__pyx_kwds
   {
     PyObject ** const __pyx_pyargnames[] = {&__pyx_mstate_global->__pyx_n_u_x,&__pyx_mstate_global->__pyx_n_u_y,&__pyx_mstate_global->__pyx_n_u_vx,&__pyx_mstate_global->__pyx_n_u_vy,&__pyx_mstate_global->__pyx_n_u_alive,&__pyx_mstate_global->__pyx_n_u_captured,&__pyx_mstate_global->__pyx_n_u_n,&__pyx_mstate_global->__pyx_n_u_hole_x,&__pyx_mstate_global->__pyx_n_u_hole_y,&__pyx_mstate_global->__pyx_n_u_hole_vx,&__pyx_mstate_global->__pyx_n_u_hole_vy,&__pyx_mstate_global->__pyx_n_u_delta_time,&__pyx_mstate_global->__pyx_n_u_capture_radius,0};
     const Py_ssize_t __pyx_kwds_len = (__pyx_kwds) ? __Pyx_NumKwargs_FASTCALL(__pyx_kwds) : 0;
-    if (unlikely(__pyx_kwds_len < 0)) __PYX_ERR(0, 503, __pyx_L3_error)
+    if (unlikely(__pyx_kwds_len < 0)) __PYX_ERR(0, 542, __pyx_L3_error)
     if (__pyx_kwds_len > 0) {
       switch (__pyx_nargs) {
         case 13:
         values[12] = __Pyx_ArgRef_FASTCALL(__pyx_args, 12);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[12])) __PYX_ERR(0, 503, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[12])) __PYX_ERR(0, 542, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case 12:
         values[11] = __Pyx_ArgRef_FASTCALL(__pyx_args, 11);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[11])) __PYX_ERR(0, 503, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[11])) __PYX_ERR(0, 542, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case 11:
         values[10] = __Pyx_ArgRef_FASTCALL(__pyx_args, 10);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[10])) __PYX_ERR(0, 503, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[10])) __PYX_ERR(0, 542, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case 10:
         values[9] = __Pyx_ArgRef_FASTCALL(__pyx_args, 9);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[9])) __PYX_ERR(0, 503, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[9])) __PYX_ERR(0, 542, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  9:
         values[8] = __Pyx_ArgRef_FASTCALL(__pyx_args, 8);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[8])) __PYX_ERR(0, 503, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[8])) __PYX_ERR(0, 542, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  8:
         values[7] = __Pyx_ArgRef_FASTCALL(__pyx_args, 7);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[7])) __PYX_ERR(0, 503, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[7])) __PYX_ERR(0, 542, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  7:
         values[6] = __Pyx_ArgRef_FASTCALL(__pyx_args, 6);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[6])) __PYX_ERR(0, 503, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[6])) __PYX_ERR(0, 542, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  6:
         values[5] = __Pyx_ArgRef_FASTCALL(__pyx_args, 5);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[5])) __PYX_ERR(0, 503, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[5])) __PYX_ERR(0, 542, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  5:
         values[4] = __Pyx_ArgRef_FASTCALL(__pyx_args, 4);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[4])) __PYX_ERR(0, 503, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[4])) __PYX_ERR(0, 542, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  4:
         values[3] = __Pyx_ArgRef_FASTCALL(__pyx_args, 3);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[3])) __PYX_ERR(0, 503, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[3])) __PYX_ERR(0, 542, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  3:
         values[2] = __Pyx_ArgRef_FASTCALL(__pyx_args, 2);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[2])) __PYX_ERR(0, 503, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[2])) __PYX_ERR(0, 542, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  2:
         values[1] = __Pyx_ArgRef_FASTCALL(__pyx_args, 1);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[1])) __PYX_ERR(0, 503, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[1])) __PYX_ERR(0, 542, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  1:
         values[0] = __Pyx_ArgRef_FASTCALL(__pyx_args, 0);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 503, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 542, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  0: break;
         default: goto __pyx_L5_argtuple_error;
       }
       const Py_ssize_t kwd_pos_args = __pyx_nargs;
-      if (__Pyx_ParseKeywords(__pyx_kwds, __pyx_kwvalues, __pyx_pyargnames, 0, values, kwd_pos_args, __pyx_kwds_len, "black_hole_captures", 0) < (0)) __PYX_ERR(0, 503, __pyx_L3_error)
+      if (__Pyx_ParseKeywords(__pyx_kwds, __pyx_kwvalues, __pyx_pyargnames, 0, values, kwd_pos_args, __pyx_kwds_len, "black_hole_captures", 0) < (0)) __PYX_ERR(0, 542, __pyx_L3_error)
       for (Py_ssize_t i = __pyx_nargs; i < 13; i++) {
-        if (unlikely(!values[i])) { __Pyx_RaiseArgtupleInvalid("black_hole_captures", 1, 13, 13, i); __PYX_ERR(0, 503, __pyx_L3_error) }
+        if (unlikely(!values[i])) { __Pyx_RaiseArgtupleInvalid("black_hole_captures", 1, 13, 13, i); __PYX_ERR(0, 542, __pyx_L3_error) }
       }
     } else if (unlikely(__pyx_nargs != 13)) {
       goto __pyx_L5_argtuple_error;
     } else {
       values[0] = __Pyx_ArgRef_FASTCALL(__pyx_args, 0);
-      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 503, __pyx_L3_error)
+      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 542, __pyx_L3_error)
       values[1] = __Pyx_ArgRef_FASTCALL(__pyx_args, 1);
-      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[1])) __PYX_ERR(0, 503, __pyx_L3_error)
+      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[1])) __PYX_ERR(0, 542, __pyx_L3_error)
       values[2] = __Pyx_ArgRef_FASTCALL(__pyx_args, 2);
-      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[2])) __PYX_ERR(0, 503, __pyx_L3_error)
+      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[2])) __PYX_ERR(0, 542, __pyx_L3_error)
       values[3] = __Pyx_ArgRef_FASTCALL(__pyx_args, 3);
-      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[3])) __PYX_ERR(0, 503, __pyx_L3_error)
+      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[3])) __PYX_ERR(0, 542, __pyx_L3_error)
       values[4] = __Pyx_ArgRef_FASTCALL(__pyx_args, 4);
-      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[4])) __PYX_ERR(0, 503, __pyx_L3_error)
+      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[4])) __PYX_ERR(0, 542, __pyx_L3_error)
       values[5] = __Pyx_ArgRef_FASTCALL(__pyx_args, 5);
-      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[5])) __PYX_ERR(0, 503, __pyx_L3_error)
+      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[5])) __PYX_ERR(0, 542, __pyx_L3_error)
       values[6] = __Pyx_ArgRef_FASTCALL(__pyx_args, 6);
-      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[6])) __PYX_ERR(0, 503, __pyx_L3_error)
+      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[6])) __PYX_ERR(0, 542, __pyx_L3_error)
       values[7] = __Pyx_ArgRef_FASTCALL(__pyx_args, 7);
-      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[7])) __PYX_ERR(0, 503, __pyx_L3_error)
+      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[7])) __PYX_ERR(0, 542, __pyx_L3_error)
       values[8] = __Pyx_ArgRef_FASTCALL(__pyx_args, 8);
-      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[8])) __PYX_ERR(0, 503, __pyx_L3_error)
+      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[8])) __PYX_ERR(0, 542, __pyx_L3_error)
       values[9] = __Pyx_ArgRef_FASTCALL(__pyx_args, 9);
-      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[9])) __PYX_ERR(0, 503, __pyx_L3_error)
+      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[9])) __PYX_ERR(0, 542, __pyx_L3_error)
       values[10] = __Pyx_ArgRef_FASTCALL(__pyx_args, 10);
-      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[10])) __PYX_ERR(0, 503, __pyx_L3_error)
+      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[10])) __PYX_ERR(0, 542, __pyx_L3_error)
       values[11] = __Pyx_ArgRef_FASTCALL(__pyx_args, 11);
-      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[11])) __PYX_ERR(0, 503, __pyx_L3_error)
+      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[11])) __PYX_ERR(0, 542, __pyx_L3_error)
       values[12] = __Pyx_ArgRef_FASTCALL(__pyx_args, 12);
-      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[12])) __PYX_ERR(0, 503, __pyx_L3_error)
+      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[12])) __PYX_ERR(0, 542, __pyx_L3_error)
     }
-    __pyx_v_x = __Pyx_PyObject_to_MemoryviewSlice_dc_double(values[0], PyBUF_WRITABLE); if (unlikely(!__pyx_v_x.memview)) __PYX_ERR(0, 503, __pyx_L3_error)
-    __pyx_v_y = __Pyx_PyObject_to_MemoryviewSlice_dc_double(values[1], PyBUF_WRITABLE); if (unlikely(!__pyx_v_y.memview)) __PYX_ERR(0, 503, __pyx_L3_error)
-    __pyx_v_vx = __Pyx_PyObject_to_MemoryviewSlice_dc_double(values[2], PyBUF_WRITABLE); if (unlikely(!__pyx_v_vx.memview)) __PYX_ERR(0, 504, __pyx_L3_error)
-    __pyx_v_vy = __Pyx_PyObject_to_MemoryviewSlice_dc_double(values[3], PyBUF_WRITABLE); if (unlikely(!__pyx_v_vy.memview)) __PYX_ERR(0, 504, __pyx_L3_error)
-    __pyx_v_alive = __Pyx_PyObject_to_MemoryviewSlice_dc_unsigned_char(values[4], PyBUF_WRITABLE); if (unlikely(!__pyx_v_alive.memview)) __PYX_ERR(0, 505, __pyx_L3_error)
-    __pyx_v_captured = __Pyx_PyObject_to_MemoryviewSlice_dc_unsigned_char(values[5], PyBUF_WRITABLE); if (unlikely(!__pyx_v_captured.memview)) __PYX_ERR(0, 506, __pyx_L3_error)
-    __pyx_v_n = __Pyx_PyIndex_AsSsize_t(values[6]); if (unlikely((__pyx_v_n == (Py_ssize_t)-1) && PyErr_Occurred())) __PYX_ERR(0, 507, __pyx_L3_error)
-    __pyx_v_hole_x = __Pyx_PyFloat_AsDouble(values[7]); if (unlikely((__pyx_v_hole_x == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 507, __pyx_L3_error)
-    __pyx_v_hole_y = __Pyx_PyFloat_AsDouble(values[8]); if (unlikely((__pyx_v_hole_y == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 507, __pyx_L3_error)
-    __pyx_v_hole_vx = __Pyx_PyFloat_AsDouble(values[9]); if (unlikely((__pyx_v_hole_vx == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 508, __pyx_L3_error)
-    __pyx_v_hole_vy = __Pyx_PyFloat_AsDouble(values[10]); if (unlikely((__pyx_v_hole_vy == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 508, __pyx_L3_error)
-    __pyx_v_delta_time = __Pyx_PyFloat_AsDouble(values[11]); if (unlikely((__pyx_v_delta_time == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 509, __pyx_L3_error)
-    __pyx_v_capture_radius = __Pyx_PyFloat_AsDouble(values[12]); if (unlikely((__pyx_v_capture_radius == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 509, __pyx_L3_error)
+    __pyx_v_x = __Pyx_PyObject_to_MemoryviewSlice_dc_double(values[0], PyBUF_WRITABLE); if (unlikely(!__pyx_v_x.memview)) __PYX_ERR(0, 542, __pyx_L3_error)
+    __pyx_v_y = __Pyx_PyObject_to_MemoryviewSlice_dc_double(values[1], PyBUF_WRITABLE); if (unlikely(!__pyx_v_y.memview)) __PYX_ERR(0, 542, __pyx_L3_error)
+    __pyx_v_vx = __Pyx_PyObject_to_MemoryviewSlice_dc_double(values[2], PyBUF_WRITABLE); if (unlikely(!__pyx_v_vx.memview)) __PYX_ERR(0, 543, __pyx_L3_error)
+    __pyx_v_vy = __Pyx_PyObject_to_MemoryviewSlice_dc_double(values[3], PyBUF_WRITABLE); if (unlikely(!__pyx_v_vy.memview)) __PYX_ERR(0, 543, __pyx_L3_error)
+    __pyx_v_alive = __Pyx_PyObject_to_MemoryviewSlice_dc_unsigned_char(values[4], PyBUF_WRITABLE); if (unlikely(!__pyx_v_alive.memview)) __PYX_ERR(0, 544, __pyx_L3_error)
+    __pyx_v_captured = __Pyx_PyObject_to_MemoryviewSlice_dc_unsigned_char(values[5], PyBUF_WRITABLE); if (unlikely(!__pyx_v_captured.memview)) __PYX_ERR(0, 545, __pyx_L3_error)
+    __pyx_v_n = __Pyx_PyIndex_AsSsize_t(values[6]); if (unlikely((__pyx_v_n == (Py_ssize_t)-1) && PyErr_Occurred())) __PYX_ERR(0, 546, __pyx_L3_error)
+    __pyx_v_hole_x = __Pyx_PyFloat_AsDouble(values[7]); if (unlikely((__pyx_v_hole_x == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 546, __pyx_L3_error)
+    __pyx_v_hole_y = __Pyx_PyFloat_AsDouble(values[8]); if (unlikely((__pyx_v_hole_y == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 546, __pyx_L3_error)
+    __pyx_v_hole_vx = __Pyx_PyFloat_AsDouble(values[9]); if (unlikely((__pyx_v_hole_vx == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 547, __pyx_L3_error)
+    __pyx_v_hole_vy = __Pyx_PyFloat_AsDouble(values[10]); if (unlikely((__pyx_v_hole_vy == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 547, __pyx_L3_error)
+    __pyx_v_delta_time = __Pyx_PyFloat_AsDouble(values[11]); if (unlikely((__pyx_v_delta_time == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 548, __pyx_L3_error)
+    __pyx_v_capture_radius = __Pyx_PyFloat_AsDouble(values[12]); if (unlikely((__pyx_v_capture_radius == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 548, __pyx_L3_error)
   }
   goto __pyx_L6_skip;
   __pyx_L5_argtuple_error:;
-  __Pyx_RaiseArgtupleInvalid("black_hole_captures", 1, 13, 13, __pyx_nargs); __PYX_ERR(0, 503, __pyx_L3_error)
+  __Pyx_RaiseArgtupleInvalid("black_hole_captures", 1, 13, 13, __pyx_nargs); __PYX_ERR(0, 542, __pyx_L3_error)
   __pyx_L6_skip:;
   goto __pyx_L4_argument_unpacking_done;
   __pyx_L3_error:;
@@ -26724,7 +27401,7 @@ PyObject *__pyx_args, PyObject *__pyx_kwds
   __Pyx_RefNannyFinishContext();
   return NULL;
   __pyx_L4_argument_unpacking_done:;
-  __pyx_r = __pyx_pf_3sim_11fastphysics_12black_hole_captures(__pyx_self, __pyx_v_x, __pyx_v_y, __pyx_v_vx, __pyx_v_vy, __pyx_v_alive, __pyx_v_captured, __pyx_v_n, __pyx_v_hole_x, __pyx_v_hole_y, __pyx_v_hole_vx, __pyx_v_hole_vy, __pyx_v_delta_time, __pyx_v_capture_radius);
+  __pyx_r = __pyx_pf_3sim_11fastphysics_14black_hole_captures(__pyx_self, __pyx_v_x, __pyx_v_y, __pyx_v_vx, __pyx_v_vy, __pyx_v_alive, __pyx_v_captured, __pyx_v_n, __pyx_v_hole_x, __pyx_v_hole_y, __pyx_v_hole_vx, __pyx_v_hole_vy, __pyx_v_delta_time, __pyx_v_capture_radius);
 
   /* function exit code */
   for (Py_ssize_t __pyx_temp=0; __pyx_temp < (Py_ssize_t)(sizeof(values)/sizeof(values[0])); ++__pyx_temp) {
@@ -26747,7 +27424,7 @@ PyObject *__pyx_args, PyObject *__pyx_kwds
   return __pyx_r;
 }
 
-static PyObject *__pyx_pf_3sim_11fastphysics_12black_hole_captures(CYTHON_UNUSED PyObject *__pyx_self, __Pyx_memviewslice __pyx_v_x, __Pyx_memviewslice __pyx_v_y, __Pyx_memviewslice __pyx_v_vx, __Pyx_memviewslice __pyx_v_vy, __Pyx_memviewslice __pyx_v_alive, __Pyx_memviewslice __pyx_v_captured, Py_ssize_t __pyx_v_n, double __pyx_v_hole_x, double __pyx_v_hole_y, double __pyx_v_hole_vx, double __pyx_v_hole_vy, double __pyx_v_delta_time, double __pyx_v_capture_radius) {
+static PyObject *__pyx_pf_3sim_11fastphysics_14black_hole_captures(CYTHON_UNUSED PyObject *__pyx_self, __Pyx_memviewslice __pyx_v_x, __Pyx_memviewslice __pyx_v_y, __Pyx_memviewslice __pyx_v_vx, __Pyx_memviewslice __pyx_v_vy, __Pyx_memviewslice __pyx_v_alive, __Pyx_memviewslice __pyx_v_captured, Py_ssize_t __pyx_v_n, double __pyx_v_hole_x, double __pyx_v_hole_y, double __pyx_v_hole_vx, double __pyx_v_hole_vy, double __pyx_v_delta_time, double __pyx_v_capture_radius) {
   PyObject *__pyx_r = NULL;
   __Pyx_RefNannyDeclarations
   PyObject *__pyx_t_1 = NULL;
@@ -26755,14 +27432,14 @@ static PyObject *__pyx_pf_3sim_11fastphysics_12black_hole_captures(CYTHON_UNUSED
   const char *__pyx_filename = NULL;
   int __pyx_clineno = 0;
   __Pyx_RefNannySetupContext("black_hole_captures", 0);
-  if (unlikely(!__pyx_v_x.memview)) { __Pyx_RaiseUnboundLocalError("x"); __PYX_ERR(0, 503, __pyx_L1_error) }
-  if (unlikely(!__pyx_v_y.memview)) { __Pyx_RaiseUnboundLocalError("y"); __PYX_ERR(0, 503, __pyx_L1_error) }
-  if (unlikely(!__pyx_v_vx.memview)) { __Pyx_RaiseUnboundLocalError("vx"); __PYX_ERR(0, 503, __pyx_L1_error) }
-  if (unlikely(!__pyx_v_vy.memview)) { __Pyx_RaiseUnboundLocalError("vy"); __PYX_ERR(0, 503, __pyx_L1_error) }
-  if (unlikely(!__pyx_v_alive.memview)) { __Pyx_RaiseUnboundLocalError("alive"); __PYX_ERR(0, 503, __pyx_L1_error) }
-  if (unlikely(!__pyx_v_captured.memview)) { __Pyx_RaiseUnboundLocalError("captured"); __PYX_ERR(0, 503, __pyx_L1_error) }
-  __pyx_f_3sim_11fastphysics_black_hole_captures(__pyx_v_x, __pyx_v_y, __pyx_v_vx, __pyx_v_vy, __pyx_v_alive, __pyx_v_captured, __pyx_v_n, __pyx_v_hole_x, __pyx_v_hole_y, __pyx_v_hole_vx, __pyx_v_hole_vy, __pyx_v_delta_time, __pyx_v_capture_radius, 1); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 503, __pyx_L1_error)
-  __pyx_t_1 = __Pyx_void_to_None(NULL); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 503, __pyx_L1_error)
+  if (unlikely(!__pyx_v_x.memview)) { __Pyx_RaiseUnboundLocalError("x"); __PYX_ERR(0, 542, __pyx_L1_error) }
+  if (unlikely(!__pyx_v_y.memview)) { __Pyx_RaiseUnboundLocalError("y"); __PYX_ERR(0, 542, __pyx_L1_error) }
+  if (unlikely(!__pyx_v_vx.memview)) { __Pyx_RaiseUnboundLocalError("vx"); __PYX_ERR(0, 542, __pyx_L1_error) }
+  if (unlikely(!__pyx_v_vy.memview)) { __Pyx_RaiseUnboundLocalError("vy"); __PYX_ERR(0, 542, __pyx_L1_error) }
+  if (unlikely(!__pyx_v_alive.memview)) { __Pyx_RaiseUnboundLocalError("alive"); __PYX_ERR(0, 542, __pyx_L1_error) }
+  if (unlikely(!__pyx_v_captured.memview)) { __Pyx_RaiseUnboundLocalError("captured"); __PYX_ERR(0, 542, __pyx_L1_error) }
+  __pyx_f_3sim_11fastphysics_black_hole_captures(__pyx_v_x, __pyx_v_y, __pyx_v_vx, __pyx_v_vy, __pyx_v_alive, __pyx_v_captured, __pyx_v_n, __pyx_v_hole_x, __pyx_v_hole_y, __pyx_v_hole_vx, __pyx_v_hole_vy, __pyx_v_delta_time, __pyx_v_capture_radius, 1); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 542, __pyx_L1_error)
+  __pyx_t_1 = __Pyx_void_to_None(NULL); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 542, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_1);
   {
     PyObject *__pyx_temp;
@@ -26786,7 +27463,7 @@ static PyObject *__pyx_pf_3sim_11fastphysics_12black_hole_captures(CYTHON_UNUSED
   return __pyx_r;
 }
 
-/* "sim/fastphysics.pyx":551
+/* "sim/fastphysics.pyx":590
  * DEF WAVE_BLOCK = 128
  * 
  * cdef inline bint _outside(double* box, double x, double y, double inner2,             # <<<<<<<<<<<<<<
@@ -26804,7 +27481,7 @@ static CYTHON_INLINE int __pyx_f_3sim_11fastphysics__outside(double *__pyx_v_box
   double __pyx_t_4;
   int __pyx_t_5;
 
-  /* "sim/fastphysics.pyx":553
+  /* "sim/fastphysics.pyx":592
  * cdef inline bint _outside(double* box, double x, double y, double inner2,
  *                           double outer2) noexcept nogil:
  *     cdef double dx = max(0., box[0]-x, x-box[1])             # <<<<<<<<<<<<<<
@@ -26843,7 +27520,7 @@ static CYTHON_INLINE int __pyx_f_3sim_11fastphysics__outside(double *__pyx_v_box
   __pyx_v_dx = __pyx_t_4;
 
 
-  /* "sim/fastphysics.pyx":554
+  /* "sim/fastphysics.pyx":593
  *                           double outer2) noexcept nogil:
  *     cdef double dx = max(0., box[0]-x, x-box[1])
  *     cdef double dy = max(0., box[2]-y, y-box[3])             # <<<<<<<<<<<<<<
@@ -26882,7 +27559,7 @@ static CYTHON_INLINE int __pyx_f_3sim_11fastphysics__outside(double *__pyx_v_box
   __pyx_v_dy = __pyx_t_3;
 
 
-  /* "sim/fastphysics.pyx":555
+  /* "sim/fastphysics.pyx":594
  *     cdef double dx = max(0., box[0]-x, x-box[1])
  *     cdef double dy = max(0., box[2]-y, y-box[3])
  *     if dx*dx + dy*dy > outer2:             # <<<<<<<<<<<<<<
@@ -26894,7 +27571,7 @@ static CYTHON_INLINE int __pyx_f_3sim_11fastphysics__outside(double *__pyx_v_box
   if (__pyx_t_5) {
 
 
-    /* "sim/fastphysics.pyx":556
+    /* "sim/fastphysics.pyx":595
  *     cdef double dy = max(0., box[2]-y, y-box[3])
  *     if dx*dx + dy*dy > outer2:
  *         return True             # <<<<<<<<<<<<<<
@@ -26907,7 +27584,7 @@ static CYTHON_INLINE int __pyx_f_3sim_11fastphysics__outside(double *__pyx_v_box
     }
     goto __pyx_L0;
 
-    /* "sim/fastphysics.pyx":555
+    /* "sim/fastphysics.pyx":594
  *     cdef double dx = max(0., box[0]-x, x-box[1])
  *     cdef double dy = max(0., box[2]-y, y-box[3])
  *     if dx*dx + dy*dy > outer2:             # <<<<<<<<<<<<<<
@@ -26916,7 +27593,7 @@ static CYTHON_INLINE int __pyx_f_3sim_11fastphysics__outside(double *__pyx_v_box
 */
   }
 
-  /* "sim/fastphysics.pyx":557
+  /* "sim/fastphysics.pyx":596
  *     if dx*dx + dy*dy > outer2:
  *         return True
  *     dx = max(abs(box[0]-x), abs(box[1]-x))             # <<<<<<<<<<<<<<
@@ -26940,7 +27617,7 @@ static CYTHON_INLINE int __pyx_f_3sim_11fastphysics__outside(double *__pyx_v_box
   __pyx_v_dx = __pyx_t_1;
 
 
-  /* "sim/fastphysics.pyx":558
+  /* "sim/fastphysics.pyx":597
  *         return True
  *     dx = max(abs(box[0]-x), abs(box[1]-x))
  *     dy = max(abs(box[2]-y), abs(box[3]-y))             # <<<<<<<<<<<<<<
@@ -26964,7 +27641,7 @@ static CYTHON_INLINE int __pyx_f_3sim_11fastphysics__outside(double *__pyx_v_box
   __pyx_v_dy = __pyx_t_4;
 
 
-  /* "sim/fastphysics.pyx":559
+  /* "sim/fastphysics.pyx":598
  *     dx = max(abs(box[0]-x), abs(box[1]-x))
  *     dy = max(abs(box[2]-y), abs(box[3]-y))
  *     return dx*dx + dy*dy < inner2             # <<<<<<<<<<<<<<
@@ -26977,7 +27654,7 @@ static CYTHON_INLINE int __pyx_f_3sim_11fastphysics__outside(double *__pyx_v_box
   }
   goto __pyx_L0;
 
-  /* "sim/fastphysics.pyx":551
+  /* "sim/fastphysics.pyx":590
  * DEF WAVE_BLOCK = 128
  * 
  * cdef inline bint _outside(double* box, double x, double y, double inner2,             # <<<<<<<<<<<<<<
@@ -26992,7 +27669,7 @@ static CYTHON_INLINE int __pyx_f_3sim_11fastphysics__outside(double *__pyx_v_box
   return __pyx_r;
 }
 
-/* "sim/fastphysics.pyx":562
+/* "sim/fastphysics.pyx":601
  * 
  * 
  * cdef double _wave(double[::1] x, double[::1] y, double[::1] vx, double[::1] vy,             # <<<<<<<<<<<<<<
@@ -27027,7 +27704,7 @@ static double __pyx_f_3sim_11fastphysics__wave(__Pyx_memviewslice __pyx_v_x, __P
   Py_ssize_t __pyx_t_12;
   long __pyx_t_13;
 
-  /* "sim/fastphysics.pyx":569
+  /* "sim/fastphysics.pyx":608
  *     """Push clouds in the wave band. A merger spends its energy in cloud row order."""
  *     cdef Py_ssize_t i
  *     cdef double inner = max(0., radius - width)             # <<<<<<<<<<<<<<
@@ -27051,7 +27728,7 @@ static double __pyx_f_3sim_11fastphysics__wave(__Pyx_memviewslice __pyx_v_x, __P
   __pyx_v_inner = __pyx_t_3;
 
 
-  /* "sim/fastphysics.pyx":570
+  /* "sim/fastphysics.pyx":609
  *     cdef Py_ssize_t i
  *     cdef double inner = max(0., radius - width)
  *     cdef double outer = radius + width             # <<<<<<<<<<<<<<
@@ -27060,7 +27737,7 @@ static double __pyx_f_3sim_11fastphysics__wave(__Pyx_memviewslice __pyx_v_x, __P
 */
   __pyx_v_outer = (__pyx_v_radius + __pyx_v_width);
 
-  /* "sim/fastphysics.pyx":571
+  /* "sim/fastphysics.pyx":610
  *     cdef double inner = max(0., radius - width)
  *     cdef double outer = radius + width
  *     cdef double dx, dy, d2, distance, ripple, kick, spent = 0.             # <<<<<<<<<<<<<<
@@ -27069,7 +27746,7 @@ static double __pyx_f_3sim_11fastphysics__wave(__Pyx_memviewslice __pyx_v_x, __P
 */
   __pyx_v_spent = 0.;
 
-  /* "sim/fastphysics.pyx":573
+  /* "sim/fastphysics.pyx":612
  *     cdef double dx, dy, d2, distance, ripple, kick, spent = 0.
  *     cdef Py_ssize_t start
  *     if budget <= 0.:             # <<<<<<<<<<<<<<
@@ -27081,7 +27758,7 @@ static double __pyx_f_3sim_11fastphysics__wave(__Pyx_memviewslice __pyx_v_x, __P
   if (__pyx_t_4) {
 
 
-    /* "sim/fastphysics.pyx":574
+    /* "sim/fastphysics.pyx":613
  *     cdef Py_ssize_t start
  *     if budget <= 0.:
  *         return budget             # <<<<<<<<<<<<<<
@@ -27094,7 +27771,7 @@ static double __pyx_f_3sim_11fastphysics__wave(__Pyx_memviewslice __pyx_v_x, __P
     }
     goto __pyx_L0;
 
-    /* "sim/fastphysics.pyx":573
+    /* "sim/fastphysics.pyx":612
  *     cdef double dx, dy, d2, distance, ripple, kick, spent = 0.
  *     cdef Py_ssize_t start
  *     if budget <= 0.:             # <<<<<<<<<<<<<<
@@ -27103,7 +27780,7 @@ static double __pyx_f_3sim_11fastphysics__wave(__Pyx_memviewslice __pyx_v_x, __P
 */
   }
 
-  /* "sim/fastphysics.pyx":575
+  /* "sim/fastphysics.pyx":614
  *     if budget <= 0.:
  *         return budget
  *     for start in range(0, x.shape[0], WAVE_BLOCK):             # <<<<<<<<<<<<<<
@@ -27117,7 +27794,7 @@ static double __pyx_f_3sim_11fastphysics__wave(__Pyx_memviewslice __pyx_v_x, __P
   for (__pyx_t_7 = 0; __pyx_t_7 < __pyx_t_6; __pyx_t_7+=0x80) {
     __pyx_v_start = __pyx_t_7;
 
-    /* "sim/fastphysics.pyx":576
+    /* "sim/fastphysics.pyx":615
  *         return budget
  *     for start in range(0, x.shape[0], WAVE_BLOCK):
  *         if boxes != NULL and _outside(boxes+4*(start//WAVE_BLOCK), origin_x, origin_y,             # <<<<<<<<<<<<<<
@@ -27135,7 +27812,7 @@ static double __pyx_f_3sim_11fastphysics__wave(__Pyx_memviewslice __pyx_v_x, __P
       goto __pyx_L7_bool_binop_done;
     }
 
-    /* "sim/fastphysics.pyx":577
+    /* "sim/fastphysics.pyx":616
  *     for start in range(0, x.shape[0], WAVE_BLOCK):
  *         if boxes != NULL and _outside(boxes+4*(start//WAVE_BLOCK), origin_x, origin_y,
  *                                       inner*inner, outer*outer):             # <<<<<<<<<<<<<<
@@ -27149,7 +27826,7 @@ static double __pyx_f_3sim_11fastphysics__wave(__Pyx_memviewslice __pyx_v_x, __P
 
     __pyx_L7_bool_binop_done:;
 
-    /* "sim/fastphysics.pyx":576
+    /* "sim/fastphysics.pyx":615
  *         return budget
  *     for start in range(0, x.shape[0], WAVE_BLOCK):
  *         if boxes != NULL and _outside(boxes+4*(start//WAVE_BLOCK), origin_x, origin_y,             # <<<<<<<<<<<<<<
@@ -27159,7 +27836,7 @@ static double __pyx_f_3sim_11fastphysics__wave(__Pyx_memviewslice __pyx_v_x, __P
     if (__pyx_t_4) {
 
 
-      /* "sim/fastphysics.pyx":578
+      /* "sim/fastphysics.pyx":617
  *         if boxes != NULL and _outside(boxes+4*(start//WAVE_BLOCK), origin_x, origin_y,
  *                                       inner*inner, outer*outer):
  *             continue             # <<<<<<<<<<<<<<
@@ -27168,7 +27845,7 @@ static double __pyx_f_3sim_11fastphysics__wave(__Pyx_memviewslice __pyx_v_x, __P
 */
       goto __pyx_L4_continue;
 
-      /* "sim/fastphysics.pyx":576
+      /* "sim/fastphysics.pyx":615
  *         return budget
  *     for start in range(0, x.shape[0], WAVE_BLOCK):
  *         if boxes != NULL and _outside(boxes+4*(start//WAVE_BLOCK), origin_x, origin_y,             # <<<<<<<<<<<<<<
@@ -27177,7 +27854,7 @@ static double __pyx_f_3sim_11fastphysics__wave(__Pyx_memviewslice __pyx_v_x, __P
 */
     }
 
-    /* "sim/fastphysics.pyx":579
+    /* "sim/fastphysics.pyx":618
  *                                       inner*inner, outer*outer):
  *             continue
  *         for i in range(start, min(start+WAVE_BLOCK, x.shape[0])):             # <<<<<<<<<<<<<<
@@ -27206,7 +27883,7 @@ static double __pyx_f_3sim_11fastphysics__wave(__Pyx_memviewslice __pyx_v_x, __P
     for (__pyx_t_10 = __pyx_v_start; __pyx_t_10 < __pyx_t_11; __pyx_t_10+=1) {
       __pyx_v_i = __pyx_t_10;
 
-      /* "sim/fastphysics.pyx":580
+      /* "sim/fastphysics.pyx":619
  *             continue
  *         for i in range(start, min(start+WAVE_BLOCK, x.shape[0])):
  *             dx = x[i] - origin_x             # <<<<<<<<<<<<<<
@@ -27216,7 +27893,7 @@ static double __pyx_f_3sim_11fastphysics__wave(__Pyx_memviewslice __pyx_v_x, __P
       __pyx_t_12 = __pyx_v_i;
       __pyx_v_dx = ((*((double *) ( /* dim=0 */ ((char *) (((double *) __pyx_v_x.data) + __pyx_t_12)) ))) - __pyx_v_origin_x);
 
-      /* "sim/fastphysics.pyx":581
+      /* "sim/fastphysics.pyx":620
  *         for i in range(start, min(start+WAVE_BLOCK, x.shape[0])):
  *             dx = x[i] - origin_x
  *             dy = y[i] - origin_y             # <<<<<<<<<<<<<<
@@ -27226,7 +27903,7 @@ static double __pyx_f_3sim_11fastphysics__wave(__Pyx_memviewslice __pyx_v_x, __P
       __pyx_t_12 = __pyx_v_i;
       __pyx_v_dy = ((*((double *) ( /* dim=0 */ ((char *) (((double *) __pyx_v_y.data) + __pyx_t_12)) ))) - __pyx_v_origin_y);
 
-      /* "sim/fastphysics.pyx":582
+      /* "sim/fastphysics.pyx":621
  *             dx = x[i] - origin_x
  *             dy = y[i] - origin_y
  *             d2 = dx * dx + dy * dy             # <<<<<<<<<<<<<<
@@ -27235,7 +27912,7 @@ static double __pyx_f_3sim_11fastphysics__wave(__Pyx_memviewslice __pyx_v_x, __P
 */
       __pyx_v_d2 = ((__pyx_v_dx * __pyx_v_dx) + (__pyx_v_dy * __pyx_v_dy));
 
-      /* "sim/fastphysics.pyx":583
+      /* "sim/fastphysics.pyx":622
  *             dy = y[i] - origin_y
  *             d2 = dx * dx + dy * dy
  *             if d2 > outer * outer or d2 < inner * inner or d2 == 0.:             # <<<<<<<<<<<<<<
@@ -27271,7 +27948,7 @@ static double __pyx_f_3sim_11fastphysics__wave(__Pyx_memviewslice __pyx_v_x, __P
       if (__pyx_t_4) {
 
 
-        /* "sim/fastphysics.pyx":584
+        /* "sim/fastphysics.pyx":623
  *             d2 = dx * dx + dy * dy
  *             if d2 > outer * outer or d2 < inner * inner or d2 == 0.:
  *                 continue             # <<<<<<<<<<<<<<
@@ -27280,7 +27957,7 @@ static double __pyx_f_3sim_11fastphysics__wave(__Pyx_memviewslice __pyx_v_x, __P
 */
         goto __pyx_L9_continue;
 
-        /* "sim/fastphysics.pyx":583
+        /* "sim/fastphysics.pyx":622
  *             dy = y[i] - origin_y
  *             d2 = dx * dx + dy * dy
  *             if d2 > outer * outer or d2 < inner * inner or d2 == 0.:             # <<<<<<<<<<<<<<
@@ -27289,7 +27966,7 @@ static double __pyx_f_3sim_11fastphysics__wave(__Pyx_memviewslice __pyx_v_x, __P
 */
       }
 
-      /* "sim/fastphysics.pyx":585
+      /* "sim/fastphysics.pyx":624
  *             if d2 > outer * outer or d2 < inner * inner or d2 == 0.:
  *                 continue
  *             distance = sqrt(d2)             # <<<<<<<<<<<<<<
@@ -27298,7 +27975,7 @@ static double __pyx_f_3sim_11fastphysics__wave(__Pyx_memviewslice __pyx_v_x, __P
 */
       __pyx_v_distance = sqrt(__pyx_v_d2);
 
-      /* "sim/fastphysics.pyx":586
+      /* "sim/fastphysics.pyx":625
  *                 continue
  *             distance = sqrt(d2)
  *             ripple = abs(distance - radius)             # <<<<<<<<<<<<<<
@@ -27308,7 +27985,7 @@ static double __pyx_f_3sim_11fastphysics__wave(__Pyx_memviewslice __pyx_v_x, __P
       __pyx_t_3 = fabs((__pyx_v_distance - __pyx_v_radius)); 
       __pyx_v_ripple = __pyx_t_3;
 
-      /* "sim/fastphysics.pyx":587
+      /* "sim/fastphysics.pyx":626
  *             distance = sqrt(d2)
  *             ripple = abs(distance - radius)
  *             if ripple >= width:             # <<<<<<<<<<<<<<
@@ -27320,7 +27997,7 @@ static double __pyx_f_3sim_11fastphysics__wave(__Pyx_memviewslice __pyx_v_x, __P
       if (__pyx_t_4) {
 
 
-        /* "sim/fastphysics.pyx":588
+        /* "sim/fastphysics.pyx":627
  *             ripple = abs(distance - radius)
  *             if ripple >= width:
  *                 continue             # <<<<<<<<<<<<<<
@@ -27329,7 +28006,7 @@ static double __pyx_f_3sim_11fastphysics__wave(__Pyx_memviewslice __pyx_v_x, __P
 */
         goto __pyx_L9_continue;
 
-        /* "sim/fastphysics.pyx":587
+        /* "sim/fastphysics.pyx":626
  *             distance = sqrt(d2)
  *             ripple = abs(distance - radius)
  *             if ripple >= width:             # <<<<<<<<<<<<<<
@@ -27338,7 +28015,7 @@ static double __pyx_f_3sim_11fastphysics__wave(__Pyx_memviewslice __pyx_v_x, __P
 */
       }
 
-      /* "sim/fastphysics.pyx":589
+      /* "sim/fastphysics.pyx":628
  *             if ripple >= width:
  *                 continue
  *             kick = strength * (1. - ripple / width) / pow(ripple + 1., exponent) * delta_time             # <<<<<<<<<<<<<<
@@ -27347,7 +28024,7 @@ static double __pyx_f_3sim_11fastphysics__wave(__Pyx_memviewslice __pyx_v_x, __P
 */
       __pyx_v_kick = (((__pyx_v_strength * (1. - (__pyx_v_ripple / __pyx_v_width))) / pow((__pyx_v_ripple + 1.), __pyx_v_exponent)) * __pyx_v_delta_time);
 
-      /* "sim/fastphysics.pyx":590
+      /* "sim/fastphysics.pyx":629
  *                 continue
  *             kick = strength * (1. - ripple / width) / pow(ripple + 1., exponent) * delta_time
  *             if hits == NULL:             # <<<<<<<<<<<<<<
@@ -27359,7 +28036,7 @@ static double __pyx_f_3sim_11fastphysics__wave(__Pyx_memviewslice __pyx_v_x, __P
       if (__pyx_t_4) {
 
 
-        /* "sim/fastphysics.pyx":591
+        /* "sim/fastphysics.pyx":630
  *             kick = strength * (1. - ripple / width) / pow(ripple + 1., exponent) * delta_time
  *             if hits == NULL:
  *                 vx[i] += dx / distance * kick             # <<<<<<<<<<<<<<
@@ -27369,7 +28046,7 @@ static double __pyx_f_3sim_11fastphysics__wave(__Pyx_memviewslice __pyx_v_x, __P
         __pyx_t_12 = __pyx_v_i;
         *((double *) ( /* dim=0 */ ((char *) (((double *) __pyx_v_vx.data) + __pyx_t_12)) )) += ((__pyx_v_dx / __pyx_v_distance) * __pyx_v_kick);
 
-        /* "sim/fastphysics.pyx":592
+        /* "sim/fastphysics.pyx":631
  *             if hits == NULL:
  *                 vx[i] += dx / distance * kick
  *                 vy[i] += dy / distance * kick             # <<<<<<<<<<<<<<
@@ -27379,7 +28056,7 @@ static double __pyx_f_3sim_11fastphysics__wave(__Pyx_memviewslice __pyx_v_x, __P
         __pyx_t_12 = __pyx_v_i;
         *((double *) ( /* dim=0 */ ((char *) (((double *) __pyx_v_vy.data) + __pyx_t_12)) )) += ((__pyx_v_dy / __pyx_v_distance) * __pyx_v_kick);
 
-        /* "sim/fastphysics.pyx":593
+        /* "sim/fastphysics.pyx":632
  *                 vx[i] += dx / distance * kick
  *                 vy[i] += dy / distance * kick
  *                 shock[i] = shock_duration             # <<<<<<<<<<<<<<
@@ -27389,7 +28066,7 @@ static double __pyx_f_3sim_11fastphysics__wave(__Pyx_memviewslice __pyx_v_x, __P
         __pyx_t_12 = __pyx_v_i;
         *((double *) ( /* dim=0 */ ((char *) (((double *) __pyx_v_shock.data) + __pyx_t_12)) )) = __pyx_v_shock_duration;
 
-        /* "sim/fastphysics.pyx":590
+        /* "sim/fastphysics.pyx":629
  *                 continue
  *             kick = strength * (1. - ripple / width) / pow(ripple + 1., exponent) * delta_time
  *             if hits == NULL:             # <<<<<<<<<<<<<<
@@ -27399,7 +28076,7 @@ static double __pyx_f_3sim_11fastphysics__wave(__Pyx_memviewslice __pyx_v_x, __P
         goto __pyx_L16;
       }
 
-      /* "sim/fastphysics.pyx":595
+      /* "sim/fastphysics.pyx":634
  *                 shock[i] = shock_duration
  *             else:
  *                 hits[count[0]].row = i             # <<<<<<<<<<<<<<
@@ -27409,7 +28086,7 @@ static double __pyx_f_3sim_11fastphysics__wave(__Pyx_memviewslice __pyx_v_x, __P
       /*else*/ {
         (__pyx_v_hits[(__pyx_v_count[0])]).row = __pyx_v_i;
 
-        /* "sim/fastphysics.pyx":596
+        /* "sim/fastphysics.pyx":635
  *             else:
  *                 hits[count[0]].row = i
  *                 hits[count[0]].dvx = dx / distance * kick             # <<<<<<<<<<<<<<
@@ -27418,7 +28095,7 @@ static double __pyx_f_3sim_11fastphysics__wave(__Pyx_memviewslice __pyx_v_x, __P
 */
         (__pyx_v_hits[(__pyx_v_count[0])]).dvx = ((__pyx_v_dx / __pyx_v_distance) * __pyx_v_kick);
 
-        /* "sim/fastphysics.pyx":597
+        /* "sim/fastphysics.pyx":636
  *                 hits[count[0]].row = i
  *                 hits[count[0]].dvx = dx / distance * kick
  *                 hits[count[0]].dvy = dy / distance * kick             # <<<<<<<<<<<<<<
@@ -27427,7 +28104,7 @@ static double __pyx_f_3sim_11fastphysics__wave(__Pyx_memviewslice __pyx_v_x, __P
 */
         (__pyx_v_hits[(__pyx_v_count[0])]).dvy = ((__pyx_v_dy / __pyx_v_distance) * __pyx_v_kick);
 
-        /* "sim/fastphysics.pyx":598
+        /* "sim/fastphysics.pyx":637
  *                 hits[count[0]].dvx = dx / distance * kick
  *                 hits[count[0]].dvy = dy / distance * kick
  *                 count[0] += 1             # <<<<<<<<<<<<<<
@@ -27440,7 +28117,7 @@ static double __pyx_f_3sim_11fastphysics__wave(__Pyx_memviewslice __pyx_v_x, __P
       }
       __pyx_L16:;
 
-      /* "sim/fastphysics.pyx":600
+      /* "sim/fastphysics.pyx":639
  *                 count[0] += 1
  *             # The last cloud receives the full kick even if that exhausts the budget.
  *             spent += kick * 0.01             # <<<<<<<<<<<<<<
@@ -27449,7 +28126,7 @@ static double __pyx_f_3sim_11fastphysics__wave(__Pyx_memviewslice __pyx_v_x, __P
 */
       __pyx_v_spent = (__pyx_v_spent + (__pyx_v_kick * 0.01));
 
-      /* "sim/fastphysics.pyx":601
+      /* "sim/fastphysics.pyx":640
  *             # The last cloud receives the full kick even if that exhausts the budget.
  *             spent += kick * 0.01
  *             if spent >= budget:             # <<<<<<<<<<<<<<
@@ -27461,7 +28138,7 @@ static double __pyx_f_3sim_11fastphysics__wave(__Pyx_memviewslice __pyx_v_x, __P
       if (__pyx_t_4) {
 
 
-        /* "sim/fastphysics.pyx":602
+        /* "sim/fastphysics.pyx":641
  *             spent += kick * 0.01
  *             if spent >= budget:
  *                 return budget - spent             # <<<<<<<<<<<<<<
@@ -27474,7 +28151,7 @@ static double __pyx_f_3sim_11fastphysics__wave(__Pyx_memviewslice __pyx_v_x, __P
         }
         goto __pyx_L0;
 
-        /* "sim/fastphysics.pyx":601
+        /* "sim/fastphysics.pyx":640
  *             # The last cloud receives the full kick even if that exhausts the budget.
  *             spent += kick * 0.01
  *             if spent >= budget:             # <<<<<<<<<<<<<<
@@ -27489,7 +28166,7 @@ static double __pyx_f_3sim_11fastphysics__wave(__Pyx_memviewslice __pyx_v_x, __P
   }
 
 
-  /* "sim/fastphysics.pyx":603
+  /* "sim/fastphysics.pyx":642
  *             if spent >= budget:
  *                 return budget - spent
  *     return budget - spent             # <<<<<<<<<<<<<<
@@ -27502,7 +28179,7 @@ static double __pyx_f_3sim_11fastphysics__wave(__Pyx_memviewslice __pyx_v_x, __P
   }
   goto __pyx_L0;
 
-  /* "sim/fastphysics.pyx":562
+  /* "sim/fastphysics.pyx":601
  * 
  * 
  * cdef double _wave(double[::1] x, double[::1] y, double[::1] vx, double[::1] vy,             # <<<<<<<<<<<<<<
@@ -27526,7 +28203,7 @@ static double __pyx_f_3sim_11fastphysics__wave(__Pyx_memviewslice __pyx_v_x, __P
   return __pyx_r;
 }
 
-/* "sim/fastphysics.pyx":606
+/* "sim/fastphysics.pyx":645
  * 
  * 
  * cpdef double pulse_cloud_kicks(double[::1] x, double[::1] y, double[::1] vx,             # <<<<<<<<<<<<<<
@@ -27534,7 +28211,7 @@ static double __pyx_f_3sim_11fastphysics__wave(__Pyx_memviewslice __pyx_v_x, __P
  *                                double origin_x, double origin_y, double radius,
 */
 
-static PyObject *__pyx_pw_3sim_11fastphysics_15pulse_cloud_kicks(PyObject *__pyx_self, 
+static PyObject *__pyx_pw_3sim_11fastphysics_17pulse_cloud_kicks(PyObject *__pyx_self, 
 #if CYTHON_VECTORCALL
 PyObject *const *__pyx_args, Py_ssize_t __pyx_nargs, PyObject *__pyx_kwds
 #else
@@ -27544,7 +28221,7 @@ PyObject *__pyx_args, PyObject *__pyx_kwds
 static double __pyx_f_3sim_11fastphysics_pulse_cloud_kicks(__Pyx_memviewslice __pyx_v_x, __Pyx_memviewslice __pyx_v_y, __Pyx_memviewslice __pyx_v_vx, __Pyx_memviewslice __pyx_v_vy, __Pyx_memviewslice __pyx_v_shock, double __pyx_v_origin_x, double __pyx_v_origin_y, double __pyx_v_radius, double __pyx_v_width, double __pyx_v_strength, double __pyx_v_exponent, double __pyx_v_delta_time, double __pyx_v_shock_duration, double __pyx_v_budget, CYTHON_UNUSED int __pyx_skip_dispatch) {
   double __pyx_r;
 
-  /* "sim/fastphysics.pyx":611
+  /* "sim/fastphysics.pyx":650
  *                                double width, double strength, double exponent,
  *                                double delta_time, double shock_duration, double budget):
  *     with nogil:             # <<<<<<<<<<<<<<
@@ -27557,7 +28234,7 @@ static double __pyx_f_3sim_11fastphysics_pulse_cloud_kicks(__Pyx_memviewslice __
       __Pyx_FastGIL_Remember();
       /*try:*/ {
 
-        /* "sim/fastphysics.pyx":612
+        /* "sim/fastphysics.pyx":651
  *                                double delta_time, double shock_duration, double budget):
  *     with nogil:
  *         return _wave(x, y, vx, vy, shock, origin_x, origin_y, radius, width,             # <<<<<<<<<<<<<<
@@ -27571,7 +28248,7 @@ static double __pyx_f_3sim_11fastphysics_pulse_cloud_kicks(__Pyx_memviewslice __
         goto __pyx_L3_return;
       }
 
-      /* "sim/fastphysics.pyx":611
+      /* "sim/fastphysics.pyx":650
  *                                double width, double strength, double exponent,
  *                                double delta_time, double shock_duration, double budget):
  *     with nogil:             # <<<<<<<<<<<<<<
@@ -27587,7 +28264,7 @@ static double __pyx_f_3sim_11fastphysics_pulse_cloud_kicks(__Pyx_memviewslice __
       }
   }
 
-  /* "sim/fastphysics.pyx":606
+  /* "sim/fastphysics.pyx":645
  * 
  * 
  * cpdef double pulse_cloud_kicks(double[::1] x, double[::1] y, double[::1] vx,             # <<<<<<<<<<<<<<
@@ -27602,15 +28279,15 @@ static double __pyx_f_3sim_11fastphysics_pulse_cloud_kicks(__Pyx_memviewslice __
 }
 
 /* Python wrapper */
-static PyObject *__pyx_pw_3sim_11fastphysics_15pulse_cloud_kicks(PyObject *__pyx_self, 
+static PyObject *__pyx_pw_3sim_11fastphysics_17pulse_cloud_kicks(PyObject *__pyx_self, 
 #if CYTHON_VECTORCALL
 PyObject *const *__pyx_args, Py_ssize_t __pyx_nargs, PyObject *__pyx_kwds
 #else
 PyObject *__pyx_args, PyObject *__pyx_kwds
 #endif
 ); /*proto*/
-static PyMethodDef __pyx_mdef_3sim_11fastphysics_15pulse_cloud_kicks = {"pulse_cloud_kicks", (PyCFunction)(void(*)(void))(__Pyx_PyCFunction_FastCallWithKeywords)__pyx_pw_3sim_11fastphysics_15pulse_cloud_kicks, __Pyx_METH_FASTCALL|METH_KEYWORDS, 0};
-static PyObject *__pyx_pw_3sim_11fastphysics_15pulse_cloud_kicks(PyObject *__pyx_self, 
+static PyMethodDef __pyx_mdef_3sim_11fastphysics_17pulse_cloud_kicks = {"pulse_cloud_kicks", (PyCFunction)(void(*)(void))(__Pyx_PyCFunction_FastCallWithKeywords)__pyx_pw_3sim_11fastphysics_17pulse_cloud_kicks, __Pyx_METH_FASTCALL|METH_KEYWORDS, 0};
+static PyObject *__pyx_pw_3sim_11fastphysics_17pulse_cloud_kicks(PyObject *__pyx_self, 
 #if CYTHON_VECTORCALL
 PyObject *const *__pyx_args, Py_ssize_t __pyx_nargs, PyObject *__pyx_kwds
 #else
@@ -27653,123 +28330,123 @@ PyObject *__pyx_args, PyObject *__pyx_kwds
   {
     PyObject ** const __pyx_pyargnames[] = {&__pyx_mstate_global->__pyx_n_u_x,&__pyx_mstate_global->__pyx_n_u_y,&__pyx_mstate_global->__pyx_n_u_vx,&__pyx_mstate_global->__pyx_n_u_vy,&__pyx_mstate_global->__pyx_n_u_shock,&__pyx_mstate_global->__pyx_n_u_origin_x,&__pyx_mstate_global->__pyx_n_u_origin_y,&__pyx_mstate_global->__pyx_n_u_radius,&__pyx_mstate_global->__pyx_n_u_width,&__pyx_mstate_global->__pyx_n_u_strength,&__pyx_mstate_global->__pyx_n_u_exponent,&__pyx_mstate_global->__pyx_n_u_delta_time,&__pyx_mstate_global->__pyx_n_u_shock_duration,&__pyx_mstate_global->__pyx_n_u_budget,0};
     const Py_ssize_t __pyx_kwds_len = (__pyx_kwds) ? __Pyx_NumKwargs_FASTCALL(__pyx_kwds) : 0;
-    if (unlikely(__pyx_kwds_len < 0)) __PYX_ERR(0, 606, __pyx_L3_error)
+    if (unlikely(__pyx_kwds_len < 0)) __PYX_ERR(0, 645, __pyx_L3_error)
     if (__pyx_kwds_len > 0) {
       switch (__pyx_nargs) {
         case 14:
         values[13] = __Pyx_ArgRef_FASTCALL(__pyx_args, 13);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[13])) __PYX_ERR(0, 606, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[13])) __PYX_ERR(0, 645, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case 13:
         values[12] = __Pyx_ArgRef_FASTCALL(__pyx_args, 12);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[12])) __PYX_ERR(0, 606, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[12])) __PYX_ERR(0, 645, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case 12:
         values[11] = __Pyx_ArgRef_FASTCALL(__pyx_args, 11);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[11])) __PYX_ERR(0, 606, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[11])) __PYX_ERR(0, 645, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case 11:
         values[10] = __Pyx_ArgRef_FASTCALL(__pyx_args, 10);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[10])) __PYX_ERR(0, 606, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[10])) __PYX_ERR(0, 645, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case 10:
         values[9] = __Pyx_ArgRef_FASTCALL(__pyx_args, 9);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[9])) __PYX_ERR(0, 606, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[9])) __PYX_ERR(0, 645, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  9:
         values[8] = __Pyx_ArgRef_FASTCALL(__pyx_args, 8);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[8])) __PYX_ERR(0, 606, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[8])) __PYX_ERR(0, 645, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  8:
         values[7] = __Pyx_ArgRef_FASTCALL(__pyx_args, 7);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[7])) __PYX_ERR(0, 606, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[7])) __PYX_ERR(0, 645, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  7:
         values[6] = __Pyx_ArgRef_FASTCALL(__pyx_args, 6);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[6])) __PYX_ERR(0, 606, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[6])) __PYX_ERR(0, 645, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  6:
         values[5] = __Pyx_ArgRef_FASTCALL(__pyx_args, 5);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[5])) __PYX_ERR(0, 606, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[5])) __PYX_ERR(0, 645, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  5:
         values[4] = __Pyx_ArgRef_FASTCALL(__pyx_args, 4);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[4])) __PYX_ERR(0, 606, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[4])) __PYX_ERR(0, 645, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  4:
         values[3] = __Pyx_ArgRef_FASTCALL(__pyx_args, 3);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[3])) __PYX_ERR(0, 606, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[3])) __PYX_ERR(0, 645, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  3:
         values[2] = __Pyx_ArgRef_FASTCALL(__pyx_args, 2);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[2])) __PYX_ERR(0, 606, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[2])) __PYX_ERR(0, 645, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  2:
         values[1] = __Pyx_ArgRef_FASTCALL(__pyx_args, 1);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[1])) __PYX_ERR(0, 606, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[1])) __PYX_ERR(0, 645, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  1:
         values[0] = __Pyx_ArgRef_FASTCALL(__pyx_args, 0);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 606, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 645, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  0: break;
         default: goto __pyx_L5_argtuple_error;
       }
       const Py_ssize_t kwd_pos_args = __pyx_nargs;
-      if (__Pyx_ParseKeywords(__pyx_kwds, __pyx_kwvalues, __pyx_pyargnames, 0, values, kwd_pos_args, __pyx_kwds_len, "pulse_cloud_kicks", 0) < (0)) __PYX_ERR(0, 606, __pyx_L3_error)
+      if (__Pyx_ParseKeywords(__pyx_kwds, __pyx_kwvalues, __pyx_pyargnames, 0, values, kwd_pos_args, __pyx_kwds_len, "pulse_cloud_kicks", 0) < (0)) __PYX_ERR(0, 645, __pyx_L3_error)
       for (Py_ssize_t i = __pyx_nargs; i < 14; i++) {
-        if (unlikely(!values[i])) { __Pyx_RaiseArgtupleInvalid("pulse_cloud_kicks", 1, 14, 14, i); __PYX_ERR(0, 606, __pyx_L3_error) }
+        if (unlikely(!values[i])) { __Pyx_RaiseArgtupleInvalid("pulse_cloud_kicks", 1, 14, 14, i); __PYX_ERR(0, 645, __pyx_L3_error) }
       }
     } else if (unlikely(__pyx_nargs != 14)) {
       goto __pyx_L5_argtuple_error;
     } else {
       values[0] = __Pyx_ArgRef_FASTCALL(__pyx_args, 0);
-      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 606, __pyx_L3_error)
+      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 645, __pyx_L3_error)
       values[1] = __Pyx_ArgRef_FASTCALL(__pyx_args, 1);
-      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[1])) __PYX_ERR(0, 606, __pyx_L3_error)
+      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[1])) __PYX_ERR(0, 645, __pyx_L3_error)
       values[2] = __Pyx_ArgRef_FASTCALL(__pyx_args, 2);
-      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[2])) __PYX_ERR(0, 606, __pyx_L3_error)
+      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[2])) __PYX_ERR(0, 645, __pyx_L3_error)
       values[3] = __Pyx_ArgRef_FASTCALL(__pyx_args, 3);
-      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[3])) __PYX_ERR(0, 606, __pyx_L3_error)
+      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[3])) __PYX_ERR(0, 645, __pyx_L3_error)
       values[4] = __Pyx_ArgRef_FASTCALL(__pyx_args, 4);
-      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[4])) __PYX_ERR(0, 606, __pyx_L3_error)
+      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[4])) __PYX_ERR(0, 645, __pyx_L3_error)
       values[5] = __Pyx_ArgRef_FASTCALL(__pyx_args, 5);
-      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[5])) __PYX_ERR(0, 606, __pyx_L3_error)
+      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[5])) __PYX_ERR(0, 645, __pyx_L3_error)
       values[6] = __Pyx_ArgRef_FASTCALL(__pyx_args, 6);
-      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[6])) __PYX_ERR(0, 606, __pyx_L3_error)
+      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[6])) __PYX_ERR(0, 645, __pyx_L3_error)
       values[7] = __Pyx_ArgRef_FASTCALL(__pyx_args, 7);
-      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[7])) __PYX_ERR(0, 606, __pyx_L3_error)
+      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[7])) __PYX_ERR(0, 645, __pyx_L3_error)
       values[8] = __Pyx_ArgRef_FASTCALL(__pyx_args, 8);
-      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[8])) __PYX_ERR(0, 606, __pyx_L3_error)
+      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[8])) __PYX_ERR(0, 645, __pyx_L3_error)
       values[9] = __Pyx_ArgRef_FASTCALL(__pyx_args, 9);
-      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[9])) __PYX_ERR(0, 606, __pyx_L3_error)
+      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[9])) __PYX_ERR(0, 645, __pyx_L3_error)
       values[10] = __Pyx_ArgRef_FASTCALL(__pyx_args, 10);
-      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[10])) __PYX_ERR(0, 606, __pyx_L3_error)
+      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[10])) __PYX_ERR(0, 645, __pyx_L3_error)
       values[11] = __Pyx_ArgRef_FASTCALL(__pyx_args, 11);
-      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[11])) __PYX_ERR(0, 606, __pyx_L3_error)
+      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[11])) __PYX_ERR(0, 645, __pyx_L3_error)
       values[12] = __Pyx_ArgRef_FASTCALL(__pyx_args, 12);
-      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[12])) __PYX_ERR(0, 606, __pyx_L3_error)
+      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[12])) __PYX_ERR(0, 645, __pyx_L3_error)
       values[13] = __Pyx_ArgRef_FASTCALL(__pyx_args, 13);
-      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[13])) __PYX_ERR(0, 606, __pyx_L3_error)
+      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[13])) __PYX_ERR(0, 645, __pyx_L3_error)
     }
-    __pyx_v_x = __Pyx_PyObject_to_MemoryviewSlice_dc_double(values[0], PyBUF_WRITABLE); if (unlikely(!__pyx_v_x.memview)) __PYX_ERR(0, 606, __pyx_L3_error)
-    __pyx_v_y = __Pyx_PyObject_to_MemoryviewSlice_dc_double(values[1], PyBUF_WRITABLE); if (unlikely(!__pyx_v_y.memview)) __PYX_ERR(0, 606, __pyx_L3_error)
-    __pyx_v_vx = __Pyx_PyObject_to_MemoryviewSlice_dc_double(values[2], PyBUF_WRITABLE); if (unlikely(!__pyx_v_vx.memview)) __PYX_ERR(0, 606, __pyx_L3_error)
-    __pyx_v_vy = __Pyx_PyObject_to_MemoryviewSlice_dc_double(values[3], PyBUF_WRITABLE); if (unlikely(!__pyx_v_vy.memview)) __PYX_ERR(0, 607, __pyx_L3_error)
-    __pyx_v_shock = __Pyx_PyObject_to_MemoryviewSlice_dc_double(values[4], PyBUF_WRITABLE); if (unlikely(!__pyx_v_shock.memview)) __PYX_ERR(0, 607, __pyx_L3_error)
-    __pyx_v_origin_x = __Pyx_PyFloat_AsDouble(values[5]); if (unlikely((__pyx_v_origin_x == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 608, __pyx_L3_error)
-    __pyx_v_origin_y = __Pyx_PyFloat_AsDouble(values[6]); if (unlikely((__pyx_v_origin_y == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 608, __pyx_L3_error)
-    __pyx_v_radius = __Pyx_PyFloat_AsDouble(values[7]); if (unlikely((__pyx_v_radius == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 608, __pyx_L3_error)
-    __pyx_v_width = __Pyx_PyFloat_AsDouble(values[8]); if (unlikely((__pyx_v_width == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 609, __pyx_L3_error)
-    __pyx_v_strength = __Pyx_PyFloat_AsDouble(values[9]); if (unlikely((__pyx_v_strength == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 609, __pyx_L3_error)
-    __pyx_v_exponent = __Pyx_PyFloat_AsDouble(values[10]); if (unlikely((__pyx_v_exponent == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 609, __pyx_L3_error)
-    __pyx_v_delta_time = __Pyx_PyFloat_AsDouble(values[11]); if (unlikely((__pyx_v_delta_time == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 610, __pyx_L3_error)
-    __pyx_v_shock_duration = __Pyx_PyFloat_AsDouble(values[12]); if (unlikely((__pyx_v_shock_duration == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 610, __pyx_L3_error)
-    __pyx_v_budget = __Pyx_PyFloat_AsDouble(values[13]); if (unlikely((__pyx_v_budget == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 610, __pyx_L3_error)
+    __pyx_v_x = __Pyx_PyObject_to_MemoryviewSlice_dc_double(values[0], PyBUF_WRITABLE); if (unlikely(!__pyx_v_x.memview)) __PYX_ERR(0, 645, __pyx_L3_error)
+    __pyx_v_y = __Pyx_PyObject_to_MemoryviewSlice_dc_double(values[1], PyBUF_WRITABLE); if (unlikely(!__pyx_v_y.memview)) __PYX_ERR(0, 645, __pyx_L3_error)
+    __pyx_v_vx = __Pyx_PyObject_to_MemoryviewSlice_dc_double(values[2], PyBUF_WRITABLE); if (unlikely(!__pyx_v_vx.memview)) __PYX_ERR(0, 645, __pyx_L3_error)
+    __pyx_v_vy = __Pyx_PyObject_to_MemoryviewSlice_dc_double(values[3], PyBUF_WRITABLE); if (unlikely(!__pyx_v_vy.memview)) __PYX_ERR(0, 646, __pyx_L3_error)
+    __pyx_v_shock = __Pyx_PyObject_to_MemoryviewSlice_dc_double(values[4], PyBUF_WRITABLE); if (unlikely(!__pyx_v_shock.memview)) __PYX_ERR(0, 646, __pyx_L3_error)
+    __pyx_v_origin_x = __Pyx_PyFloat_AsDouble(values[5]); if (unlikely((__pyx_v_origin_x == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 647, __pyx_L3_error)
+    __pyx_v_origin_y = __Pyx_PyFloat_AsDouble(values[6]); if (unlikely((__pyx_v_origin_y == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 647, __pyx_L3_error)
+    __pyx_v_radius = __Pyx_PyFloat_AsDouble(values[7]); if (unlikely((__pyx_v_radius == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 647, __pyx_L3_error)
+    __pyx_v_width = __Pyx_PyFloat_AsDouble(values[8]); if (unlikely((__pyx_v_width == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 648, __pyx_L3_error)
+    __pyx_v_strength = __Pyx_PyFloat_AsDouble(values[9]); if (unlikely((__pyx_v_strength == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 648, __pyx_L3_error)
+    __pyx_v_exponent = __Pyx_PyFloat_AsDouble(values[10]); if (unlikely((__pyx_v_exponent == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 648, __pyx_L3_error)
+    __pyx_v_delta_time = __Pyx_PyFloat_AsDouble(values[11]); if (unlikely((__pyx_v_delta_time == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 649, __pyx_L3_error)
+    __pyx_v_shock_duration = __Pyx_PyFloat_AsDouble(values[12]); if (unlikely((__pyx_v_shock_duration == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 649, __pyx_L3_error)
+    __pyx_v_budget = __Pyx_PyFloat_AsDouble(values[13]); if (unlikely((__pyx_v_budget == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 649, __pyx_L3_error)
   }
   goto __pyx_L6_skip;
   __pyx_L5_argtuple_error:;
-  __Pyx_RaiseArgtupleInvalid("pulse_cloud_kicks", 1, 14, 14, __pyx_nargs); __PYX_ERR(0, 606, __pyx_L3_error)
+  __Pyx_RaiseArgtupleInvalid("pulse_cloud_kicks", 1, 14, 14, __pyx_nargs); __PYX_ERR(0, 645, __pyx_L3_error)
   __pyx_L6_skip:;
   goto __pyx_L4_argument_unpacking_done;
   __pyx_L3_error:;
@@ -27785,7 +28462,7 @@ PyObject *__pyx_args, PyObject *__pyx_kwds
   __Pyx_RefNannyFinishContext();
   return NULL;
   __pyx_L4_argument_unpacking_done:;
-  __pyx_r = __pyx_pf_3sim_11fastphysics_14pulse_cloud_kicks(__pyx_self, __pyx_v_x, __pyx_v_y, __pyx_v_vx, __pyx_v_vy, __pyx_v_shock, __pyx_v_origin_x, __pyx_v_origin_y, __pyx_v_radius, __pyx_v_width, __pyx_v_strength, __pyx_v_exponent, __pyx_v_delta_time, __pyx_v_shock_duration, __pyx_v_budget);
+  __pyx_r = __pyx_pf_3sim_11fastphysics_16pulse_cloud_kicks(__pyx_self, __pyx_v_x, __pyx_v_y, __pyx_v_vx, __pyx_v_vy, __pyx_v_shock, __pyx_v_origin_x, __pyx_v_origin_y, __pyx_v_radius, __pyx_v_width, __pyx_v_strength, __pyx_v_exponent, __pyx_v_delta_time, __pyx_v_shock_duration, __pyx_v_budget);
 
   /* function exit code */
   for (Py_ssize_t __pyx_temp=0; __pyx_temp < (Py_ssize_t)(sizeof(values)/sizeof(values[0])); ++__pyx_temp) {
@@ -27809,7 +28486,7 @@ PyObject *__pyx_args, PyObject *__pyx_kwds
   return __pyx_r;
 }
 
-static PyObject *__pyx_pf_3sim_11fastphysics_14pulse_cloud_kicks(CYTHON_UNUSED PyObject *__pyx_self, __Pyx_memviewslice __pyx_v_x, __Pyx_memviewslice __pyx_v_y, __Pyx_memviewslice __pyx_v_vx, __Pyx_memviewslice __pyx_v_vy, __Pyx_memviewslice __pyx_v_shock, double __pyx_v_origin_x, double __pyx_v_origin_y, double __pyx_v_radius, double __pyx_v_width, double __pyx_v_strength, double __pyx_v_exponent, double __pyx_v_delta_time, double __pyx_v_shock_duration, double __pyx_v_budget) {
+static PyObject *__pyx_pf_3sim_11fastphysics_16pulse_cloud_kicks(CYTHON_UNUSED PyObject *__pyx_self, __Pyx_memviewslice __pyx_v_x, __Pyx_memviewslice __pyx_v_y, __Pyx_memviewslice __pyx_v_vx, __Pyx_memviewslice __pyx_v_vy, __Pyx_memviewslice __pyx_v_shock, double __pyx_v_origin_x, double __pyx_v_origin_y, double __pyx_v_radius, double __pyx_v_width, double __pyx_v_strength, double __pyx_v_exponent, double __pyx_v_delta_time, double __pyx_v_shock_duration, double __pyx_v_budget) {
   PyObject *__pyx_r = NULL;
   __Pyx_RefNannyDeclarations
   double __pyx_t_1;
@@ -27818,13 +28495,13 @@ static PyObject *__pyx_pf_3sim_11fastphysics_14pulse_cloud_kicks(CYTHON_UNUSED P
   const char *__pyx_filename = NULL;
   int __pyx_clineno = 0;
   __Pyx_RefNannySetupContext("pulse_cloud_kicks", 0);
-  if (unlikely(!__pyx_v_x.memview)) { __Pyx_RaiseUnboundLocalError("x"); __PYX_ERR(0, 606, __pyx_L1_error) }
-  if (unlikely(!__pyx_v_y.memview)) { __Pyx_RaiseUnboundLocalError("y"); __PYX_ERR(0, 606, __pyx_L1_error) }
-  if (unlikely(!__pyx_v_vx.memview)) { __Pyx_RaiseUnboundLocalError("vx"); __PYX_ERR(0, 606, __pyx_L1_error) }
-  if (unlikely(!__pyx_v_vy.memview)) { __Pyx_RaiseUnboundLocalError("vy"); __PYX_ERR(0, 606, __pyx_L1_error) }
-  if (unlikely(!__pyx_v_shock.memview)) { __Pyx_RaiseUnboundLocalError("shock"); __PYX_ERR(0, 606, __pyx_L1_error) }
-  __pyx_t_1 = __pyx_f_3sim_11fastphysics_pulse_cloud_kicks(__pyx_v_x, __pyx_v_y, __pyx_v_vx, __pyx_v_vy, __pyx_v_shock, __pyx_v_origin_x, __pyx_v_origin_y, __pyx_v_radius, __pyx_v_width, __pyx_v_strength, __pyx_v_exponent, __pyx_v_delta_time, __pyx_v_shock_duration, __pyx_v_budget, 1); if (unlikely(__pyx_t_1 == ((double)-1) && PyErr_Occurred())) __PYX_ERR(0, 606, __pyx_L1_error)
-  __pyx_t_2 = PyFloat_FromDouble(__pyx_t_1); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 606, __pyx_L1_error)
+  if (unlikely(!__pyx_v_x.memview)) { __Pyx_RaiseUnboundLocalError("x"); __PYX_ERR(0, 645, __pyx_L1_error) }
+  if (unlikely(!__pyx_v_y.memview)) { __Pyx_RaiseUnboundLocalError("y"); __PYX_ERR(0, 645, __pyx_L1_error) }
+  if (unlikely(!__pyx_v_vx.memview)) { __Pyx_RaiseUnboundLocalError("vx"); __PYX_ERR(0, 645, __pyx_L1_error) }
+  if (unlikely(!__pyx_v_vy.memview)) { __Pyx_RaiseUnboundLocalError("vy"); __PYX_ERR(0, 645, __pyx_L1_error) }
+  if (unlikely(!__pyx_v_shock.memview)) { __Pyx_RaiseUnboundLocalError("shock"); __PYX_ERR(0, 645, __pyx_L1_error) }
+  __pyx_t_1 = __pyx_f_3sim_11fastphysics_pulse_cloud_kicks(__pyx_v_x, __pyx_v_y, __pyx_v_vx, __pyx_v_vy, __pyx_v_shock, __pyx_v_origin_x, __pyx_v_origin_y, __pyx_v_radius, __pyx_v_width, __pyx_v_strength, __pyx_v_exponent, __pyx_v_delta_time, __pyx_v_shock_duration, __pyx_v_budget, 1); if (unlikely(__pyx_t_1 == ((double)-1) && PyErr_Occurred())) __PYX_ERR(0, 645, __pyx_L1_error)
+  __pyx_t_2 = PyFloat_FromDouble(__pyx_t_1); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 645, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_2);
 
   {
@@ -27849,7 +28526,7 @@ static PyObject *__pyx_pf_3sim_11fastphysics_14pulse_cloud_kicks(CYTHON_UNUSED P
   return __pyx_r;
 }
 
-/* "sim/fastphysics.pyx":616
+/* "sim/fastphysics.pyx":655
  * 
  * 
  * def merger_cloud_batch(double[::1] x, double[::1] y, double[::1] vx, double[::1] vy,             # <<<<<<<<<<<<<<
@@ -27858,16 +28535,16 @@ static PyObject *__pyx_pf_3sim_11fastphysics_14pulse_cloud_kicks(CYTHON_UNUSED P
 */
 
 /* Python wrapper */
-static PyObject *__pyx_pw_3sim_11fastphysics_17merger_cloud_batch(PyObject *__pyx_self, 
+static PyObject *__pyx_pw_3sim_11fastphysics_19merger_cloud_batch(PyObject *__pyx_self, 
 #if CYTHON_VECTORCALL
 PyObject *const *__pyx_args, Py_ssize_t __pyx_nargs, PyObject *__pyx_kwds
 #else
 PyObject *__pyx_args, PyObject *__pyx_kwds
 #endif
 ); /*proto*/
-PyDoc_STRVAR(__pyx_doc_3sim_11fastphysics_16merger_cloud_batch, "Each wave reads only positions. Record kicks privately, then apply in\n    wave order so overlapping fronts give exactly the same velocity sums.");
-static PyMethodDef __pyx_mdef_3sim_11fastphysics_17merger_cloud_batch = {"merger_cloud_batch", (PyCFunction)(void(*)(void))(__Pyx_PyCFunction_FastCallWithKeywords)__pyx_pw_3sim_11fastphysics_17merger_cloud_batch, __Pyx_METH_FASTCALL|METH_KEYWORDS, __pyx_doc_3sim_11fastphysics_16merger_cloud_batch};
-static PyObject *__pyx_pw_3sim_11fastphysics_17merger_cloud_batch(PyObject *__pyx_self, 
+PyDoc_STRVAR(__pyx_doc_3sim_11fastphysics_18merger_cloud_batch, "Each wave reads only positions. Record kicks privately, then apply in\n    wave order so overlapping fronts give exactly the same velocity sums.");
+static PyMethodDef __pyx_mdef_3sim_11fastphysics_19merger_cloud_batch = {"merger_cloud_batch", (PyCFunction)(void(*)(void))(__Pyx_PyCFunction_FastCallWithKeywords)__pyx_pw_3sim_11fastphysics_19merger_cloud_batch, __Pyx_METH_FASTCALL|METH_KEYWORDS, __pyx_doc_3sim_11fastphysics_18merger_cloud_batch};
+static PyObject *__pyx_pw_3sim_11fastphysics_19merger_cloud_batch(PyObject *__pyx_self, 
 #if CYTHON_VECTORCALL
 PyObject *const *__pyx_args, Py_ssize_t __pyx_nargs, PyObject *__pyx_kwds
 #else
@@ -27905,88 +28582,88 @@ PyObject *__pyx_args, PyObject *__pyx_kwds
   {
     PyObject ** const __pyx_pyargnames[] = {&__pyx_mstate_global->__pyx_n_u_x,&__pyx_mstate_global->__pyx_n_u_y,&__pyx_mstate_global->__pyx_n_u_vx,&__pyx_mstate_global->__pyx_n_u_vy,&__pyx_mstate_global->__pyx_n_u_shock,&__pyx_mstate_global->__pyx_n_u_waves,&__pyx_mstate_global->__pyx_n_u_width,&__pyx_mstate_global->__pyx_n_u_delta_time,&__pyx_mstate_global->__pyx_n_u_shock_duration,0};
     const Py_ssize_t __pyx_kwds_len = (__pyx_kwds) ? __Pyx_NumKwargs_FASTCALL(__pyx_kwds) : 0;
-    if (unlikely(__pyx_kwds_len < 0)) __PYX_ERR(0, 616, __pyx_L3_error)
+    if (unlikely(__pyx_kwds_len < 0)) __PYX_ERR(0, 655, __pyx_L3_error)
     if (__pyx_kwds_len > 0) {
       switch (__pyx_nargs) {
         case  9:
         values[8] = __Pyx_ArgRef_FASTCALL(__pyx_args, 8);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[8])) __PYX_ERR(0, 616, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[8])) __PYX_ERR(0, 655, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  8:
         values[7] = __Pyx_ArgRef_FASTCALL(__pyx_args, 7);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[7])) __PYX_ERR(0, 616, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[7])) __PYX_ERR(0, 655, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  7:
         values[6] = __Pyx_ArgRef_FASTCALL(__pyx_args, 6);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[6])) __PYX_ERR(0, 616, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[6])) __PYX_ERR(0, 655, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  6:
         values[5] = __Pyx_ArgRef_FASTCALL(__pyx_args, 5);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[5])) __PYX_ERR(0, 616, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[5])) __PYX_ERR(0, 655, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  5:
         values[4] = __Pyx_ArgRef_FASTCALL(__pyx_args, 4);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[4])) __PYX_ERR(0, 616, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[4])) __PYX_ERR(0, 655, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  4:
         values[3] = __Pyx_ArgRef_FASTCALL(__pyx_args, 3);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[3])) __PYX_ERR(0, 616, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[3])) __PYX_ERR(0, 655, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  3:
         values[2] = __Pyx_ArgRef_FASTCALL(__pyx_args, 2);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[2])) __PYX_ERR(0, 616, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[2])) __PYX_ERR(0, 655, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  2:
         values[1] = __Pyx_ArgRef_FASTCALL(__pyx_args, 1);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[1])) __PYX_ERR(0, 616, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[1])) __PYX_ERR(0, 655, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  1:
         values[0] = __Pyx_ArgRef_FASTCALL(__pyx_args, 0);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 616, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 655, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  0: break;
         default: goto __pyx_L5_argtuple_error;
       }
       const Py_ssize_t kwd_pos_args = __pyx_nargs;
-      if (__Pyx_ParseKeywords(__pyx_kwds, __pyx_kwvalues, __pyx_pyargnames, 0, values, kwd_pos_args, __pyx_kwds_len, "merger_cloud_batch", 0) < (0)) __PYX_ERR(0, 616, __pyx_L3_error)
+      if (__Pyx_ParseKeywords(__pyx_kwds, __pyx_kwvalues, __pyx_pyargnames, 0, values, kwd_pos_args, __pyx_kwds_len, "merger_cloud_batch", 0) < (0)) __PYX_ERR(0, 655, __pyx_L3_error)
       for (Py_ssize_t i = __pyx_nargs; i < 9; i++) {
-        if (unlikely(!values[i])) { __Pyx_RaiseArgtupleInvalid("merger_cloud_batch", 1, 9, 9, i); __PYX_ERR(0, 616, __pyx_L3_error) }
+        if (unlikely(!values[i])) { __Pyx_RaiseArgtupleInvalid("merger_cloud_batch", 1, 9, 9, i); __PYX_ERR(0, 655, __pyx_L3_error) }
       }
     } else if (unlikely(__pyx_nargs != 9)) {
       goto __pyx_L5_argtuple_error;
     } else {
       values[0] = __Pyx_ArgRef_FASTCALL(__pyx_args, 0);
-      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 616, __pyx_L3_error)
+      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 655, __pyx_L3_error)
       values[1] = __Pyx_ArgRef_FASTCALL(__pyx_args, 1);
-      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[1])) __PYX_ERR(0, 616, __pyx_L3_error)
+      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[1])) __PYX_ERR(0, 655, __pyx_L3_error)
       values[2] = __Pyx_ArgRef_FASTCALL(__pyx_args, 2);
-      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[2])) __PYX_ERR(0, 616, __pyx_L3_error)
+      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[2])) __PYX_ERR(0, 655, __pyx_L3_error)
       values[3] = __Pyx_ArgRef_FASTCALL(__pyx_args, 3);
-      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[3])) __PYX_ERR(0, 616, __pyx_L3_error)
+      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[3])) __PYX_ERR(0, 655, __pyx_L3_error)
       values[4] = __Pyx_ArgRef_FASTCALL(__pyx_args, 4);
-      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[4])) __PYX_ERR(0, 616, __pyx_L3_error)
+      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[4])) __PYX_ERR(0, 655, __pyx_L3_error)
       values[5] = __Pyx_ArgRef_FASTCALL(__pyx_args, 5);
-      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[5])) __PYX_ERR(0, 616, __pyx_L3_error)
+      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[5])) __PYX_ERR(0, 655, __pyx_L3_error)
       values[6] = __Pyx_ArgRef_FASTCALL(__pyx_args, 6);
-      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[6])) __PYX_ERR(0, 616, __pyx_L3_error)
+      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[6])) __PYX_ERR(0, 655, __pyx_L3_error)
       values[7] = __Pyx_ArgRef_FASTCALL(__pyx_args, 7);
-      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[7])) __PYX_ERR(0, 616, __pyx_L3_error)
+      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[7])) __PYX_ERR(0, 655, __pyx_L3_error)
       values[8] = __Pyx_ArgRef_FASTCALL(__pyx_args, 8);
-      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[8])) __PYX_ERR(0, 616, __pyx_L3_error)
+      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[8])) __PYX_ERR(0, 655, __pyx_L3_error)
     }
-    __pyx_v_x = __Pyx_PyObject_to_MemoryviewSlice_dc_double(values[0], PyBUF_WRITABLE); if (unlikely(!__pyx_v_x.memview)) __PYX_ERR(0, 616, __pyx_L3_error)
-    __pyx_v_y = __Pyx_PyObject_to_MemoryviewSlice_dc_double(values[1], PyBUF_WRITABLE); if (unlikely(!__pyx_v_y.memview)) __PYX_ERR(0, 616, __pyx_L3_error)
-    __pyx_v_vx = __Pyx_PyObject_to_MemoryviewSlice_dc_double(values[2], PyBUF_WRITABLE); if (unlikely(!__pyx_v_vx.memview)) __PYX_ERR(0, 616, __pyx_L3_error)
-    __pyx_v_vy = __Pyx_PyObject_to_MemoryviewSlice_dc_double(values[3], PyBUF_WRITABLE); if (unlikely(!__pyx_v_vy.memview)) __PYX_ERR(0, 616, __pyx_L3_error)
-    __pyx_v_shock = __Pyx_PyObject_to_MemoryviewSlice_dc_double(values[4], PyBUF_WRITABLE); if (unlikely(!__pyx_v_shock.memview)) __PYX_ERR(0, 617, __pyx_L3_error)
-    __pyx_v_waves = __Pyx_PyObject_to_MemoryviewSlice_d_dc_double(values[5], PyBUF_WRITABLE); if (unlikely(!__pyx_v_waves.memview)) __PYX_ERR(0, 617, __pyx_L3_error)
-    __pyx_v_width = __Pyx_PyFloat_AsDouble(values[6]); if (unlikely((__pyx_v_width == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 617, __pyx_L3_error)
-    __pyx_v_delta_time = __Pyx_PyFloat_AsDouble(values[7]); if (unlikely((__pyx_v_delta_time == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 618, __pyx_L3_error)
-    __pyx_v_shock_duration = __Pyx_PyFloat_AsDouble(values[8]); if (unlikely((__pyx_v_shock_duration == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 618, __pyx_L3_error)
+    __pyx_v_x = __Pyx_PyObject_to_MemoryviewSlice_dc_double(values[0], PyBUF_WRITABLE); if (unlikely(!__pyx_v_x.memview)) __PYX_ERR(0, 655, __pyx_L3_error)
+    __pyx_v_y = __Pyx_PyObject_to_MemoryviewSlice_dc_double(values[1], PyBUF_WRITABLE); if (unlikely(!__pyx_v_y.memview)) __PYX_ERR(0, 655, __pyx_L3_error)
+    __pyx_v_vx = __Pyx_PyObject_to_MemoryviewSlice_dc_double(values[2], PyBUF_WRITABLE); if (unlikely(!__pyx_v_vx.memview)) __PYX_ERR(0, 655, __pyx_L3_error)
+    __pyx_v_vy = __Pyx_PyObject_to_MemoryviewSlice_dc_double(values[3], PyBUF_WRITABLE); if (unlikely(!__pyx_v_vy.memview)) __PYX_ERR(0, 655, __pyx_L3_error)
+    __pyx_v_shock = __Pyx_PyObject_to_MemoryviewSlice_dc_double(values[4], PyBUF_WRITABLE); if (unlikely(!__pyx_v_shock.memview)) __PYX_ERR(0, 656, __pyx_L3_error)
+    __pyx_v_waves = __Pyx_PyObject_to_MemoryviewSlice_d_dc_double(values[5], PyBUF_WRITABLE); if (unlikely(!__pyx_v_waves.memview)) __PYX_ERR(0, 656, __pyx_L3_error)
+    __pyx_v_width = __Pyx_PyFloat_AsDouble(values[6]); if (unlikely((__pyx_v_width == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 656, __pyx_L3_error)
+    __pyx_v_delta_time = __Pyx_PyFloat_AsDouble(values[7]); if (unlikely((__pyx_v_delta_time == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 657, __pyx_L3_error)
+    __pyx_v_shock_duration = __Pyx_PyFloat_AsDouble(values[8]); if (unlikely((__pyx_v_shock_duration == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 657, __pyx_L3_error)
   }
   goto __pyx_L6_skip;
   __pyx_L5_argtuple_error:;
-  __Pyx_RaiseArgtupleInvalid("merger_cloud_batch", 1, 9, 9, __pyx_nargs); __PYX_ERR(0, 616, __pyx_L3_error)
+  __Pyx_RaiseArgtupleInvalid("merger_cloud_batch", 1, 9, 9, __pyx_nargs); __PYX_ERR(0, 655, __pyx_L3_error)
   __pyx_L6_skip:;
   goto __pyx_L4_argument_unpacking_done;
   __pyx_L3_error:;
@@ -28003,7 +28680,7 @@ PyObject *__pyx_args, PyObject *__pyx_kwds
   __Pyx_RefNannyFinishContext();
   return NULL;
   __pyx_L4_argument_unpacking_done:;
-  __pyx_r = __pyx_pf_3sim_11fastphysics_16merger_cloud_batch(__pyx_self, __pyx_v_x, __pyx_v_y, __pyx_v_vx, __pyx_v_vy, __pyx_v_shock, __pyx_v_waves, __pyx_v_width, __pyx_v_delta_time, __pyx_v_shock_duration);
+  __pyx_r = __pyx_pf_3sim_11fastphysics_18merger_cloud_batch(__pyx_self, __pyx_v_x, __pyx_v_y, __pyx_v_vx, __pyx_v_vy, __pyx_v_shock, __pyx_v_waves, __pyx_v_width, __pyx_v_delta_time, __pyx_v_shock_duration);
 
   /* function exit code */
   for (Py_ssize_t __pyx_temp=0; __pyx_temp < (Py_ssize_t)(sizeof(values)/sizeof(values[0])); ++__pyx_temp) {
@@ -28022,7 +28699,7 @@ PyObject *__pyx_args, PyObject *__pyx_kwds
   return __pyx_r;
 }
 
-static PyObject *__pyx_pf_3sim_11fastphysics_16merger_cloud_batch(CYTHON_UNUSED PyObject *__pyx_self, __Pyx_memviewslice __pyx_v_x, __Pyx_memviewslice __pyx_v_y, __Pyx_memviewslice __pyx_v_vx, __Pyx_memviewslice __pyx_v_vy, __Pyx_memviewslice __pyx_v_shock, __Pyx_memviewslice __pyx_v_waves, double __pyx_v_width, double __pyx_v_delta_time, double __pyx_v_shock_duration) {
+static PyObject *__pyx_pf_3sim_11fastphysics_18merger_cloud_batch(CYTHON_UNUSED PyObject *__pyx_self, __Pyx_memviewslice __pyx_v_x, __Pyx_memviewslice __pyx_v_y, __Pyx_memviewslice __pyx_v_vx, __Pyx_memviewslice __pyx_v_vy, __Pyx_memviewslice __pyx_v_shock, __Pyx_memviewslice __pyx_v_waves, double __pyx_v_width, double __pyx_v_delta_time, double __pyx_v_shock_duration) {
   Py_ssize_t __pyx_v_n;
   Py_ssize_t __pyx_v_m;
   Py_ssize_t __pyx_v_start;
@@ -28081,7 +28758,7 @@ static PyObject *__pyx_pf_3sim_11fastphysics_16merger_cloud_batch(CYTHON_UNUSED 
   int __pyx_clineno = 0;
   __Pyx_RefNannySetupContext("merger_cloud_batch", 0);
 
-  /* "sim/fastphysics.pyx":621
+  /* "sim/fastphysics.pyx":660
  *     """Each wave reads only positions. Record kicks privately, then apply in
  *     wave order so overlapping fronts give exactly the same velocity sums."""
  *     cdef Py_ssize_t n = x.shape[0], m = waves.shape[0]             # <<<<<<<<<<<<<<
@@ -28091,7 +28768,7 @@ static PyObject *__pyx_pf_3sim_11fastphysics_16merger_cloud_batch(CYTHON_UNUSED 
   __pyx_v_n = (__pyx_v_x.shape[0]);
   __pyx_v_m = (__pyx_v_waves.shape[0]);
 
-  /* "sim/fastphysics.pyx":624
+  /* "sim/fastphysics.pyx":663
  *     cdef Py_ssize_t start, j, i, end, row
  *     cdef Py_ssize_t counts[8]
  *     cdef double[::1] budgets = np.empty(m)             # <<<<<<<<<<<<<<
@@ -28099,12 +28776,12 @@ static PyObject *__pyx_pf_3sim_11fastphysics_16merger_cloud_batch(CYTHON_UNUSED 
  *     if waves.shape[1] != 5 or min(y.shape[0], vx.shape[0], vy.shape[0], shock.shape[0]) < n:
 */
   __pyx_t_2 = NULL;
-  __Pyx_GetModuleGlobalName(__pyx_t_3, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 624, __pyx_L1_error)
+  __Pyx_GetModuleGlobalName(__pyx_t_3, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 663, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_3);
-  __pyx_t_4 = __Pyx_PyObject_GetAttrStr(__pyx_t_3, __pyx_mstate_global->__pyx_n_u_empty); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 624, __pyx_L1_error)
+  __pyx_t_4 = __Pyx_PyObject_GetAttrStr(__pyx_t_3, __pyx_mstate_global->__pyx_n_u_empty); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 663, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_4);
   __Pyx_DECREF(__pyx_t_3); __pyx_t_3 = 0;
-  __pyx_t_3 = PyLong_FromSsize_t(__pyx_v_m); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 624, __pyx_L1_error)
+  __pyx_t_3 = PyLong_FromSsize_t(__pyx_v_m); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 663, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_3);
   __pyx_t_5 = 1;
   #if CYTHON_UNPACK_METHODS
@@ -28124,16 +28801,16 @@ static PyObject *__pyx_pf_3sim_11fastphysics_16merger_cloud_batch(CYTHON_UNUSED 
     __Pyx_XDECREF(__pyx_t_2); __pyx_t_2 = 0;
     __Pyx_DECREF(__pyx_t_3); __pyx_t_3 = 0;
     __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
-    if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 624, __pyx_L1_error)
+    if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 663, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_1);
   }
-  __pyx_t_6 = __Pyx_PyObject_to_MemoryviewSlice_dc_double(__pyx_t_1, PyBUF_WRITABLE); if (unlikely(!__pyx_t_6.memview)) __PYX_ERR(0, 624, __pyx_L1_error)
+  __pyx_t_6 = __Pyx_PyObject_to_MemoryviewSlice_dc_double(__pyx_t_1, PyBUF_WRITABLE); if (unlikely(!__pyx_t_6.memview)) __PYX_ERR(0, 663, __pyx_L1_error)
   __Pyx_DECREF(__pyx_t_1); __pyx_t_1 = 0;
   __pyx_v_budgets = __pyx_t_6;
   __pyx_t_6.memview = NULL;
   __pyx_t_6.data = NULL;
 
-  /* "sim/fastphysics.pyx":626
+  /* "sim/fastphysics.pyx":665
  *     cdef double[::1] budgets = np.empty(m)
  *     cdef WaveHit* hit
  *     if waves.shape[1] != 5 or min(y.shape[0], vx.shape[0], vy.shape[0], shock.shape[0]) < n:             # <<<<<<<<<<<<<<
@@ -28204,7 +28881,7 @@ static PyObject *__pyx_pf_3sim_11fastphysics_16merger_cloud_batch(CYTHON_UNUSED 
   if (unlikely(__pyx_t_7)) {
 
 
-    /* "sim/fastphysics.pyx":627
+    /* "sim/fastphysics.pyx":666
  *     cdef WaveHit* hit
  *     if waves.shape[1] != 5 or min(y.shape[0], vx.shape[0], vy.shape[0], shock.shape[0]) < n:
  *         raise ValueError("Invalid wave or cloud arrays")             # <<<<<<<<<<<<<<
@@ -28217,14 +28894,14 @@ static PyObject *__pyx_pf_3sim_11fastphysics_16merger_cloud_batch(CYTHON_UNUSED 
       PyObject *__pyx_callargs[2] = {__pyx_t_4, __pyx_mstate_global->__pyx_kp_u_Invalid_wave_or_cloud_arrays};
       __pyx_t_1 = __Pyx_PyObject_FastCall((PyObject*)(((PyTypeObject*)PyExc_ValueError)), __pyx_callargs+__pyx_t_5, (2-__pyx_t_5) | (__pyx_t_5*__Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET));
       __Pyx_XDECREF(__pyx_t_4); __pyx_t_4 = 0;
-      if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 627, __pyx_L1_error)
+      if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 666, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_1);
     }
     __Pyx_Raise(__pyx_t_1, 0, 0, 0);
     __Pyx_DECREF(__pyx_t_1); __pyx_t_1 = 0;
-    __PYX_ERR(0, 627, __pyx_L1_error)
+    __PYX_ERR(0, 666, __pyx_L1_error)
 
-    /* "sim/fastphysics.pyx":626
+    /* "sim/fastphysics.pyx":665
  *     cdef double[::1] budgets = np.empty(m)
  *     cdef WaveHit* hit
  *     if waves.shape[1] != 5 or min(y.shape[0], vx.shape[0], vy.shape[0], shock.shape[0]) < n:             # <<<<<<<<<<<<<<
@@ -28233,7 +28910,7 @@ static PyObject *__pyx_pf_3sim_11fastphysics_16merger_cloud_batch(CYTHON_UNUSED 
 */
   }
 
-  /* "sim/fastphysics.pyx":629
+  /* "sim/fastphysics.pyx":668
  *         raise ValueError("Invalid wave or cloud arrays")
  *     # Eight fronts at a time bounds scratch space independently of pulse count.
  *     cdef unsigned char[::1] scratch = np.empty((8 * max(1, n), sizeof(WaveHit)), dtype=np.uint8).ravel()             # <<<<<<<<<<<<<<
@@ -28241,9 +28918,9 @@ static PyObject *__pyx_pf_3sim_11fastphysics_16merger_cloud_batch(CYTHON_UNUSED 
  *     # Geometry is immutable for this call. Discard all bounds on return,
 */
   __pyx_t_2 = NULL;
-  __Pyx_GetModuleGlobalName(__pyx_t_14, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_14)) __PYX_ERR(0, 629, __pyx_L1_error)
+  __Pyx_GetModuleGlobalName(__pyx_t_14, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_14)) __PYX_ERR(0, 668, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_14);
-  __pyx_t_15 = __Pyx_PyObject_GetAttrStr(__pyx_t_14, __pyx_mstate_global->__pyx_n_u_empty); if (unlikely(!__pyx_t_15)) __PYX_ERR(0, 629, __pyx_L1_error)
+  __pyx_t_15 = __Pyx_PyObject_GetAttrStr(__pyx_t_14, __pyx_mstate_global->__pyx_n_u_empty); if (unlikely(!__pyx_t_15)) __PYX_ERR(0, 668, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_15);
   __Pyx_DECREF(__pyx_t_14); __pyx_t_14 = 0;
 
@@ -28260,22 +28937,22 @@ static PyObject *__pyx_pf_3sim_11fastphysics_16merger_cloud_batch(CYTHON_UNUSED 
     __pyx_t_9 = __pyx_t_16;
   }
 
-  __pyx_t_14 = PyLong_FromSsize_t((8 * __pyx_t_9)); if (unlikely(!__pyx_t_14)) __PYX_ERR(0, 629, __pyx_L1_error)
+  __pyx_t_14 = PyLong_FromSsize_t((8 * __pyx_t_9)); if (unlikely(!__pyx_t_14)) __PYX_ERR(0, 668, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_14);
 
-  __pyx_t_17 = __Pyx_PyLong_FromSize_t((sizeof(struct __pyx_t_3sim_11fastphysics_WaveHit))); if (unlikely(!__pyx_t_17)) __PYX_ERR(0, 629, __pyx_L1_error)
+  __pyx_t_17 = __Pyx_PyLong_FromSize_t((sizeof(struct __pyx_t_3sim_11fastphysics_WaveHit))); if (unlikely(!__pyx_t_17)) __PYX_ERR(0, 668, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_17);
-  __pyx_t_18 = PyTuple_New(2); if (unlikely(!__pyx_t_18)) __PYX_ERR(0, 629, __pyx_L1_error)
+  __pyx_t_18 = PyTuple_New(2); if (unlikely(!__pyx_t_18)) __PYX_ERR(0, 668, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_18);
   __Pyx_GIVEREF(__pyx_t_14);
-  if (__Pyx_PyTuple_SET_ITEM(__pyx_t_18, 0, __pyx_t_14) != (0)) __PYX_ERR(0, 629, __pyx_L1_error);
+  if (__Pyx_PyTuple_SET_ITEM(__pyx_t_18, 0, __pyx_t_14) != (0)) __PYX_ERR(0, 668, __pyx_L1_error);
   __Pyx_GIVEREF(__pyx_t_17);
-  if (__Pyx_PyTuple_SET_ITEM(__pyx_t_18, 1, __pyx_t_17) != (0)) __PYX_ERR(0, 629, __pyx_L1_error);
+  if (__Pyx_PyTuple_SET_ITEM(__pyx_t_18, 1, __pyx_t_17) != (0)) __PYX_ERR(0, 668, __pyx_L1_error);
   __pyx_t_14 = 0;
   __pyx_t_17 = 0;
-  __Pyx_GetModuleGlobalName(__pyx_t_17, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_17)) __PYX_ERR(0, 629, __pyx_L1_error)
+  __Pyx_GetModuleGlobalName(__pyx_t_17, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_17)) __PYX_ERR(0, 668, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_17);
-  __pyx_t_14 = __Pyx_PyObject_GetAttrStr(__pyx_t_17, __pyx_mstate_global->__pyx_n_u_uint8); if (unlikely(!__pyx_t_14)) __PYX_ERR(0, 629, __pyx_L1_error)
+  __pyx_t_14 = __Pyx_PyObject_GetAttrStr(__pyx_t_17, __pyx_mstate_global->__pyx_n_u_uint8); if (unlikely(!__pyx_t_14)) __PYX_ERR(0, 668, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_14);
   __Pyx_DECREF(__pyx_t_17); __pyx_t_17 = 0;
   #if CYTHON_VECTORCALL
@@ -28296,13 +28973,13 @@ static PyObject *__pyx_pf_3sim_11fastphysics_16merger_cloud_batch(CYTHON_UNUSED 
     PyObject *__pyx_callargs[3] = {__pyx_t_2, __pyx_t_18, __pyx_t_14};
     #if CYTHON_VECTORCALL
     __pyx_t_17 = __pyx_mstate_global->__pyx_tuple[2];
-    if (unlikely(!__pyx_t_17)) __PYX_ERR(0, 629, __pyx_L1_error)
+    if (unlikely(!__pyx_t_17)) __PYX_ERR(0, 668, __pyx_L1_error)
     __Pyx_INCREF(__pyx_t_17);
     #else
     {
       PyObject *__pyx_temp[1] = {__pyx_mstate_global->__pyx_n_u_dtype};
       __pyx_t_17 = __Pyx_MakeKwargDict(__pyx_temp, __pyx_callargs+2, 1);
-      if (unlikely(!__pyx_t_17)) __PYX_ERR(0, 629, __pyx_L1_error)
+      if (unlikely(!__pyx_t_17)) __PYX_ERR(0, 668, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_17);
     }
     #endif
@@ -28314,7 +28991,7 @@ static PyObject *__pyx_pf_3sim_11fastphysics_16merger_cloud_batch(CYTHON_UNUSED 
     __Pyx_DECREF(__pyx_t_14); __pyx_t_14 = 0;
     __Pyx_DECREF(__pyx_t_17); __pyx_t_17 = 0;
     __Pyx_DECREF(__pyx_t_15); __pyx_t_15 = 0;
-    if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 629, __pyx_L1_error)
+    if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 668, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_3);
   }
   __pyx_t_4 = __pyx_t_3;
@@ -28325,16 +29002,16 @@ static PyObject *__pyx_pf_3sim_11fastphysics_16merger_cloud_batch(CYTHON_UNUSED 
     __pyx_t_1 = __Pyx_PyObject_FastCallMethod((PyObject*)__pyx_mstate_global->__pyx_n_u_ravel, __pyx_callargs+__pyx_t_5, (1-__pyx_t_5) | (1*__Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET));
     __Pyx_XDECREF(__pyx_t_4); __pyx_t_4 = 0;
     __Pyx_DECREF(__pyx_t_3); __pyx_t_3 = 0;
-    if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 629, __pyx_L1_error)
+    if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 668, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_1);
   }
-  __pyx_t_19 = __Pyx_PyObject_to_MemoryviewSlice_dc_unsigned_char(__pyx_t_1, PyBUF_WRITABLE); if (unlikely(!__pyx_t_19.memview)) __PYX_ERR(0, 629, __pyx_L1_error)
+  __pyx_t_19 = __Pyx_PyObject_to_MemoryviewSlice_dc_unsigned_char(__pyx_t_1, PyBUF_WRITABLE); if (unlikely(!__pyx_t_19.memview)) __PYX_ERR(0, 668, __pyx_L1_error)
   __Pyx_DECREF(__pyx_t_1); __pyx_t_1 = 0;
   __pyx_v_scratch = __pyx_t_19;
   __pyx_t_19.memview = NULL;
   __pyx_t_19.data = NULL;
 
-  /* "sim/fastphysics.pyx":630
+  /* "sim/fastphysics.pyx":669
  *     # Eight fronts at a time bounds scratch space independently of pulse count.
  *     cdef unsigned char[::1] scratch = np.empty((8 * max(1, n), sizeof(WaveHit)), dtype=np.uint8).ravel()
  *     cdef WaveHit* hits = <WaveHit*>&scratch[0]             # <<<<<<<<<<<<<<
@@ -28344,7 +29021,7 @@ static PyObject *__pyx_pf_3sim_11fastphysics_16merger_cloud_batch(CYTHON_UNUSED 
   __pyx_t_20 = 0;
   __pyx_v_hits = ((struct __pyx_t_3sim_11fastphysics_WaveHit *)(&(*((unsigned char *) ( /* dim=0 */ ((char *) (((unsigned char *) __pyx_v_scratch.data) + __pyx_t_20)) )))));
 
-  /* "sim/fastphysics.pyx":633
+  /* "sim/fastphysics.pyx":672
  *     # Geometry is immutable for this call. Discard all bounds on return,
  *     # before any capture, streaming, drift or row reordering can occur.
  *     cdef Py_ssize_t blocks = (n + WAVE_BLOCK-1)//WAVE_BLOCK             # <<<<<<<<<<<<<<
@@ -28353,7 +29030,7 @@ static PyObject *__pyx_pf_3sim_11fastphysics_16merger_cloud_batch(CYTHON_UNUSED 
 */
   __pyx_v_blocks = (((__pyx_v_n + 0x80) - 1) / 0x80);
 
-  /* "sim/fastphysics.pyx":634
+  /* "sim/fastphysics.pyx":673
  *     # before any capture, streaming, drift or row reordering can occur.
  *     cdef Py_ssize_t blocks = (n + WAVE_BLOCK-1)//WAVE_BLOCK
  *     cdef double[::1] boxes = np.empty(max(1, 4*blocks))             # <<<<<<<<<<<<<<
@@ -28361,9 +29038,9 @@ static PyObject *__pyx_pf_3sim_11fastphysics_16merger_cloud_batch(CYTHON_UNUSED 
  *     with nogil:
 */
   __pyx_t_3 = NULL;
-  __Pyx_GetModuleGlobalName(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 634, __pyx_L1_error)
+  __Pyx_GetModuleGlobalName(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 673, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_4);
-  __pyx_t_15 = __Pyx_PyObject_GetAttrStr(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_empty); if (unlikely(!__pyx_t_15)) __PYX_ERR(0, 634, __pyx_L1_error)
+  __pyx_t_15 = __Pyx_PyObject_GetAttrStr(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_empty); if (unlikely(!__pyx_t_15)) __PYX_ERR(0, 673, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_15);
   __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
 
@@ -28380,7 +29057,7 @@ static PyObject *__pyx_pf_3sim_11fastphysics_16merger_cloud_batch(CYTHON_UNUSED 
     __pyx_t_13 = __pyx_t_16;
   }
 
-  __pyx_t_4 = PyLong_FromSsize_t(__pyx_t_13); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 634, __pyx_L1_error)
+  __pyx_t_4 = PyLong_FromSsize_t(__pyx_t_13); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 673, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_4);
 
   __pyx_t_5 = 1;
@@ -28401,16 +29078,16 @@ static PyObject *__pyx_pf_3sim_11fastphysics_16merger_cloud_batch(CYTHON_UNUSED 
     __Pyx_XDECREF(__pyx_t_3); __pyx_t_3 = 0;
     __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
     __Pyx_DECREF(__pyx_t_15); __pyx_t_15 = 0;
-    if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 634, __pyx_L1_error)
+    if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 673, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_1);
   }
-  __pyx_t_6 = __Pyx_PyObject_to_MemoryviewSlice_dc_double(__pyx_t_1, PyBUF_WRITABLE); if (unlikely(!__pyx_t_6.memview)) __PYX_ERR(0, 634, __pyx_L1_error)
+  __pyx_t_6 = __Pyx_PyObject_to_MemoryviewSlice_dc_double(__pyx_t_1, PyBUF_WRITABLE); if (unlikely(!__pyx_t_6.memview)) __PYX_ERR(0, 673, __pyx_L1_error)
   __Pyx_DECREF(__pyx_t_1); __pyx_t_1 = 0;
   __pyx_v_boxes = __pyx_t_6;
   __pyx_t_6.memview = NULL;
   __pyx_t_6.data = NULL;
 
-  /* "sim/fastphysics.pyx":636
+  /* "sim/fastphysics.pyx":675
  *     cdef double[::1] boxes = np.empty(max(1, 4*blocks))
  *     cdef double* box
  *     with nogil:             # <<<<<<<<<<<<<<
@@ -28423,7 +29100,7 @@ static PyObject *__pyx_pf_3sim_11fastphysics_16merger_cloud_batch(CYTHON_UNUSED 
       __Pyx_FastGIL_Remember();
       /*try:*/ {
 
-        /* "sim/fastphysics.pyx":637
+        /* "sim/fastphysics.pyx":676
  *     cdef double* box
  *     with nogil:
  *         for j in range(blocks):             # <<<<<<<<<<<<<<
@@ -28437,7 +29114,7 @@ static PyObject *__pyx_pf_3sim_11fastphysics_16merger_cloud_batch(CYTHON_UNUSED 
         for (__pyx_t_10 = 0; __pyx_t_10 < __pyx_t_9; __pyx_t_10+=1) {
           __pyx_v_j = __pyx_t_10;
 
-          /* "sim/fastphysics.pyx":638
+          /* "sim/fastphysics.pyx":677
  *     with nogil:
  *         for j in range(blocks):
  *             start = j*WAVE_BLOCK             # <<<<<<<<<<<<<<
@@ -28446,7 +29123,7 @@ static PyObject *__pyx_pf_3sim_11fastphysics_16merger_cloud_batch(CYTHON_UNUSED 
 */
           __pyx_v_start = (__pyx_v_j * 0x80);
 
-          /* "sim/fastphysics.pyx":639
+          /* "sim/fastphysics.pyx":678
  *         for j in range(blocks):
  *             start = j*WAVE_BLOCK
  *             box = &boxes[j*4]             # <<<<<<<<<<<<<<
@@ -28456,7 +29133,7 @@ static PyObject *__pyx_pf_3sim_11fastphysics_16merger_cloud_batch(CYTHON_UNUSED 
           __pyx_t_20 = (__pyx_v_j * 4);
           __pyx_v_box = (&(*((double *) ( /* dim=0 */ ((char *) (((double *) __pyx_v_boxes.data) + __pyx_t_20)) ))));
 
-          /* "sim/fastphysics.pyx":640
+          /* "sim/fastphysics.pyx":679
  *             start = j*WAVE_BLOCK
  *             box = &boxes[j*4]
  *             box[0] = box[1] = x[start]             # <<<<<<<<<<<<<<
@@ -28470,7 +29147,7 @@ static PyObject *__pyx_pf_3sim_11fastphysics_16merger_cloud_batch(CYTHON_UNUSED 
           (__pyx_v_box[1]) = __pyx_t_21;
 
 
-          /* "sim/fastphysics.pyx":641
+          /* "sim/fastphysics.pyx":680
  *             box = &boxes[j*4]
  *             box[0] = box[1] = x[start]
  *             box[2] = box[3] = y[start]             # <<<<<<<<<<<<<<
@@ -28484,7 +29161,7 @@ static PyObject *__pyx_pf_3sim_11fastphysics_16merger_cloud_batch(CYTHON_UNUSED 
           (__pyx_v_box[3]) = __pyx_t_21;
 
 
-          /* "sim/fastphysics.pyx":642
+          /* "sim/fastphysics.pyx":681
  *             box[0] = box[1] = x[start]
  *             box[2] = box[3] = y[start]
  *             for i in range(start+1, min(n, start+WAVE_BLOCK)):             # <<<<<<<<<<<<<<
@@ -28513,7 +29190,7 @@ static PyObject *__pyx_pf_3sim_11fastphysics_16merger_cloud_batch(CYTHON_UNUSED 
           for (__pyx_t_12 = (__pyx_v_start + 1); __pyx_t_12 < __pyx_t_22; __pyx_t_12+=1) {
             __pyx_v_i = __pyx_t_12;
 
-            /* "sim/fastphysics.pyx":643
+            /* "sim/fastphysics.pyx":682
  *             box[2] = box[3] = y[start]
  *             for i in range(start+1, min(n, start+WAVE_BLOCK)):
  *                 box[0] = min(box[0], x[i])             # <<<<<<<<<<<<<<
@@ -28538,7 +29215,7 @@ static PyObject *__pyx_pf_3sim_11fastphysics_16merger_cloud_batch(CYTHON_UNUSED 
             (__pyx_v_box[0]) = __pyx_t_24;
 
 
-            /* "sim/fastphysics.pyx":644
+            /* "sim/fastphysics.pyx":683
  *             for i in range(start+1, min(n, start+WAVE_BLOCK)):
  *                 box[0] = min(box[0], x[i])
  *                 box[1] = max(box[1], x[i])             # <<<<<<<<<<<<<<
@@ -28563,7 +29240,7 @@ static PyObject *__pyx_pf_3sim_11fastphysics_16merger_cloud_batch(CYTHON_UNUSED 
             (__pyx_v_box[1]) = __pyx_t_23;
 
 
-            /* "sim/fastphysics.pyx":645
+            /* "sim/fastphysics.pyx":684
  *                 box[0] = min(box[0], x[i])
  *                 box[1] = max(box[1], x[i])
  *                 box[2] = min(box[2], y[i])             # <<<<<<<<<<<<<<
@@ -28588,7 +29265,7 @@ static PyObject *__pyx_pf_3sim_11fastphysics_16merger_cloud_batch(CYTHON_UNUSED 
             (__pyx_v_box[2]) = __pyx_t_21;
 
 
-            /* "sim/fastphysics.pyx":646
+            /* "sim/fastphysics.pyx":685
  *                 box[1] = max(box[1], x[i])
  *                 box[2] = min(box[2], y[i])
  *                 box[3] = max(box[3], y[i])             # <<<<<<<<<<<<<<
@@ -28617,7 +29294,7 @@ static PyObject *__pyx_pf_3sim_11fastphysics_16merger_cloud_batch(CYTHON_UNUSED 
         }
 
 
-        /* "sim/fastphysics.pyx":647
+        /* "sim/fastphysics.pyx":686
  *                 box[2] = min(box[2], y[i])
  *                 box[3] = max(box[3], y[i])
  *         start = 0             # <<<<<<<<<<<<<<
@@ -28626,7 +29303,7 @@ static PyObject *__pyx_pf_3sim_11fastphysics_16merger_cloud_batch(CYTHON_UNUSED 
 */
         __pyx_v_start = 0;
 
-        /* "sim/fastphysics.pyx":648
+        /* "sim/fastphysics.pyx":687
  *                 box[3] = max(box[3], y[i])
  *         start = 0
  *         while start < m:             # <<<<<<<<<<<<<<
@@ -28639,7 +29316,7 @@ static PyObject *__pyx_pf_3sim_11fastphysics_16merger_cloud_batch(CYTHON_UNUSED 
 
           if (!__pyx_t_7) break;
 
-          /* "sim/fastphysics.pyx":649
+          /* "sim/fastphysics.pyx":688
  *         start = 0
  *         while start < m:
  *             end = min(start + 8, m)             # <<<<<<<<<<<<<<
@@ -28663,7 +29340,7 @@ static PyObject *__pyx_pf_3sim_11fastphysics_16merger_cloud_batch(CYTHON_UNUSED 
           __pyx_v_end = __pyx_t_10;
 
 
-          /* "sim/fastphysics.pyx":650
+          /* "sim/fastphysics.pyx":689
  *         while start < m:
  *             end = min(start + 8, m)
  *             for j in prange(start, end, num_threads=4, schedule='dynamic'):             # <<<<<<<<<<<<<<
@@ -28695,7 +29372,7 @@ static PyObject *__pyx_pf_3sim_11fastphysics_16merger_cloud_batch(CYTHON_UNUSED 
                           {
                               __pyx_v_j = (Py_ssize_t)(__pyx_t_10 + 1 * __pyx_t_9);
 
-                              /* "sim/fastphysics.pyx":651
+                              /* "sim/fastphysics.pyx":690
  *             end = min(start + 8, m)
  *             for j in prange(start, end, num_threads=4, schedule='dynamic'):
  *                 counts[j-start] = 0             # <<<<<<<<<<<<<<
@@ -28704,7 +29381,7 @@ static PyObject *__pyx_pf_3sim_11fastphysics_16merger_cloud_batch(CYTHON_UNUSED 
 */
                               (__pyx_v_counts[(__pyx_v_j - __pyx_v_start)]) = 0;
 
-                              /* "sim/fastphysics.pyx":652
+                              /* "sim/fastphysics.pyx":691
  *             for j in prange(start, end, num_threads=4, schedule='dynamic'):
  *                 counts[j-start] = 0
  *                 budgets[j] = _wave(x, y, vx, vy, shock, waves[j,0], waves[j,1], waves[j,2],             # <<<<<<<<<<<<<<
@@ -28718,7 +29395,7 @@ static PyObject *__pyx_pf_3sim_11fastphysics_16merger_cloud_batch(CYTHON_UNUSED 
                               __pyx_t_28 = __pyx_v_j;
                               __pyx_t_29 = 2;
 
-                              /* "sim/fastphysics.pyx":653
+                              /* "sim/fastphysics.pyx":692
  *                 counts[j-start] = 0
  *                 budgets[j] = _wave(x, y, vx, vy, shock, waves[j,0], waves[j,1], waves[j,2],
  *                                    width, waves[j,3], 1.5, delta_time, shock_duration,             # <<<<<<<<<<<<<<
@@ -28728,7 +29405,7 @@ static PyObject *__pyx_pf_3sim_11fastphysics_16merger_cloud_batch(CYTHON_UNUSED 
                               __pyx_t_30 = __pyx_v_j;
                               __pyx_t_31 = 3;
 
-                              /* "sim/fastphysics.pyx":654
+                              /* "sim/fastphysics.pyx":693
  *                 budgets[j] = _wave(x, y, vx, vy, shock, waves[j,0], waves[j,1], waves[j,2],
  *                                    width, waves[j,3], 1.5, delta_time, shock_duration,
  *                                    waves[j,4], hits + (j-start)*n, &counts[j-start], &boxes[0])             # <<<<<<<<<<<<<<
@@ -28739,7 +29416,7 @@ static PyObject *__pyx_pf_3sim_11fastphysics_16merger_cloud_batch(CYTHON_UNUSED 
                               __pyx_t_33 = 4;
                               __pyx_t_34 = 0;
 
-                              /* "sim/fastphysics.pyx":652
+                              /* "sim/fastphysics.pyx":691
  *             for j in prange(start, end, num_threads=4, schedule='dynamic'):
  *                 counts[j-start] = 0
  *                 budgets[j] = _wave(x, y, vx, vy, shock, waves[j,0], waves[j,1], waves[j,2],             # <<<<<<<<<<<<<<
@@ -28762,7 +29439,7 @@ static PyObject *__pyx_pf_3sim_11fastphysics_16merger_cloud_batch(CYTHON_UNUSED 
 
 
 
-          /* "sim/fastphysics.pyx":655
+          /* "sim/fastphysics.pyx":694
  *                                    width, waves[j,3], 1.5, delta_time, shock_duration,
  *                                    waves[j,4], hits + (j-start)*n, &counts[j-start], &boxes[0])
  *             for j in range(end-start):             # <<<<<<<<<<<<<<
@@ -28776,7 +29453,7 @@ static PyObject *__pyx_pf_3sim_11fastphysics_16merger_cloud_batch(CYTHON_UNUSED 
           for (__pyx_t_13 = 0; __pyx_t_13 < __pyx_t_9; __pyx_t_13+=1) {
             __pyx_v_j = __pyx_t_13;
 
-            /* "sim/fastphysics.pyx":656
+            /* "sim/fastphysics.pyx":695
  *                                    waves[j,4], hits + (j-start)*n, &counts[j-start], &boxes[0])
  *             for j in range(end-start):
  *                 for i in range(counts[j]):             # <<<<<<<<<<<<<<
@@ -28790,7 +29467,7 @@ static PyObject *__pyx_pf_3sim_11fastphysics_16merger_cloud_batch(CYTHON_UNUSED 
             for (__pyx_t_12 = 0; __pyx_t_12 < __pyx_t_22; __pyx_t_12+=1) {
               __pyx_v_i = __pyx_t_12;
 
-              /* "sim/fastphysics.pyx":657
+              /* "sim/fastphysics.pyx":696
  *             for j in range(end-start):
  *                 for i in range(counts[j]):
  *                     hit = &hits[j*n + i]             # <<<<<<<<<<<<<<
@@ -28799,7 +29476,7 @@ static PyObject *__pyx_pf_3sim_11fastphysics_16merger_cloud_batch(CYTHON_UNUSED 
 */
               __pyx_v_hit = (&(__pyx_v_hits[((__pyx_v_j * __pyx_v_n) + __pyx_v_i)]));
 
-              /* "sim/fastphysics.pyx":658
+              /* "sim/fastphysics.pyx":697
  *                 for i in range(counts[j]):
  *                     hit = &hits[j*n + i]
  *                     row = hit.row             # <<<<<<<<<<<<<<
@@ -28810,7 +29487,7 @@ static PyObject *__pyx_pf_3sim_11fastphysics_16merger_cloud_batch(CYTHON_UNUSED 
 
               __pyx_v_row = __pyx_t_36;
 
-              /* "sim/fastphysics.pyx":659
+              /* "sim/fastphysics.pyx":698
  *                     hit = &hits[j*n + i]
  *                     row = hit.row
  *                     vx[row] += hit.dvx             # <<<<<<<<<<<<<<
@@ -28820,7 +29497,7 @@ static PyObject *__pyx_pf_3sim_11fastphysics_16merger_cloud_batch(CYTHON_UNUSED 
               __pyx_t_34 = __pyx_v_row;
               *((double *) ( /* dim=0 */ ((char *) (((double *) __pyx_v_vx.data) + __pyx_t_34)) )) += __pyx_v_hit->dvx;
 
-              /* "sim/fastphysics.pyx":660
+              /* "sim/fastphysics.pyx":699
  *                     row = hit.row
  *                     vx[row] += hit.dvx
  *                     vy[row] += hit.dvy             # <<<<<<<<<<<<<<
@@ -28830,7 +29507,7 @@ static PyObject *__pyx_pf_3sim_11fastphysics_16merger_cloud_batch(CYTHON_UNUSED 
               __pyx_t_34 = __pyx_v_row;
               *((double *) ( /* dim=0 */ ((char *) (((double *) __pyx_v_vy.data) + __pyx_t_34)) )) += __pyx_v_hit->dvy;
 
-              /* "sim/fastphysics.pyx":661
+              /* "sim/fastphysics.pyx":700
  *                     vx[row] += hit.dvx
  *                     vy[row] += hit.dvy
  *                     shock[row] = shock_duration             # <<<<<<<<<<<<<<
@@ -28844,7 +29521,7 @@ static PyObject *__pyx_pf_3sim_11fastphysics_16merger_cloud_batch(CYTHON_UNUSED 
           }
 
 
-          /* "sim/fastphysics.pyx":662
+          /* "sim/fastphysics.pyx":701
  *                     vy[row] += hit.dvy
  *                     shock[row] = shock_duration
  *             start = end             # <<<<<<<<<<<<<<
@@ -28855,7 +29532,7 @@ static PyObject *__pyx_pf_3sim_11fastphysics_16merger_cloud_batch(CYTHON_UNUSED 
         }
       }
 
-      /* "sim/fastphysics.pyx":636
+      /* "sim/fastphysics.pyx":675
  *     cdef double[::1] boxes = np.empty(max(1, 4*blocks))
  *     cdef double* box
  *     with nogil:             # <<<<<<<<<<<<<<
@@ -28872,7 +29549,7 @@ static PyObject *__pyx_pf_3sim_11fastphysics_16merger_cloud_batch(CYTHON_UNUSED 
       }
   }
 
-  /* "sim/fastphysics.pyx":663
+  /* "sim/fastphysics.pyx":702
  *                     shock[row] = shock_duration
  *             start = end
  *     return np.asarray(budgets)             # <<<<<<<<<<<<<<
@@ -28880,12 +29557,12 @@ static PyObject *__pyx_pf_3sim_11fastphysics_16merger_cloud_batch(CYTHON_UNUSED 
  * 
 */
   __pyx_t_15 = NULL;
-  __Pyx_GetModuleGlobalName(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 663, __pyx_L1_error)
+  __Pyx_GetModuleGlobalName(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 702, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_4);
-  __pyx_t_3 = __Pyx_PyObject_GetAttrStr(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_asarray); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 663, __pyx_L1_error)
+  __pyx_t_3 = __Pyx_PyObject_GetAttrStr(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_asarray); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 702, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_3);
   __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
-  __pyx_t_4 = __pyx_memoryview_fromslice(__pyx_v_budgets, 1, (PyObject *(*)(char *)) __pyx_memview_get_double, (int (*)(char *, PyObject *)) __pyx_memview_set_double, 0);; if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 663, __pyx_L1_error)
+  __pyx_t_4 = __pyx_memoryview_fromslice(__pyx_v_budgets, 1, (PyObject *(*)(char *)) __pyx_memview_get_double, (int (*)(char *, PyObject *)) __pyx_memview_set_double, 0);; if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 702, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_4);
   __pyx_t_5 = 1;
   #if CYTHON_UNPACK_METHODS
@@ -28905,7 +29582,7 @@ static PyObject *__pyx_pf_3sim_11fastphysics_16merger_cloud_batch(CYTHON_UNUSED 
     __Pyx_XDECREF(__pyx_t_15); __pyx_t_15 = 0;
     __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
     __Pyx_DECREF(__pyx_t_3); __pyx_t_3 = 0;
-    if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 663, __pyx_L1_error)
+    if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 702, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_1);
   }
   {
@@ -28919,7 +29596,7 @@ static PyObject *__pyx_pf_3sim_11fastphysics_16merger_cloud_batch(CYTHON_UNUSED 
   __pyx_t_1 = 0;
   goto __pyx_L0;
 
-  /* "sim/fastphysics.pyx":616
+  /* "sim/fastphysics.pyx":655
  * 
  * 
  * def merger_cloud_batch(double[::1] x, double[::1] y, double[::1] vx, double[::1] vy,             # <<<<<<<<<<<<<<
@@ -28962,7 +29639,7 @@ static PyObject *__pyx_pf_3sim_11fastphysics_16merger_cloud_batch(CYTHON_UNUSED 
   return __pyx_r;
 }
 
-/* "sim/fastphysics.pyx":666
+/* "sim/fastphysics.pyx":705
  * 
  * 
  * cpdef bint merger_wall(double[::1] radii, double[::1] cos_a, double[::1] sin_a,             # <<<<<<<<<<<<<<
@@ -28970,7 +29647,7 @@ static PyObject *__pyx_pf_3sim_11fastphysics_16merger_cloud_batch(CYTHON_UNUSED 
  *                        double offset_x, double offset_y, double radius, double width,
 */
 
-static PyObject *__pyx_pw_3sim_11fastphysics_19merger_wall(PyObject *__pyx_self, 
+static PyObject *__pyx_pw_3sim_11fastphysics_21merger_wall(PyObject *__pyx_self, 
 #if CYTHON_VECTORCALL
 PyObject *const *__pyx_args, Py_ssize_t __pyx_nargs, PyObject *__pyx_kwds
 #else
@@ -28998,7 +29675,7 @@ static int __pyx_f_3sim_11fastphysics_merger_wall(__Pyx_memviewslice __pyx_v_rad
   double __pyx_t_9;
   int __pyx_t_10;
 
-  /* "sim/fastphysics.pyx":672
+  /* "sim/fastphysics.pyx":711
  *     """Strike each moving vertex once, stopping the wave after the last crossing."""
  *     cdef Py_ssize_t i
  *     cdef double dx, dy, distance, kick, uniform, total = 0.             # <<<<<<<<<<<<<<
@@ -29007,7 +29684,7 @@ static int __pyx_f_3sim_11fastphysics_merger_wall(__Pyx_memviewslice __pyx_v_rad
 */
   __pyx_v_total = 0.;
 
-  /* "sim/fastphysics.pyx":673
+  /* "sim/fastphysics.pyx":712
  *     cdef Py_ssize_t i
  *     cdef double dx, dy, distance, kick, uniform, total = 0.
  *     cdef bint finished = True             # <<<<<<<<<<<<<<
@@ -29016,7 +29693,7 @@ static int __pyx_f_3sim_11fastphysics_merger_wall(__Pyx_memviewslice __pyx_v_rad
 */
   __pyx_v_finished = 1;
 
-  /* "sim/fastphysics.pyx":674
+  /* "sim/fastphysics.pyx":713
  *     cdef double dx, dy, distance, kick, uniform, total = 0.
  *     cdef bint finished = True
  *     with nogil:             # <<<<<<<<<<<<<<
@@ -29029,7 +29706,7 @@ static int __pyx_f_3sim_11fastphysics_merger_wall(__Pyx_memviewslice __pyx_v_rad
       __Pyx_FastGIL_Remember();
       /*try:*/ {
 
-        /* "sim/fastphysics.pyx":675
+        /* "sim/fastphysics.pyx":714
  *     cdef bint finished = True
  *     with nogil:
  *         for i in range(radii.shape[0]):             # <<<<<<<<<<<<<<
@@ -29043,7 +29720,7 @@ static int __pyx_f_3sim_11fastphysics_merger_wall(__Pyx_memviewslice __pyx_v_rad
         for (__pyx_t_3 = 0; __pyx_t_3 < __pyx_t_2; __pyx_t_3+=1) {
           __pyx_v_i = __pyx_t_3;
 
-          /* "sim/fastphysics.pyx":676
+          /* "sim/fastphysics.pyx":715
  *     with nogil:
  *         for i in range(radii.shape[0]):
  *             if crossed[i]:             # <<<<<<<<<<<<<<
@@ -29056,7 +29733,7 @@ static int __pyx_f_3sim_11fastphysics_merger_wall(__Pyx_memviewslice __pyx_v_rad
           if (__pyx_t_5) {
 
 
-            /* "sim/fastphysics.pyx":677
+            /* "sim/fastphysics.pyx":716
  *         for i in range(radii.shape[0]):
  *             if crossed[i]:
  *                 continue             # <<<<<<<<<<<<<<
@@ -29065,7 +29742,7 @@ static int __pyx_f_3sim_11fastphysics_merger_wall(__Pyx_memviewslice __pyx_v_rad
 */
             goto __pyx_L6_continue;
 
-            /* "sim/fastphysics.pyx":676
+            /* "sim/fastphysics.pyx":715
  *     with nogil:
  *         for i in range(radii.shape[0]):
  *             if crossed[i]:             # <<<<<<<<<<<<<<
@@ -29074,7 +29751,7 @@ static int __pyx_f_3sim_11fastphysics_merger_wall(__Pyx_memviewslice __pyx_v_rad
 */
           }
 
-          /* "sim/fastphysics.pyx":678
+          /* "sim/fastphysics.pyx":717
  *             if crossed[i]:
  *                 continue
  *             dx = offset_x + radii[i] * cos_a[i]             # <<<<<<<<<<<<<<
@@ -29085,7 +29762,7 @@ static int __pyx_f_3sim_11fastphysics_merger_wall(__Pyx_memviewslice __pyx_v_rad
           __pyx_t_6 = __pyx_v_i;
           __pyx_v_dx = (__pyx_v_offset_x + ((*((double *) ( /* dim=0 */ ((char *) (((double *) __pyx_v_radii.data) + __pyx_t_4)) ))) * (*((double *) ( /* dim=0 */ ((char *) (((double *) __pyx_v_cos_a.data) + __pyx_t_6)) )))));
 
-          /* "sim/fastphysics.pyx":679
+          /* "sim/fastphysics.pyx":718
  *                 continue
  *             dx = offset_x + radii[i] * cos_a[i]
  *             dy = offset_y + radii[i] * sin_a[i]             # <<<<<<<<<<<<<<
@@ -29096,7 +29773,7 @@ static int __pyx_f_3sim_11fastphysics_merger_wall(__Pyx_memviewslice __pyx_v_rad
           __pyx_t_4 = __pyx_v_i;
           __pyx_v_dy = (__pyx_v_offset_y + ((*((double *) ( /* dim=0 */ ((char *) (((double *) __pyx_v_radii.data) + __pyx_t_6)) ))) * (*((double *) ( /* dim=0 */ ((char *) (((double *) __pyx_v_sin_a.data) + __pyx_t_4)) )))));
 
-          /* "sim/fastphysics.pyx":680
+          /* "sim/fastphysics.pyx":719
  *             dx = offset_x + radii[i] * cos_a[i]
  *             dy = offset_y + radii[i] * sin_a[i]
  *             distance = sqrt(dx * dx + dy * dy)             # <<<<<<<<<<<<<<
@@ -29105,7 +29782,7 @@ static int __pyx_f_3sim_11fastphysics_merger_wall(__Pyx_memviewslice __pyx_v_rad
 */
           __pyx_v_distance = sqrt(((__pyx_v_dx * __pyx_v_dx) + (__pyx_v_dy * __pyx_v_dy)));
 
-          /* "sim/fastphysics.pyx":681
+          /* "sim/fastphysics.pyx":720
  *             dy = offset_y + radii[i] * sin_a[i]
  *             distance = sqrt(dx * dx + dy * dy)
  *             if distance > radius + 1e-9:             # <<<<<<<<<<<<<<
@@ -29117,7 +29794,7 @@ static int __pyx_f_3sim_11fastphysics_merger_wall(__Pyx_memviewslice __pyx_v_rad
           if (__pyx_t_5) {
 
 
-            /* "sim/fastphysics.pyx":682
+            /* "sim/fastphysics.pyx":721
  *             distance = sqrt(dx * dx + dy * dy)
  *             if distance > radius + 1e-9:
  *                 finished = False             # <<<<<<<<<<<<<<
@@ -29126,7 +29803,7 @@ static int __pyx_f_3sim_11fastphysics_merger_wall(__Pyx_memviewslice __pyx_v_rad
 */
             __pyx_v_finished = 0;
 
-            /* "sim/fastphysics.pyx":683
+            /* "sim/fastphysics.pyx":722
  *             if distance > radius + 1e-9:
  *                 finished = False
  *                 continue             # <<<<<<<<<<<<<<
@@ -29135,7 +29812,7 @@ static int __pyx_f_3sim_11fastphysics_merger_wall(__Pyx_memviewslice __pyx_v_rad
 */
             goto __pyx_L6_continue;
 
-            /* "sim/fastphysics.pyx":681
+            /* "sim/fastphysics.pyx":720
  *             dy = offset_y + radii[i] * sin_a[i]
  *             distance = sqrt(dx * dx + dy * dy)
  *             if distance > radius + 1e-9:             # <<<<<<<<<<<<<<
@@ -29144,7 +29821,7 @@ static int __pyx_f_3sim_11fastphysics_merger_wall(__Pyx_memviewslice __pyx_v_rad
 */
           }
 
-          /* "sim/fastphysics.pyx":684
+          /* "sim/fastphysics.pyx":723
  *                 finished = False
  *                 continue
  *             crossed[i] = 1             # <<<<<<<<<<<<<<
@@ -29154,7 +29831,7 @@ static int __pyx_f_3sim_11fastphysics_merger_wall(__Pyx_memviewslice __pyx_v_rad
           __pyx_t_4 = __pyx_v_i;
           *((unsigned char *) ( /* dim=0 */ ((char *) (((unsigned char *) __pyx_v_crossed.data) + __pyx_t_4)) )) = 1;
 
-          /* "sim/fastphysics.pyx":685
+          /* "sim/fastphysics.pyx":724
  *                 continue
  *             crossed[i] = 1
  *             flash[i] = max(flash[i], 0.9)             # <<<<<<<<<<<<<<
@@ -29180,7 +29857,7 @@ static int __pyx_f_3sim_11fastphysics_merger_wall(__Pyx_memviewslice __pyx_v_rad
           *((double *) ( /* dim=0 */ ((char *) (((double *) __pyx_v_flash.data) + __pyx_t_4)) )) = __pyx_t_9;
 
 
-          /* "sim/fastphysics.pyx":686
+          /* "sim/fastphysics.pyx":725
  *             crossed[i] = 1
  *             flash[i] = max(flash[i], 0.9)
  *             kick = min(impulse * width / (width + distance), limit)             # <<<<<<<<<<<<<<
@@ -29204,7 +29881,7 @@ static int __pyx_f_3sim_11fastphysics_merger_wall(__Pyx_memviewslice __pyx_v_rad
           __pyx_v_kick = __pyx_t_8;
 
 
-          /* "sim/fastphysics.pyx":687
+          /* "sim/fastphysics.pyx":726
  *             flash[i] = max(flash[i], 0.9)
  *             kick = min(impulse * width / (width + distance), limit)
  *             velocity[i] += ripple * kick             # <<<<<<<<<<<<<<
@@ -29214,7 +29891,7 @@ static int __pyx_f_3sim_11fastphysics_merger_wall(__Pyx_memviewslice __pyx_v_rad
           __pyx_t_4 = __pyx_v_i;
           *((double *) ( /* dim=0 */ ((char *) (((double *) __pyx_v_velocity.data) + __pyx_t_4)) )) += (__pyx_v_ripple * __pyx_v_kick);
 
-          /* "sim/fastphysics.pyx":688
+          /* "sim/fastphysics.pyx":727
  *             kick = min(impulse * width / (width + distance), limit)
  *             velocity[i] += ripple * kick
  *             total += kick             # <<<<<<<<<<<<<<
@@ -29226,7 +29903,7 @@ static int __pyx_f_3sim_11fastphysics_merger_wall(__Pyx_memviewslice __pyx_v_rad
         }
 
 
-        /* "sim/fastphysics.pyx":689
+        /* "sim/fastphysics.pyx":728
  *             velocity[i] += ripple * kick
  *             total += kick
  *         if expansion != ripple and total != 0.:             # <<<<<<<<<<<<<<
@@ -29252,7 +29929,7 @@ static int __pyx_f_3sim_11fastphysics_merger_wall(__Pyx_memviewslice __pyx_v_rad
         if (__pyx_t_5) {
 
 
-          /* "sim/fastphysics.pyx":690
+          /* "sim/fastphysics.pyx":729
  *             total += kick
  *         if expansion != ripple and total != 0.:
  *             uniform = (expansion - ripple) * (total / radii.shape[0])             # <<<<<<<<<<<<<<
@@ -29261,7 +29938,7 @@ static int __pyx_f_3sim_11fastphysics_merger_wall(__Pyx_memviewslice __pyx_v_rad
 */
           __pyx_v_uniform = ((__pyx_v_expansion - __pyx_v_ripple) * (__pyx_v_total / ((double)(__pyx_v_radii.shape[0]))));
 
-          /* "sim/fastphysics.pyx":691
+          /* "sim/fastphysics.pyx":730
  *         if expansion != ripple and total != 0.:
  *             uniform = (expansion - ripple) * (total / radii.shape[0])
  *             for i in range(radii.shape[0]):             # <<<<<<<<<<<<<<
@@ -29275,7 +29952,7 @@ static int __pyx_f_3sim_11fastphysics_merger_wall(__Pyx_memviewslice __pyx_v_rad
           for (__pyx_t_3 = 0; __pyx_t_3 < __pyx_t_2; __pyx_t_3+=1) {
             __pyx_v_i = __pyx_t_3;
 
-            /* "sim/fastphysics.pyx":692
+            /* "sim/fastphysics.pyx":731
  *             uniform = (expansion - ripple) * (total / radii.shape[0])
  *             for i in range(radii.shape[0]):
  *                 velocity[i] += uniform             # <<<<<<<<<<<<<<
@@ -29287,7 +29964,7 @@ static int __pyx_f_3sim_11fastphysics_merger_wall(__Pyx_memviewslice __pyx_v_rad
           }
 
 
-          /* "sim/fastphysics.pyx":689
+          /* "sim/fastphysics.pyx":728
  *             velocity[i] += ripple * kick
  *             total += kick
  *         if expansion != ripple and total != 0.:             # <<<<<<<<<<<<<<
@@ -29297,7 +29974,7 @@ static int __pyx_f_3sim_11fastphysics_merger_wall(__Pyx_memviewslice __pyx_v_rad
         }
       }
 
-      /* "sim/fastphysics.pyx":674
+      /* "sim/fastphysics.pyx":713
  *     cdef double dx, dy, distance, kick, uniform, total = 0.
  *     cdef bint finished = True
  *     with nogil:             # <<<<<<<<<<<<<<
@@ -29314,7 +29991,7 @@ static int __pyx_f_3sim_11fastphysics_merger_wall(__Pyx_memviewslice __pyx_v_rad
       }
   }
 
-  /* "sim/fastphysics.pyx":693
+  /* "sim/fastphysics.pyx":732
  *             for i in range(radii.shape[0]):
  *                 velocity[i] += uniform
  *     return finished             # <<<<<<<<<<<<<<
@@ -29327,7 +30004,7 @@ static int __pyx_f_3sim_11fastphysics_merger_wall(__Pyx_memviewslice __pyx_v_rad
   }
   goto __pyx_L0;
 
-  /* "sim/fastphysics.pyx":666
+  /* "sim/fastphysics.pyx":705
  * 
  * 
  * cpdef bint merger_wall(double[::1] radii, double[::1] cos_a, double[::1] sin_a,             # <<<<<<<<<<<<<<
@@ -29350,16 +30027,16 @@ static int __pyx_f_3sim_11fastphysics_merger_wall(__Pyx_memviewslice __pyx_v_rad
 }
 
 /* Python wrapper */
-static PyObject *__pyx_pw_3sim_11fastphysics_19merger_wall(PyObject *__pyx_self, 
+static PyObject *__pyx_pw_3sim_11fastphysics_21merger_wall(PyObject *__pyx_self, 
 #if CYTHON_VECTORCALL
 PyObject *const *__pyx_args, Py_ssize_t __pyx_nargs, PyObject *__pyx_kwds
 #else
 PyObject *__pyx_args, PyObject *__pyx_kwds
 #endif
 ); /*proto*/
-PyDoc_STRVAR(__pyx_doc_3sim_11fastphysics_18merger_wall, "Strike each moving vertex once, stopping the wave after the last crossing.");
-static PyMethodDef __pyx_mdef_3sim_11fastphysics_19merger_wall = {"merger_wall", (PyCFunction)(void(*)(void))(__Pyx_PyCFunction_FastCallWithKeywords)__pyx_pw_3sim_11fastphysics_19merger_wall, __Pyx_METH_FASTCALL|METH_KEYWORDS, __pyx_doc_3sim_11fastphysics_18merger_wall};
-static PyObject *__pyx_pw_3sim_11fastphysics_19merger_wall(PyObject *__pyx_self, 
+PyDoc_STRVAR(__pyx_doc_3sim_11fastphysics_20merger_wall, "Strike each moving vertex once, stopping the wave after the last crossing.");
+static PyMethodDef __pyx_mdef_3sim_11fastphysics_21merger_wall = {"merger_wall", (PyCFunction)(void(*)(void))(__Pyx_PyCFunction_FastCallWithKeywords)__pyx_pw_3sim_11fastphysics_21merger_wall, __Pyx_METH_FASTCALL|METH_KEYWORDS, __pyx_doc_3sim_11fastphysics_20merger_wall};
+static PyObject *__pyx_pw_3sim_11fastphysics_21merger_wall(PyObject *__pyx_self, 
 #if CYTHON_VECTORCALL
 PyObject *const *__pyx_args, Py_ssize_t __pyx_nargs, PyObject *__pyx_kwds
 #else
@@ -29402,123 +30079,123 @@ PyObject *__pyx_args, PyObject *__pyx_kwds
   {
     PyObject ** const __pyx_pyargnames[] = {&__pyx_mstate_global->__pyx_n_u_radii,&__pyx_mstate_global->__pyx_n_u_cos_a,&__pyx_mstate_global->__pyx_n_u_sin_a,&__pyx_mstate_global->__pyx_n_u_velocity,&__pyx_mstate_global->__pyx_n_u_flash,&__pyx_mstate_global->__pyx_n_u_crossed,&__pyx_mstate_global->__pyx_n_u_offset_x,&__pyx_mstate_global->__pyx_n_u_offset_y,&__pyx_mstate_global->__pyx_n_u_radius,&__pyx_mstate_global->__pyx_n_u_width,&__pyx_mstate_global->__pyx_n_u_impulse,&__pyx_mstate_global->__pyx_n_u_limit,&__pyx_mstate_global->__pyx_n_u_expansion,&__pyx_mstate_global->__pyx_n_u_ripple,0};
     const Py_ssize_t __pyx_kwds_len = (__pyx_kwds) ? __Pyx_NumKwargs_FASTCALL(__pyx_kwds) : 0;
-    if (unlikely(__pyx_kwds_len < 0)) __PYX_ERR(0, 666, __pyx_L3_error)
+    if (unlikely(__pyx_kwds_len < 0)) __PYX_ERR(0, 705, __pyx_L3_error)
     if (__pyx_kwds_len > 0) {
       switch (__pyx_nargs) {
         case 14:
         values[13] = __Pyx_ArgRef_FASTCALL(__pyx_args, 13);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[13])) __PYX_ERR(0, 666, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[13])) __PYX_ERR(0, 705, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case 13:
         values[12] = __Pyx_ArgRef_FASTCALL(__pyx_args, 12);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[12])) __PYX_ERR(0, 666, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[12])) __PYX_ERR(0, 705, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case 12:
         values[11] = __Pyx_ArgRef_FASTCALL(__pyx_args, 11);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[11])) __PYX_ERR(0, 666, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[11])) __PYX_ERR(0, 705, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case 11:
         values[10] = __Pyx_ArgRef_FASTCALL(__pyx_args, 10);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[10])) __PYX_ERR(0, 666, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[10])) __PYX_ERR(0, 705, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case 10:
         values[9] = __Pyx_ArgRef_FASTCALL(__pyx_args, 9);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[9])) __PYX_ERR(0, 666, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[9])) __PYX_ERR(0, 705, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  9:
         values[8] = __Pyx_ArgRef_FASTCALL(__pyx_args, 8);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[8])) __PYX_ERR(0, 666, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[8])) __PYX_ERR(0, 705, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  8:
         values[7] = __Pyx_ArgRef_FASTCALL(__pyx_args, 7);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[7])) __PYX_ERR(0, 666, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[7])) __PYX_ERR(0, 705, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  7:
         values[6] = __Pyx_ArgRef_FASTCALL(__pyx_args, 6);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[6])) __PYX_ERR(0, 666, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[6])) __PYX_ERR(0, 705, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  6:
         values[5] = __Pyx_ArgRef_FASTCALL(__pyx_args, 5);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[5])) __PYX_ERR(0, 666, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[5])) __PYX_ERR(0, 705, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  5:
         values[4] = __Pyx_ArgRef_FASTCALL(__pyx_args, 4);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[4])) __PYX_ERR(0, 666, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[4])) __PYX_ERR(0, 705, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  4:
         values[3] = __Pyx_ArgRef_FASTCALL(__pyx_args, 3);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[3])) __PYX_ERR(0, 666, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[3])) __PYX_ERR(0, 705, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  3:
         values[2] = __Pyx_ArgRef_FASTCALL(__pyx_args, 2);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[2])) __PYX_ERR(0, 666, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[2])) __PYX_ERR(0, 705, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  2:
         values[1] = __Pyx_ArgRef_FASTCALL(__pyx_args, 1);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[1])) __PYX_ERR(0, 666, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[1])) __PYX_ERR(0, 705, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  1:
         values[0] = __Pyx_ArgRef_FASTCALL(__pyx_args, 0);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 666, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 705, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  0: break;
         default: goto __pyx_L5_argtuple_error;
       }
       const Py_ssize_t kwd_pos_args = __pyx_nargs;
-      if (__Pyx_ParseKeywords(__pyx_kwds, __pyx_kwvalues, __pyx_pyargnames, 0, values, kwd_pos_args, __pyx_kwds_len, "merger_wall", 0) < (0)) __PYX_ERR(0, 666, __pyx_L3_error)
+      if (__Pyx_ParseKeywords(__pyx_kwds, __pyx_kwvalues, __pyx_pyargnames, 0, values, kwd_pos_args, __pyx_kwds_len, "merger_wall", 0) < (0)) __PYX_ERR(0, 705, __pyx_L3_error)
       for (Py_ssize_t i = __pyx_nargs; i < 14; i++) {
-        if (unlikely(!values[i])) { __Pyx_RaiseArgtupleInvalid("merger_wall", 1, 14, 14, i); __PYX_ERR(0, 666, __pyx_L3_error) }
+        if (unlikely(!values[i])) { __Pyx_RaiseArgtupleInvalid("merger_wall", 1, 14, 14, i); __PYX_ERR(0, 705, __pyx_L3_error) }
       }
     } else if (unlikely(__pyx_nargs != 14)) {
       goto __pyx_L5_argtuple_error;
     } else {
       values[0] = __Pyx_ArgRef_FASTCALL(__pyx_args, 0);
-      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 666, __pyx_L3_error)
+      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 705, __pyx_L3_error)
       values[1] = __Pyx_ArgRef_FASTCALL(__pyx_args, 1);
-      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[1])) __PYX_ERR(0, 666, __pyx_L3_error)
+      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[1])) __PYX_ERR(0, 705, __pyx_L3_error)
       values[2] = __Pyx_ArgRef_FASTCALL(__pyx_args, 2);
-      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[2])) __PYX_ERR(0, 666, __pyx_L3_error)
+      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[2])) __PYX_ERR(0, 705, __pyx_L3_error)
       values[3] = __Pyx_ArgRef_FASTCALL(__pyx_args, 3);
-      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[3])) __PYX_ERR(0, 666, __pyx_L3_error)
+      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[3])) __PYX_ERR(0, 705, __pyx_L3_error)
       values[4] = __Pyx_ArgRef_FASTCALL(__pyx_args, 4);
-      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[4])) __PYX_ERR(0, 666, __pyx_L3_error)
+      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[4])) __PYX_ERR(0, 705, __pyx_L3_error)
       values[5] = __Pyx_ArgRef_FASTCALL(__pyx_args, 5);
-      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[5])) __PYX_ERR(0, 666, __pyx_L3_error)
+      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[5])) __PYX_ERR(0, 705, __pyx_L3_error)
       values[6] = __Pyx_ArgRef_FASTCALL(__pyx_args, 6);
-      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[6])) __PYX_ERR(0, 666, __pyx_L3_error)
+      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[6])) __PYX_ERR(0, 705, __pyx_L3_error)
       values[7] = __Pyx_ArgRef_FASTCALL(__pyx_args, 7);
-      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[7])) __PYX_ERR(0, 666, __pyx_L3_error)
+      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[7])) __PYX_ERR(0, 705, __pyx_L3_error)
       values[8] = __Pyx_ArgRef_FASTCALL(__pyx_args, 8);
-      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[8])) __PYX_ERR(0, 666, __pyx_L3_error)
+      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[8])) __PYX_ERR(0, 705, __pyx_L3_error)
       values[9] = __Pyx_ArgRef_FASTCALL(__pyx_args, 9);
-      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[9])) __PYX_ERR(0, 666, __pyx_L3_error)
+      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[9])) __PYX_ERR(0, 705, __pyx_L3_error)
       values[10] = __Pyx_ArgRef_FASTCALL(__pyx_args, 10);
-      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[10])) __PYX_ERR(0, 666, __pyx_L3_error)
+      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[10])) __PYX_ERR(0, 705, __pyx_L3_error)
       values[11] = __Pyx_ArgRef_FASTCALL(__pyx_args, 11);
-      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[11])) __PYX_ERR(0, 666, __pyx_L3_error)
+      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[11])) __PYX_ERR(0, 705, __pyx_L3_error)
       values[12] = __Pyx_ArgRef_FASTCALL(__pyx_args, 12);
-      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[12])) __PYX_ERR(0, 666, __pyx_L3_error)
+      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[12])) __PYX_ERR(0, 705, __pyx_L3_error)
       values[13] = __Pyx_ArgRef_FASTCALL(__pyx_args, 13);
-      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[13])) __PYX_ERR(0, 666, __pyx_L3_error)
+      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[13])) __PYX_ERR(0, 705, __pyx_L3_error)
     }
-    __pyx_v_radii = __Pyx_PyObject_to_MemoryviewSlice_dc_double(values[0], PyBUF_WRITABLE); if (unlikely(!__pyx_v_radii.memview)) __PYX_ERR(0, 666, __pyx_L3_error)
-    __pyx_v_cos_a = __Pyx_PyObject_to_MemoryviewSlice_dc_double(values[1], PyBUF_WRITABLE); if (unlikely(!__pyx_v_cos_a.memview)) __PYX_ERR(0, 666, __pyx_L3_error)
-    __pyx_v_sin_a = __Pyx_PyObject_to_MemoryviewSlice_dc_double(values[2], PyBUF_WRITABLE); if (unlikely(!__pyx_v_sin_a.memview)) __PYX_ERR(0, 666, __pyx_L3_error)
-    __pyx_v_velocity = __Pyx_PyObject_to_MemoryviewSlice_dc_double(values[3], PyBUF_WRITABLE); if (unlikely(!__pyx_v_velocity.memview)) __PYX_ERR(0, 667, __pyx_L3_error)
-    __pyx_v_flash = __Pyx_PyObject_to_MemoryviewSlice_dc_double(values[4], PyBUF_WRITABLE); if (unlikely(!__pyx_v_flash.memview)) __PYX_ERR(0, 667, __pyx_L3_error)
-    __pyx_v_crossed = __Pyx_PyObject_to_MemoryviewSlice_dc_unsigned_char(values[5], PyBUF_WRITABLE); if (unlikely(!__pyx_v_crossed.memview)) __PYX_ERR(0, 667, __pyx_L3_error)
-    __pyx_v_offset_x = __Pyx_PyFloat_AsDouble(values[6]); if (unlikely((__pyx_v_offset_x == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 668, __pyx_L3_error)
-    __pyx_v_offset_y = __Pyx_PyFloat_AsDouble(values[7]); if (unlikely((__pyx_v_offset_y == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 668, __pyx_L3_error)
-    __pyx_v_radius = __Pyx_PyFloat_AsDouble(values[8]); if (unlikely((__pyx_v_radius == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 668, __pyx_L3_error)
-    __pyx_v_width = __Pyx_PyFloat_AsDouble(values[9]); if (unlikely((__pyx_v_width == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 668, __pyx_L3_error)
-    __pyx_v_impulse = __Pyx_PyFloat_AsDouble(values[10]); if (unlikely((__pyx_v_impulse == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 669, __pyx_L3_error)
-    __pyx_v_limit = __Pyx_PyFloat_AsDouble(values[11]); if (unlikely((__pyx_v_limit == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 669, __pyx_L3_error)
-    __pyx_v_expansion = __Pyx_PyFloat_AsDouble(values[12]); if (unlikely((__pyx_v_expansion == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 669, __pyx_L3_error)
-    __pyx_v_ripple = __Pyx_PyFloat_AsDouble(values[13]); if (unlikely((__pyx_v_ripple == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 669, __pyx_L3_error)
+    __pyx_v_radii = __Pyx_PyObject_to_MemoryviewSlice_dc_double(values[0], PyBUF_WRITABLE); if (unlikely(!__pyx_v_radii.memview)) __PYX_ERR(0, 705, __pyx_L3_error)
+    __pyx_v_cos_a = __Pyx_PyObject_to_MemoryviewSlice_dc_double(values[1], PyBUF_WRITABLE); if (unlikely(!__pyx_v_cos_a.memview)) __PYX_ERR(0, 705, __pyx_L3_error)
+    __pyx_v_sin_a = __Pyx_PyObject_to_MemoryviewSlice_dc_double(values[2], PyBUF_WRITABLE); if (unlikely(!__pyx_v_sin_a.memview)) __PYX_ERR(0, 705, __pyx_L3_error)
+    __pyx_v_velocity = __Pyx_PyObject_to_MemoryviewSlice_dc_double(values[3], PyBUF_WRITABLE); if (unlikely(!__pyx_v_velocity.memview)) __PYX_ERR(0, 706, __pyx_L3_error)
+    __pyx_v_flash = __Pyx_PyObject_to_MemoryviewSlice_dc_double(values[4], PyBUF_WRITABLE); if (unlikely(!__pyx_v_flash.memview)) __PYX_ERR(0, 706, __pyx_L3_error)
+    __pyx_v_crossed = __Pyx_PyObject_to_MemoryviewSlice_dc_unsigned_char(values[5], PyBUF_WRITABLE); if (unlikely(!__pyx_v_crossed.memview)) __PYX_ERR(0, 706, __pyx_L3_error)
+    __pyx_v_offset_x = __Pyx_PyFloat_AsDouble(values[6]); if (unlikely((__pyx_v_offset_x == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 707, __pyx_L3_error)
+    __pyx_v_offset_y = __Pyx_PyFloat_AsDouble(values[7]); if (unlikely((__pyx_v_offset_y == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 707, __pyx_L3_error)
+    __pyx_v_radius = __Pyx_PyFloat_AsDouble(values[8]); if (unlikely((__pyx_v_radius == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 707, __pyx_L3_error)
+    __pyx_v_width = __Pyx_PyFloat_AsDouble(values[9]); if (unlikely((__pyx_v_width == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 707, __pyx_L3_error)
+    __pyx_v_impulse = __Pyx_PyFloat_AsDouble(values[10]); if (unlikely((__pyx_v_impulse == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 708, __pyx_L3_error)
+    __pyx_v_limit = __Pyx_PyFloat_AsDouble(values[11]); if (unlikely((__pyx_v_limit == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 708, __pyx_L3_error)
+    __pyx_v_expansion = __Pyx_PyFloat_AsDouble(values[12]); if (unlikely((__pyx_v_expansion == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 708, __pyx_L3_error)
+    __pyx_v_ripple = __Pyx_PyFloat_AsDouble(values[13]); if (unlikely((__pyx_v_ripple == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 708, __pyx_L3_error)
   }
   goto __pyx_L6_skip;
   __pyx_L5_argtuple_error:;
-  __Pyx_RaiseArgtupleInvalid("merger_wall", 1, 14, 14, __pyx_nargs); __PYX_ERR(0, 666, __pyx_L3_error)
+  __Pyx_RaiseArgtupleInvalid("merger_wall", 1, 14, 14, __pyx_nargs); __PYX_ERR(0, 705, __pyx_L3_error)
   __pyx_L6_skip:;
   goto __pyx_L4_argument_unpacking_done;
   __pyx_L3_error:;
@@ -29535,7 +30212,7 @@ PyObject *__pyx_args, PyObject *__pyx_kwds
   __Pyx_RefNannyFinishContext();
   return NULL;
   __pyx_L4_argument_unpacking_done:;
-  __pyx_r = __pyx_pf_3sim_11fastphysics_18merger_wall(__pyx_self, __pyx_v_radii, __pyx_v_cos_a, __pyx_v_sin_a, __pyx_v_velocity, __pyx_v_flash, __pyx_v_crossed, __pyx_v_offset_x, __pyx_v_offset_y, __pyx_v_radius, __pyx_v_width, __pyx_v_impulse, __pyx_v_limit, __pyx_v_expansion, __pyx_v_ripple);
+  __pyx_r = __pyx_pf_3sim_11fastphysics_20merger_wall(__pyx_self, __pyx_v_radii, __pyx_v_cos_a, __pyx_v_sin_a, __pyx_v_velocity, __pyx_v_flash, __pyx_v_crossed, __pyx_v_offset_x, __pyx_v_offset_y, __pyx_v_radius, __pyx_v_width, __pyx_v_impulse, __pyx_v_limit, __pyx_v_expansion, __pyx_v_ripple);
 
   /* function exit code */
   for (Py_ssize_t __pyx_temp=0; __pyx_temp < (Py_ssize_t)(sizeof(values)/sizeof(values[0])); ++__pyx_temp) {
@@ -29559,7 +30236,7 @@ PyObject *__pyx_args, PyObject *__pyx_kwds
   return __pyx_r;
 }
 
-static PyObject *__pyx_pf_3sim_11fastphysics_18merger_wall(CYTHON_UNUSED PyObject *__pyx_self, __Pyx_memviewslice __pyx_v_radii, __Pyx_memviewslice __pyx_v_cos_a, __Pyx_memviewslice __pyx_v_sin_a, __Pyx_memviewslice __pyx_v_velocity, __Pyx_memviewslice __pyx_v_flash, __Pyx_memviewslice __pyx_v_crossed, double __pyx_v_offset_x, double __pyx_v_offset_y, double __pyx_v_radius, double __pyx_v_width, double __pyx_v_impulse, double __pyx_v_limit, double __pyx_v_expansion, double __pyx_v_ripple) {
+static PyObject *__pyx_pf_3sim_11fastphysics_20merger_wall(CYTHON_UNUSED PyObject *__pyx_self, __Pyx_memviewslice __pyx_v_radii, __Pyx_memviewslice __pyx_v_cos_a, __Pyx_memviewslice __pyx_v_sin_a, __Pyx_memviewslice __pyx_v_velocity, __Pyx_memviewslice __pyx_v_flash, __Pyx_memviewslice __pyx_v_crossed, double __pyx_v_offset_x, double __pyx_v_offset_y, double __pyx_v_radius, double __pyx_v_width, double __pyx_v_impulse, double __pyx_v_limit, double __pyx_v_expansion, double __pyx_v_ripple) {
   PyObject *__pyx_r = NULL;
   __Pyx_RefNannyDeclarations
   int __pyx_t_1;
@@ -29568,14 +30245,14 @@ static PyObject *__pyx_pf_3sim_11fastphysics_18merger_wall(CYTHON_UNUSED PyObjec
   const char *__pyx_filename = NULL;
   int __pyx_clineno = 0;
   __Pyx_RefNannySetupContext("merger_wall", 0);
-  if (unlikely(!__pyx_v_radii.memview)) { __Pyx_RaiseUnboundLocalError("radii"); __PYX_ERR(0, 666, __pyx_L1_error) }
-  if (unlikely(!__pyx_v_cos_a.memview)) { __Pyx_RaiseUnboundLocalError("cos_a"); __PYX_ERR(0, 666, __pyx_L1_error) }
-  if (unlikely(!__pyx_v_sin_a.memview)) { __Pyx_RaiseUnboundLocalError("sin_a"); __PYX_ERR(0, 666, __pyx_L1_error) }
-  if (unlikely(!__pyx_v_velocity.memview)) { __Pyx_RaiseUnboundLocalError("velocity"); __PYX_ERR(0, 666, __pyx_L1_error) }
-  if (unlikely(!__pyx_v_flash.memview)) { __Pyx_RaiseUnboundLocalError("flash"); __PYX_ERR(0, 666, __pyx_L1_error) }
-  if (unlikely(!__pyx_v_crossed.memview)) { __Pyx_RaiseUnboundLocalError("crossed"); __PYX_ERR(0, 666, __pyx_L1_error) }
-  __pyx_t_1 = __pyx_f_3sim_11fastphysics_merger_wall(__pyx_v_radii, __pyx_v_cos_a, __pyx_v_sin_a, __pyx_v_velocity, __pyx_v_flash, __pyx_v_crossed, __pyx_v_offset_x, __pyx_v_offset_y, __pyx_v_radius, __pyx_v_width, __pyx_v_impulse, __pyx_v_limit, __pyx_v_expansion, __pyx_v_ripple, 1); if (unlikely(__pyx_t_1 == ((int)-1) && PyErr_Occurred())) __PYX_ERR(0, 666, __pyx_L1_error)
-  __pyx_t_2 = __Pyx_PyBool_FromLong(__pyx_t_1); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 666, __pyx_L1_error)
+  if (unlikely(!__pyx_v_radii.memview)) { __Pyx_RaiseUnboundLocalError("radii"); __PYX_ERR(0, 705, __pyx_L1_error) }
+  if (unlikely(!__pyx_v_cos_a.memview)) { __Pyx_RaiseUnboundLocalError("cos_a"); __PYX_ERR(0, 705, __pyx_L1_error) }
+  if (unlikely(!__pyx_v_sin_a.memview)) { __Pyx_RaiseUnboundLocalError("sin_a"); __PYX_ERR(0, 705, __pyx_L1_error) }
+  if (unlikely(!__pyx_v_velocity.memview)) { __Pyx_RaiseUnboundLocalError("velocity"); __PYX_ERR(0, 705, __pyx_L1_error) }
+  if (unlikely(!__pyx_v_flash.memview)) { __Pyx_RaiseUnboundLocalError("flash"); __PYX_ERR(0, 705, __pyx_L1_error) }
+  if (unlikely(!__pyx_v_crossed.memview)) { __Pyx_RaiseUnboundLocalError("crossed"); __PYX_ERR(0, 705, __pyx_L1_error) }
+  __pyx_t_1 = __pyx_f_3sim_11fastphysics_merger_wall(__pyx_v_radii, __pyx_v_cos_a, __pyx_v_sin_a, __pyx_v_velocity, __pyx_v_flash, __pyx_v_crossed, __pyx_v_offset_x, __pyx_v_offset_y, __pyx_v_radius, __pyx_v_width, __pyx_v_impulse, __pyx_v_limit, __pyx_v_expansion, __pyx_v_ripple, 1); if (unlikely(__pyx_t_1 == ((int)-1) && PyErr_Occurred())) __PYX_ERR(0, 705, __pyx_L1_error)
+  __pyx_t_2 = __Pyx_PyBool_FromLong(__pyx_t_1); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 705, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_2);
 
   {
@@ -29600,7 +30277,7 @@ static PyObject *__pyx_pf_3sim_11fastphysics_18merger_wall(CYTHON_UNUSED PyObjec
   return __pyx_r;
 }
 
-/* "sim/fastphysics.pyx":696
+/* "sim/fastphysics.pyx":735
  * 
  * 
  * def nearby_trials(const Py_ssize_t[::1] trials, const double[::1] x, const double[::1] y,             # <<<<<<<<<<<<<<
@@ -29608,7 +30285,7 @@ static PyObject *__pyx_pf_3sim_11fastphysics_18merger_wall(CYTHON_UNUSED PyObjec
  *     """Filter sampled pair indices in canonical order, before any clock draws.
 */
 
-static PyObject *__pyx_pf_3sim_11fastphysics_22__defaults__(CYTHON_UNUSED PyObject *__pyx_self) {
+static PyObject *__pyx_pf_3sim_11fastphysics_24__defaults__(CYTHON_UNUSED PyObject *__pyx_self) {
   PyObject *__pyx_r = NULL;
   __Pyx_RefNannyDeclarations
   PyObject *__pyx_t_1 = NULL;
@@ -29617,20 +30294,20 @@ static PyObject *__pyx_pf_3sim_11fastphysics_22__defaults__(CYTHON_UNUSED PyObje
   const char *__pyx_filename = NULL;
   int __pyx_clineno = 0;
   __Pyx_RefNannySetupContext("__defaults__", 0);
-  __pyx_t_1 = __pyx_memoryview_fromslice(__Pyx_CyFunction_Defaults(struct __pyx_defaults, __pyx_self)->arg0, 1, (PyObject *(*)(char *)) __pyx_memview_get_Py_ssize_t__const__, (int (*)(char *, PyObject *)) NULL, 0);; if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 696, __pyx_L1_error)
+  __pyx_t_1 = __pyx_memoryview_fromslice(__Pyx_CyFunction_Defaults(struct __pyx_defaults, __pyx_self)->arg0, 1, (PyObject *(*)(char *)) __pyx_memview_get_Py_ssize_t__const__, (int (*)(char *, PyObject *)) NULL, 0);; if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 735, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_1);
-  __pyx_t_2 = PyTuple_New(1); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 696, __pyx_L1_error)
+  __pyx_t_2 = PyTuple_New(1); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 735, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_2);
   __Pyx_GIVEREF(__pyx_t_1);
-  if (__Pyx_PyTuple_SET_ITEM(__pyx_t_2, 0, __pyx_t_1) != (0)) __PYX_ERR(0, 696, __pyx_L1_error);
+  if (__Pyx_PyTuple_SET_ITEM(__pyx_t_2, 0, __pyx_t_1) != (0)) __PYX_ERR(0, 735, __pyx_L1_error);
   __pyx_t_1 = 0;
-  __pyx_t_1 = PyTuple_New(2); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 696, __pyx_L1_error)
+  __pyx_t_1 = PyTuple_New(2); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 735, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_1);
   __Pyx_GIVEREF(__pyx_t_2);
-  if (__Pyx_PyTuple_SET_ITEM(__pyx_t_1, 0, __pyx_t_2) != (0)) __PYX_ERR(0, 696, __pyx_L1_error);
+  if (__Pyx_PyTuple_SET_ITEM(__pyx_t_1, 0, __pyx_t_2) != (0)) __PYX_ERR(0, 735, __pyx_L1_error);
   __Pyx_INCREF(Py_None);
   __Pyx_GIVEREF(Py_None);
-  if (__Pyx_PyTuple_SET_ITEM(__pyx_t_1, 1, Py_None) != (0)) __PYX_ERR(0, 696, __pyx_L1_error);
+  if (__Pyx_PyTuple_SET_ITEM(__pyx_t_1, 1, Py_None) != (0)) __PYX_ERR(0, 735, __pyx_L1_error);
   __pyx_t_2 = 0;
   {
     PyObject *__pyx_temp;
@@ -29656,16 +30333,16 @@ static PyObject *__pyx_pf_3sim_11fastphysics_22__defaults__(CYTHON_UNUSED PyObje
 }
 
 /* Python wrapper */
-static PyObject *__pyx_pw_3sim_11fastphysics_21nearby_trials(PyObject *__pyx_self, 
+static PyObject *__pyx_pw_3sim_11fastphysics_23nearby_trials(PyObject *__pyx_self, 
 #if CYTHON_VECTORCALL
 PyObject *const *__pyx_args, Py_ssize_t __pyx_nargs, PyObject *__pyx_kwds
 #else
 PyObject *__pyx_args, PyObject *__pyx_kwds
 #endif
 ); /*proto*/
-PyDoc_STRVAR(__pyx_doc_3sim_11fastphysics_20nearby_trials, "Filter sampled pair indices in canonical order, before any clock draws.\n\n    Positions stay fixed throughout a merge pass. The caller supplies a bound\n    on all current and possible post-merge sizes, never a stale survivor size.\n    ");
-static PyMethodDef __pyx_mdef_3sim_11fastphysics_21nearby_trials = {"nearby_trials", (PyCFunction)(void(*)(void))(__Pyx_PyCFunction_FastCallWithKeywords)__pyx_pw_3sim_11fastphysics_21nearby_trials, __Pyx_METH_FASTCALL|METH_KEYWORDS, __pyx_doc_3sim_11fastphysics_20nearby_trials};
-static PyObject *__pyx_pw_3sim_11fastphysics_21nearby_trials(PyObject *__pyx_self, 
+PyDoc_STRVAR(__pyx_doc_3sim_11fastphysics_22nearby_trials, "Filter sampled pair indices in canonical order, before any clock draws.\n\n    Positions stay fixed throughout a merge pass. The caller supplies a bound\n    on all current and possible post-merge sizes, never a stale survivor size.\n    ");
+static PyMethodDef __pyx_mdef_3sim_11fastphysics_23nearby_trials = {"nearby_trials", (PyCFunction)(void(*)(void))(__Pyx_PyCFunction_FastCallWithKeywords)__pyx_pw_3sim_11fastphysics_23nearby_trials, __Pyx_METH_FASTCALL|METH_KEYWORDS, __pyx_doc_3sim_11fastphysics_22nearby_trials};
+static PyObject *__pyx_pw_3sim_11fastphysics_23nearby_trials(PyObject *__pyx_self, 
 #if CYTHON_VECTORCALL
 PyObject *const *__pyx_args, Py_ssize_t __pyx_nargs, PyObject *__pyx_kwds
 #else
@@ -29701,69 +30378,69 @@ PyObject *__pyx_args, PyObject *__pyx_kwds
     PyObject ** const __pyx_pyargnames[] = {&__pyx_mstate_global->__pyx_n_u_trials,&__pyx_mstate_global->__pyx_n_u_x,&__pyx_mstate_global->__pyx_n_u_y,&__pyx_mstate_global->__pyx_n_u_n,&__pyx_mstate_global->__pyx_n_u_reach,&__pyx_mstate_global->__pyx_n_u_shocked,0};
     struct __pyx_defaults *__pyx_dynamic_args = __Pyx_CyFunction_Defaults(struct __pyx_defaults, __pyx_self);
     const Py_ssize_t __pyx_kwds_len = (__pyx_kwds) ? __Pyx_NumKwargs_FASTCALL(__pyx_kwds) : 0;
-    if (unlikely(__pyx_kwds_len < 0)) __PYX_ERR(0, 696, __pyx_L3_error)
+    if (unlikely(__pyx_kwds_len < 0)) __PYX_ERR(0, 735, __pyx_L3_error)
     if (__pyx_kwds_len > 0) {
       switch (__pyx_nargs) {
         case  6:
         values[5] = __Pyx_ArgRef_FASTCALL(__pyx_args, 5);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[5])) __PYX_ERR(0, 696, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[5])) __PYX_ERR(0, 735, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  5:
         values[4] = __Pyx_ArgRef_FASTCALL(__pyx_args, 4);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[4])) __PYX_ERR(0, 696, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[4])) __PYX_ERR(0, 735, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  4:
         values[3] = __Pyx_ArgRef_FASTCALL(__pyx_args, 3);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[3])) __PYX_ERR(0, 696, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[3])) __PYX_ERR(0, 735, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  3:
         values[2] = __Pyx_ArgRef_FASTCALL(__pyx_args, 2);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[2])) __PYX_ERR(0, 696, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[2])) __PYX_ERR(0, 735, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  2:
         values[1] = __Pyx_ArgRef_FASTCALL(__pyx_args, 1);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[1])) __PYX_ERR(0, 696, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[1])) __PYX_ERR(0, 735, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  1:
         values[0] = __Pyx_ArgRef_FASTCALL(__pyx_args, 0);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 696, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 735, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  0: break;
         default: goto __pyx_L5_argtuple_error;
       }
       const Py_ssize_t kwd_pos_args = __pyx_nargs;
-      if (__Pyx_ParseKeywords(__pyx_kwds, __pyx_kwvalues, __pyx_pyargnames, 0, values, kwd_pos_args, __pyx_kwds_len, "nearby_trials", 0) < (0)) __PYX_ERR(0, 696, __pyx_L3_error)
+      if (__Pyx_ParseKeywords(__pyx_kwds, __pyx_kwvalues, __pyx_pyargnames, 0, values, kwd_pos_args, __pyx_kwds_len, "nearby_trials", 0) < (0)) __PYX_ERR(0, 735, __pyx_L3_error)
       for (Py_ssize_t i = __pyx_nargs; i < 5; i++) {
-        if (unlikely(!values[i])) { __Pyx_RaiseArgtupleInvalid("nearby_trials", 0, 5, 6, i); __PYX_ERR(0, 696, __pyx_L3_error) }
+        if (unlikely(!values[i])) { __Pyx_RaiseArgtupleInvalid("nearby_trials", 0, 5, 6, i); __PYX_ERR(0, 735, __pyx_L3_error) }
       }
     } else {
       switch (__pyx_nargs) {
         case  6:
         values[5] = __Pyx_ArgRef_FASTCALL(__pyx_args, 5);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[5])) __PYX_ERR(0, 696, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[5])) __PYX_ERR(0, 735, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  5:
         values[4] = __Pyx_ArgRef_FASTCALL(__pyx_args, 4);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[4])) __PYX_ERR(0, 696, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[4])) __PYX_ERR(0, 735, __pyx_L3_error)
         values[3] = __Pyx_ArgRef_FASTCALL(__pyx_args, 3);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[3])) __PYX_ERR(0, 696, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[3])) __PYX_ERR(0, 735, __pyx_L3_error)
         values[2] = __Pyx_ArgRef_FASTCALL(__pyx_args, 2);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[2])) __PYX_ERR(0, 696, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[2])) __PYX_ERR(0, 735, __pyx_L3_error)
         values[1] = __Pyx_ArgRef_FASTCALL(__pyx_args, 1);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[1])) __PYX_ERR(0, 696, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[1])) __PYX_ERR(0, 735, __pyx_L3_error)
         values[0] = __Pyx_ArgRef_FASTCALL(__pyx_args, 0);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 696, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 735, __pyx_L3_error)
         break;
         default: goto __pyx_L5_argtuple_error;
       }
     }
-    __pyx_v_trials = __Pyx_PyObject_to_MemoryviewSlice_dc_Py_ssize_t__const__(values[0], 0); if (unlikely(!__pyx_v_trials.memview)) __PYX_ERR(0, 696, __pyx_L3_error)
-    __pyx_v_x = __Pyx_PyObject_to_MemoryviewSlice_dc_double__const__(values[1], 0); if (unlikely(!__pyx_v_x.memview)) __PYX_ERR(0, 696, __pyx_L3_error)
-    __pyx_v_y = __Pyx_PyObject_to_MemoryviewSlice_dc_double__const__(values[2], 0); if (unlikely(!__pyx_v_y.memview)) __PYX_ERR(0, 696, __pyx_L3_error)
-    __pyx_v_n = __Pyx_PyIndex_AsSsize_t(values[3]); if (unlikely((__pyx_v_n == (Py_ssize_t)-1) && PyErr_Occurred())) __PYX_ERR(0, 697, __pyx_L3_error)
-    __pyx_v_reach = __Pyx_PyFloat_AsDouble(values[4]); if (unlikely((__pyx_v_reach == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 697, __pyx_L3_error)
+    __pyx_v_trials = __Pyx_PyObject_to_MemoryviewSlice_dc_Py_ssize_t__const__(values[0], 0); if (unlikely(!__pyx_v_trials.memview)) __PYX_ERR(0, 735, __pyx_L3_error)
+    __pyx_v_x = __Pyx_PyObject_to_MemoryviewSlice_dc_double__const__(values[1], 0); if (unlikely(!__pyx_v_x.memview)) __PYX_ERR(0, 735, __pyx_L3_error)
+    __pyx_v_y = __Pyx_PyObject_to_MemoryviewSlice_dc_double__const__(values[2], 0); if (unlikely(!__pyx_v_y.memview)) __PYX_ERR(0, 735, __pyx_L3_error)
+    __pyx_v_n = __Pyx_PyIndex_AsSsize_t(values[3]); if (unlikely((__pyx_v_n == (Py_ssize_t)-1) && PyErr_Occurred())) __PYX_ERR(0, 736, __pyx_L3_error)
+    __pyx_v_reach = __Pyx_PyFloat_AsDouble(values[4]); if (unlikely((__pyx_v_reach == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 736, __pyx_L3_error)
     if (values[5]) {
-      __pyx_v_shocked = __Pyx_PyObject_to_MemoryviewSlice_dc_Py_ssize_t__const__(values[5], 0); if (unlikely(!__pyx_v_shocked.memview)) __PYX_ERR(0, 697, __pyx_L3_error)
+      __pyx_v_shocked = __Pyx_PyObject_to_MemoryviewSlice_dc_Py_ssize_t__const__(values[5], 0); if (unlikely(!__pyx_v_shocked.memview)) __PYX_ERR(0, 736, __pyx_L3_error)
     } else {
       __pyx_v_shocked = __pyx_dynamic_args->arg0;
       __PYX_INC_MEMVIEW(&__pyx_v_shocked, 1);
@@ -29771,7 +30448,7 @@ PyObject *__pyx_args, PyObject *__pyx_kwds
   }
   goto __pyx_L6_skip;
   __pyx_L5_argtuple_error:;
-  __Pyx_RaiseArgtupleInvalid("nearby_trials", 0, 5, 6, __pyx_nargs); __PYX_ERR(0, 696, __pyx_L3_error)
+  __Pyx_RaiseArgtupleInvalid("nearby_trials", 0, 5, 6, __pyx_nargs); __PYX_ERR(0, 735, __pyx_L3_error)
   __pyx_L6_skip:;
   goto __pyx_L4_argument_unpacking_done;
   __pyx_L3_error:;
@@ -29786,7 +30463,7 @@ PyObject *__pyx_args, PyObject *__pyx_kwds
   __Pyx_RefNannyFinishContext();
   return NULL;
   __pyx_L4_argument_unpacking_done:;
-  __pyx_r = __pyx_pf_3sim_11fastphysics_20nearby_trials(__pyx_self, __pyx_v_trials, __pyx_v_x, __pyx_v_y, __pyx_v_n, __pyx_v_reach, __pyx_v_shocked);
+  __pyx_r = __pyx_pf_3sim_11fastphysics_22nearby_trials(__pyx_self, __pyx_v_trials, __pyx_v_x, __pyx_v_y, __pyx_v_n, __pyx_v_reach, __pyx_v_shocked);
 
   /* function exit code */
   for (Py_ssize_t __pyx_temp=0; __pyx_temp < (Py_ssize_t)(sizeof(values)/sizeof(values[0])); ++__pyx_temp) {
@@ -29802,7 +30479,7 @@ PyObject *__pyx_args, PyObject *__pyx_kwds
   return __pyx_r;
 }
 
-static PyObject *__pyx_pf_3sim_11fastphysics_20nearby_trials(CYTHON_UNUSED PyObject *__pyx_self, __Pyx_memviewslice __pyx_v_trials, __Pyx_memviewslice __pyx_v_x, __Pyx_memviewslice __pyx_v_y, Py_ssize_t __pyx_v_n, double __pyx_v_reach, __Pyx_memviewslice __pyx_v_shocked) {
+static PyObject *__pyx_pf_3sim_11fastphysics_22nearby_trials(CYTHON_UNUSED PyObject *__pyx_self, __Pyx_memviewslice __pyx_v_trials, __Pyx_memviewslice __pyx_v_x, __Pyx_memviewslice __pyx_v_y, Py_ssize_t __pyx_v_n, double __pyx_v_reach, __Pyx_memviewslice __pyx_v_shocked) {
   __Pyx_memviewslice __pyx_v_src = { 0, 0, { 0 }, { 0 }, { 0 } };
   __Pyx_memviewslice __pyx_v_dst = { 0, 0, { 0 }, { 0 }, { 0 } };
   Py_ssize_t __pyx_v_k;
@@ -29841,7 +30518,7 @@ static PyObject *__pyx_pf_3sim_11fastphysics_20nearby_trials(CYTHON_UNUSED PyObj
   int __pyx_clineno = 0;
   __Pyx_RefNannySetupContext("nearby_trials", 0);
 
-  /* "sim/fastphysics.pyx":703
+  /* "sim/fastphysics.pyx":742
  *     on all current and possible post-merge sizes, never a stale survivor size.
  *     """
  *     cdef Py_ssize_t[::1] src = np.empty(trials.shape[0], dtype=np.intp)             # <<<<<<<<<<<<<<
@@ -29849,16 +30526,16 @@ static PyObject *__pyx_pf_3sim_11fastphysics_20nearby_trials(CYTHON_UNUSED PyObj
  *     cdef Py_ssize_t k, h, a, b, i, j, m = 2*n-1, used = 0
 */
   __pyx_t_2 = NULL;
-  __Pyx_GetModuleGlobalName(__pyx_t_3, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 703, __pyx_L1_error)
+  __Pyx_GetModuleGlobalName(__pyx_t_3, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 742, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_3);
-  __pyx_t_4 = __Pyx_PyObject_GetAttrStr(__pyx_t_3, __pyx_mstate_global->__pyx_n_u_empty); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 703, __pyx_L1_error)
+  __pyx_t_4 = __Pyx_PyObject_GetAttrStr(__pyx_t_3, __pyx_mstate_global->__pyx_n_u_empty); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 742, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_4);
   __Pyx_DECREF(__pyx_t_3); __pyx_t_3 = 0;
-  __pyx_t_3 = PyLong_FromSsize_t((__pyx_v_trials.shape[0])); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 703, __pyx_L1_error)
+  __pyx_t_3 = PyLong_FromSsize_t((__pyx_v_trials.shape[0])); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 742, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_3);
-  __Pyx_GetModuleGlobalName(__pyx_t_5, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 703, __pyx_L1_error)
+  __Pyx_GetModuleGlobalName(__pyx_t_5, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 742, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_5);
-  __pyx_t_6 = __Pyx_PyObject_GetAttrStr(__pyx_t_5, __pyx_mstate_global->__pyx_n_u_intp); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 703, __pyx_L1_error)
+  __pyx_t_6 = __Pyx_PyObject_GetAttrStr(__pyx_t_5, __pyx_mstate_global->__pyx_n_u_intp); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 742, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_6);
   __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
   #if CYTHON_VECTORCALL
@@ -29879,13 +30556,13 @@ static PyObject *__pyx_pf_3sim_11fastphysics_20nearby_trials(CYTHON_UNUSED PyObj
     PyObject *__pyx_callargs[3] = {__pyx_t_2, __pyx_t_3, __pyx_t_6};
     #if CYTHON_VECTORCALL
     __pyx_t_5 = __pyx_mstate_global->__pyx_tuple[2];
-    if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 703, __pyx_L1_error)
+    if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 742, __pyx_L1_error)
     __Pyx_INCREF(__pyx_t_5);
     #else
     {
       PyObject *__pyx_temp[1] = {__pyx_mstate_global->__pyx_n_u_dtype};
       __pyx_t_5 = __Pyx_MakeKwargDict(__pyx_temp, __pyx_callargs+2, 1);
-      if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 703, __pyx_L1_error)
+      if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 742, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_5);
     }
     #endif
@@ -29897,16 +30574,16 @@ static PyObject *__pyx_pf_3sim_11fastphysics_20nearby_trials(CYTHON_UNUSED PyObj
     __Pyx_DECREF(__pyx_t_6); __pyx_t_6 = 0;
     __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
     __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
-    if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 703, __pyx_L1_error)
+    if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 742, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_1);
   }
-  __pyx_t_8 = __Pyx_PyObject_to_MemoryviewSlice_dc_Py_ssize_t(__pyx_t_1, PyBUF_WRITABLE); if (unlikely(!__pyx_t_8.memview)) __PYX_ERR(0, 703, __pyx_L1_error)
+  __pyx_t_8 = __Pyx_PyObject_to_MemoryviewSlice_dc_Py_ssize_t(__pyx_t_1, PyBUF_WRITABLE); if (unlikely(!__pyx_t_8.memview)) __PYX_ERR(0, 742, __pyx_L1_error)
   __Pyx_DECREF(__pyx_t_1); __pyx_t_1 = 0;
   __pyx_v_src = __pyx_t_8;
   __pyx_t_8.memview = NULL;
   __pyx_t_8.data = NULL;
 
-  /* "sim/fastphysics.pyx":704
+  /* "sim/fastphysics.pyx":743
  *     """
  *     cdef Py_ssize_t[::1] src = np.empty(trials.shape[0], dtype=np.intp)
  *     cdef Py_ssize_t[::1] dst = np.empty(trials.shape[0], dtype=np.intp)             # <<<<<<<<<<<<<<
@@ -29914,16 +30591,16 @@ static PyObject *__pyx_pf_3sim_11fastphysics_20nearby_trials(CYTHON_UNUSED PyObj
  *     cdef bint triangular = shocked is not None
 */
   __pyx_t_4 = NULL;
-  __Pyx_GetModuleGlobalName(__pyx_t_5, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 704, __pyx_L1_error)
+  __Pyx_GetModuleGlobalName(__pyx_t_5, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 743, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_5);
-  __pyx_t_6 = __Pyx_PyObject_GetAttrStr(__pyx_t_5, __pyx_mstate_global->__pyx_n_u_empty); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 704, __pyx_L1_error)
+  __pyx_t_6 = __Pyx_PyObject_GetAttrStr(__pyx_t_5, __pyx_mstate_global->__pyx_n_u_empty); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 743, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_6);
   __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
-  __pyx_t_5 = PyLong_FromSsize_t((__pyx_v_trials.shape[0])); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 704, __pyx_L1_error)
+  __pyx_t_5 = PyLong_FromSsize_t((__pyx_v_trials.shape[0])); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 743, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_5);
-  __Pyx_GetModuleGlobalName(__pyx_t_3, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 704, __pyx_L1_error)
+  __Pyx_GetModuleGlobalName(__pyx_t_3, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 743, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_3);
-  __pyx_t_2 = __Pyx_PyObject_GetAttrStr(__pyx_t_3, __pyx_mstate_global->__pyx_n_u_intp); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 704, __pyx_L1_error)
+  __pyx_t_2 = __Pyx_PyObject_GetAttrStr(__pyx_t_3, __pyx_mstate_global->__pyx_n_u_intp); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 743, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_2);
   __Pyx_DECREF(__pyx_t_3); __pyx_t_3 = 0;
   #if CYTHON_VECTORCALL
@@ -29944,13 +30621,13 @@ static PyObject *__pyx_pf_3sim_11fastphysics_20nearby_trials(CYTHON_UNUSED PyObj
     PyObject *__pyx_callargs[3] = {__pyx_t_4, __pyx_t_5, __pyx_t_2};
     #if CYTHON_VECTORCALL
     __pyx_t_3 = __pyx_mstate_global->__pyx_tuple[2];
-    if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 704, __pyx_L1_error)
+    if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 743, __pyx_L1_error)
     __Pyx_INCREF(__pyx_t_3);
     #else
     {
       PyObject *__pyx_temp[1] = {__pyx_mstate_global->__pyx_n_u_dtype};
       __pyx_t_3 = __Pyx_MakeKwargDict(__pyx_temp, __pyx_callargs+2, 1);
-      if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 704, __pyx_L1_error)
+      if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 743, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_3);
     }
     #endif
@@ -29962,16 +30639,16 @@ static PyObject *__pyx_pf_3sim_11fastphysics_20nearby_trials(CYTHON_UNUSED PyObj
     __Pyx_DECREF(__pyx_t_2); __pyx_t_2 = 0;
     __Pyx_DECREF(__pyx_t_3); __pyx_t_3 = 0;
     __Pyx_DECREF(__pyx_t_6); __pyx_t_6 = 0;
-    if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 704, __pyx_L1_error)
+    if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 743, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_1);
   }
-  __pyx_t_8 = __Pyx_PyObject_to_MemoryviewSlice_dc_Py_ssize_t(__pyx_t_1, PyBUF_WRITABLE); if (unlikely(!__pyx_t_8.memview)) __PYX_ERR(0, 704, __pyx_L1_error)
+  __pyx_t_8 = __Pyx_PyObject_to_MemoryviewSlice_dc_Py_ssize_t(__pyx_t_1, PyBUF_WRITABLE); if (unlikely(!__pyx_t_8.memview)) __PYX_ERR(0, 743, __pyx_L1_error)
   __Pyx_DECREF(__pyx_t_1); __pyx_t_1 = 0;
   __pyx_v_dst = __pyx_t_8;
   __pyx_t_8.memview = NULL;
   __pyx_t_8.data = NULL;
 
-  /* "sim/fastphysics.pyx":705
+  /* "sim/fastphysics.pyx":744
  *     cdef Py_ssize_t[::1] src = np.empty(trials.shape[0], dtype=np.intp)
  *     cdef Py_ssize_t[::1] dst = np.empty(trials.shape[0], dtype=np.intp)
  *     cdef Py_ssize_t k, h, a, b, i, j, m = 2*n-1, used = 0             # <<<<<<<<<<<<<<
@@ -29981,7 +30658,7 @@ static PyObject *__pyx_pf_3sim_11fastphysics_20nearby_trials(CYTHON_UNUSED PyObj
   __pyx_v_m = ((2 * __pyx_v_n) - 1);
   __pyx_v_used = 0;
 
-  /* "sim/fastphysics.pyx":706
+  /* "sim/fastphysics.pyx":745
  *     cdef Py_ssize_t[::1] dst = np.empty(trials.shape[0], dtype=np.intp)
  *     cdef Py_ssize_t k, h, a, b, i, j, m = 2*n-1, used = 0
  *     cdef bint triangular = shocked is not None             # <<<<<<<<<<<<<<
@@ -29990,7 +30667,7 @@ static PyObject *__pyx_pf_3sim_11fastphysics_20nearby_trials(CYTHON_UNUSED PyObj
 */
   __pyx_v_triangular = (((PyObject *) __pyx_v_shocked.memview) != Py_None);
 
-  /* "sim/fastphysics.pyx":707
+  /* "sim/fastphysics.pyx":746
  *     cdef Py_ssize_t k, h, a, b, i, j, m = 2*n-1, used = 0
  *     cdef bint triangular = shocked is not None
  *     cdef Py_ssize_t limit = n*(n-1)//2 if triangular else n*n             # <<<<<<<<<<<<<<
@@ -30006,7 +30683,7 @@ static PyObject *__pyx_pf_3sim_11fastphysics_20nearby_trials(CYTHON_UNUSED PyObj
   }
   __pyx_v_limit = __pyx_t_9;
 
-  /* "sim/fastphysics.pyx":708
+  /* "sim/fastphysics.pyx":747
  *     cdef bint triangular = shocked is not None
  *     cdef Py_ssize_t limit = n*(n-1)//2 if triangular else n*n
  *     if n < 1 or x.shape[0] != y.shape[0] or (triangular and shocked.shape[0] != n):             # <<<<<<<<<<<<<<
@@ -30048,7 +30725,7 @@ static PyObject *__pyx_pf_3sim_11fastphysics_20nearby_trials(CYTHON_UNUSED PyObj
   if (unlikely(__pyx_t_10)) {
 
 
-    /* "sim/fastphysics.pyx":709
+    /* "sim/fastphysics.pyx":748
  *     cdef Py_ssize_t limit = n*(n-1)//2 if triangular else n*n
  *     if n < 1 or x.shape[0] != y.shape[0] or (triangular and shocked.shape[0] != n):
  *         raise ValueError("Invalid trial domain")             # <<<<<<<<<<<<<<
@@ -30061,14 +30738,14 @@ static PyObject *__pyx_pf_3sim_11fastphysics_20nearby_trials(CYTHON_UNUSED PyObj
       PyObject *__pyx_callargs[2] = {__pyx_t_6, __pyx_mstate_global->__pyx_kp_u_Invalid_trial_domain};
       __pyx_t_1 = __Pyx_PyObject_FastCall((PyObject*)(((PyTypeObject*)PyExc_ValueError)), __pyx_callargs+__pyx_t_7, (2-__pyx_t_7) | (__pyx_t_7*__Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET));
       __Pyx_XDECREF(__pyx_t_6); __pyx_t_6 = 0;
-      if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 709, __pyx_L1_error)
+      if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 748, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_1);
     }
     __Pyx_Raise(__pyx_t_1, 0, 0, 0);
     __Pyx_DECREF(__pyx_t_1); __pyx_t_1 = 0;
-    __PYX_ERR(0, 709, __pyx_L1_error)
+    __PYX_ERR(0, 748, __pyx_L1_error)
 
-    /* "sim/fastphysics.pyx":708
+    /* "sim/fastphysics.pyx":747
  *     cdef bint triangular = shocked is not None
  *     cdef Py_ssize_t limit = n*(n-1)//2 if triangular else n*n
  *     if n < 1 or x.shape[0] != y.shape[0] or (triangular and shocked.shape[0] != n):             # <<<<<<<<<<<<<<
@@ -30077,7 +30754,7 @@ static PyObject *__pyx_pf_3sim_11fastphysics_20nearby_trials(CYTHON_UNUSED PyObj
 */
   }
 
-  /* "sim/fastphysics.pyx":710
+  /* "sim/fastphysics.pyx":749
  *     if n < 1 or x.shape[0] != y.shape[0] or (triangular and shocked.shape[0] != n):
  *         raise ValueError("Invalid trial domain")
  *     with nogil:             # <<<<<<<<<<<<<<
@@ -30090,7 +30767,7 @@ static PyObject *__pyx_pf_3sim_11fastphysics_20nearby_trials(CYTHON_UNUSED PyObj
       __Pyx_FastGIL_Remember();
       /*try:*/ {
 
-        /* "sim/fastphysics.pyx":711
+        /* "sim/fastphysics.pyx":750
  *         raise ValueError("Invalid trial domain")
  *     with nogil:
  *         for k in range(trials.shape[0]):             # <<<<<<<<<<<<<<
@@ -30104,7 +30781,7 @@ static PyObject *__pyx_pf_3sim_11fastphysics_20nearby_trials(CYTHON_UNUSED PyObj
         for (__pyx_t_13 = 0; __pyx_t_13 < __pyx_t_12; __pyx_t_13+=1) {
           __pyx_v_k = __pyx_t_13;
 
-          /* "sim/fastphysics.pyx":712
+          /* "sim/fastphysics.pyx":751
  *     with nogil:
  *         for k in range(trials.shape[0]):
  *             h = trials[k]             # <<<<<<<<<<<<<<
@@ -30114,7 +30791,7 @@ static PyObject *__pyx_pf_3sim_11fastphysics_20nearby_trials(CYTHON_UNUSED PyObj
           __pyx_t_14 = __pyx_v_k;
           __pyx_v_h = (*((Py_ssize_t const  *) ( /* dim=0 */ ((char *) (((Py_ssize_t const  *) __pyx_v_trials.data) + __pyx_t_14)) )));
 
-          /* "sim/fastphysics.pyx":713
+          /* "sim/fastphysics.pyx":752
  *         for k in range(trials.shape[0]):
  *             h = trials[k]
  *             if h < 0 or h >= limit:             # <<<<<<<<<<<<<<
@@ -30140,7 +30817,7 @@ static PyObject *__pyx_pf_3sim_11fastphysics_20nearby_trials(CYTHON_UNUSED PyObj
           if (unlikely(__pyx_t_10)) {
 
 
-            /* "sim/fastphysics.pyx":714
+            /* "sim/fastphysics.pyx":753
  *             h = trials[k]
  *             if h < 0 or h >= limit:
  *                 raise ValueError("Invalid pair")             # <<<<<<<<<<<<<<
@@ -30156,12 +30833,12 @@ static PyObject *__pyx_pf_3sim_11fastphysics_20nearby_trials(CYTHON_UNUSED PyObj
                     PyObject *__pyx_callargs[2] = {__pyx_t_6, __pyx_mstate_global->__pyx_kp_u_Invalid_pair};
                     __pyx_t_1 = __Pyx_PyObject_FastCall((PyObject*)(((PyTypeObject*)PyExc_ValueError)), __pyx_callargs+__pyx_t_7, (2-__pyx_t_7) | (__pyx_t_7*__Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET));
                     __Pyx_XDECREF(__pyx_t_6); __pyx_t_6 = 0;
-                    if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 714, __pyx_L19_error)
+                    if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 753, __pyx_L19_error)
                     __Pyx_GOTREF(__pyx_t_1);
                   }
                   __Pyx_Raise(__pyx_t_1, 0, 0, 0);
                   __Pyx_DECREF(__pyx_t_1); __pyx_t_1 = 0;
-                  __PYX_ERR(0, 714, __pyx_L19_error)
+                  __PYX_ERR(0, 753, __pyx_L19_error)
                 }
                 /*finally:*/ {
                   __pyx_L19_error: {
@@ -30171,7 +30848,7 @@ static PyObject *__pyx_pf_3sim_11fastphysics_20nearby_trials(CYTHON_UNUSED PyObj
                 }
             }
 
-            /* "sim/fastphysics.pyx":713
+            /* "sim/fastphysics.pyx":752
  *         for k in range(trials.shape[0]):
  *             h = trials[k]
  *             if h < 0 or h >= limit:             # <<<<<<<<<<<<<<
@@ -30180,7 +30857,7 @@ static PyObject *__pyx_pf_3sim_11fastphysics_20nearby_trials(CYTHON_UNUSED PyObj
 */
           }
 
-          /* "sim/fastphysics.pyx":715
+          /* "sim/fastphysics.pyx":754
  *             if h < 0 or h >= limit:
  *                 raise ValueError("Invalid pair")
  *             if triangular:             # <<<<<<<<<<<<<<
@@ -30189,7 +30866,7 @@ static PyObject *__pyx_pf_3sim_11fastphysics_20nearby_trials(CYTHON_UNUSED PyObj
 */
           if (__pyx_v_triangular) {
 
-            /* "sim/fastphysics.pyx":716
+            /* "sim/fastphysics.pyx":755
  *                 raise ValueError("Invalid pair")
  *             if triangular:
  *                 a = <Py_ssize_t>((m - sqrt(m*m - 8*h)) * .5)             # <<<<<<<<<<<<<<
@@ -30198,7 +30875,7 @@ static PyObject *__pyx_pf_3sim_11fastphysics_20nearby_trials(CYTHON_UNUSED PyObj
 */
             __pyx_v_a = ((Py_ssize_t)((__pyx_v_m - sqrt(((__pyx_v_m * __pyx_v_m) - (8 * __pyx_v_h)))) * .5));
 
-            /* "sim/fastphysics.pyx":717
+            /* "sim/fastphysics.pyx":756
  *             if triangular:
  *                 a = <Py_ssize_t>((m - sqrt(m*m - 8*h)) * .5)
  *                 b = h - a*(m-a)//2 + a+1             # <<<<<<<<<<<<<<
@@ -30207,7 +30884,7 @@ static PyObject *__pyx_pf_3sim_11fastphysics_20nearby_trials(CYTHON_UNUSED PyObj
 */
             __pyx_v_b = (((__pyx_v_h - ((__pyx_v_a * (__pyx_v_m - __pyx_v_a)) / 2)) + __pyx_v_a) + 1);
 
-            /* "sim/fastphysics.pyx":718
+            /* "sim/fastphysics.pyx":757
  *                 a = <Py_ssize_t>((m - sqrt(m*m - 8*h)) * .5)
  *                 b = h - a*(m-a)//2 + a+1
  *                 if a < 0 or a >= n or b < 0 or b >= n:             # <<<<<<<<<<<<<<
@@ -30253,7 +30930,7 @@ static PyObject *__pyx_pf_3sim_11fastphysics_20nearby_trials(CYTHON_UNUSED PyObj
             if (unlikely(__pyx_t_10)) {
 
 
-              /* "sim/fastphysics.pyx":719
+              /* "sim/fastphysics.pyx":758
  *                 b = h - a*(m-a)//2 + a+1
  *                 if a < 0 or a >= n or b < 0 or b >= n:
  *                     raise ValueError("Invalid triangular index")             # <<<<<<<<<<<<<<
@@ -30269,12 +30946,12 @@ static PyObject *__pyx_pf_3sim_11fastphysics_20nearby_trials(CYTHON_UNUSED PyObj
                       PyObject *__pyx_callargs[2] = {__pyx_t_6, __pyx_mstate_global->__pyx_kp_u_Invalid_triangular_index};
                       __pyx_t_1 = __Pyx_PyObject_FastCall((PyObject*)(((PyTypeObject*)PyExc_ValueError)), __pyx_callargs+__pyx_t_7, (2-__pyx_t_7) | (__pyx_t_7*__Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET));
                       __Pyx_XDECREF(__pyx_t_6); __pyx_t_6 = 0;
-                      if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 719, __pyx_L30_error)
+                      if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 758, __pyx_L30_error)
                       __Pyx_GOTREF(__pyx_t_1);
                     }
                     __Pyx_Raise(__pyx_t_1, 0, 0, 0);
                     __Pyx_DECREF(__pyx_t_1); __pyx_t_1 = 0;
-                    __PYX_ERR(0, 719, __pyx_L30_error)
+                    __PYX_ERR(0, 758, __pyx_L30_error)
                   }
                   /*finally:*/ {
                     __pyx_L30_error: {
@@ -30284,7 +30961,7 @@ static PyObject *__pyx_pf_3sim_11fastphysics_20nearby_trials(CYTHON_UNUSED PyObj
                   }
               }
 
-              /* "sim/fastphysics.pyx":718
+              /* "sim/fastphysics.pyx":757
  *                 a = <Py_ssize_t>((m - sqrt(m*m - 8*h)) * .5)
  *                 b = h - a*(m-a)//2 + a+1
  *                 if a < 0 or a >= n or b < 0 or b >= n:             # <<<<<<<<<<<<<<
@@ -30293,7 +30970,7 @@ static PyObject *__pyx_pf_3sim_11fastphysics_20nearby_trials(CYTHON_UNUSED PyObj
 */
             }
 
-            /* "sim/fastphysics.pyx":720
+            /* "sim/fastphysics.pyx":759
  *                 if a < 0 or a >= n or b < 0 or b >= n:
  *                     raise ValueError("Invalid triangular index")
  *                 i, j = shocked[a], shocked[b]             # <<<<<<<<<<<<<<
@@ -30309,7 +30986,7 @@ static PyObject *__pyx_pf_3sim_11fastphysics_20nearby_trials(CYTHON_UNUSED PyObj
             __pyx_v_i = __pyx_t_15;
             __pyx_v_j = __pyx_t_16;
 
-            /* "sim/fastphysics.pyx":715
+            /* "sim/fastphysics.pyx":754
  *             if h < 0 or h >= limit:
  *                 raise ValueError("Invalid pair")
  *             if triangular:             # <<<<<<<<<<<<<<
@@ -30319,7 +30996,7 @@ static PyObject *__pyx_pf_3sim_11fastphysics_20nearby_trials(CYTHON_UNUSED PyObj
             goto __pyx_L21;
           }
 
-          /* "sim/fastphysics.pyx":722
+          /* "sim/fastphysics.pyx":761
  *                 i, j = shocked[a], shocked[b]
  *             else:
  *                 i, j = h//n, h%n             # <<<<<<<<<<<<<<
@@ -30336,7 +31013,7 @@ static PyObject *__pyx_pf_3sim_11fastphysics_20nearby_trials(CYTHON_UNUSED PyObj
           }
           __pyx_L21:;
 
-          /* "sim/fastphysics.pyx":723
+          /* "sim/fastphysics.pyx":762
  *             else:
  *                 i, j = h//n, h%n
  *             if i < 0 or j < 0 or i >= x.shape[0] or j >= x.shape[0]:             # <<<<<<<<<<<<<<
@@ -30382,7 +31059,7 @@ static PyObject *__pyx_pf_3sim_11fastphysics_20nearby_trials(CYTHON_UNUSED PyObj
           if (unlikely(__pyx_t_10)) {
 
 
-            /* "sim/fastphysics.pyx":724
+            /* "sim/fastphysics.pyx":763
  *                 i, j = h//n, h%n
  *             if i < 0 or j < 0 or i >= x.shape[0] or j >= x.shape[0]:
  *                 raise ValueError("Invalid cloud index")             # <<<<<<<<<<<<<<
@@ -30398,12 +31075,12 @@ static PyObject *__pyx_pf_3sim_11fastphysics_20nearby_trials(CYTHON_UNUSED PyObj
                     PyObject *__pyx_callargs[2] = {__pyx_t_6, __pyx_mstate_global->__pyx_kp_u_Invalid_cloud_index};
                     __pyx_t_1 = __Pyx_PyObject_FastCall((PyObject*)(((PyTypeObject*)PyExc_ValueError)), __pyx_callargs+__pyx_t_7, (2-__pyx_t_7) | (__pyx_t_7*__Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET));
                     __Pyx_XDECREF(__pyx_t_6); __pyx_t_6 = 0;
-                    if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 724, __pyx_L40_error)
+                    if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 763, __pyx_L40_error)
                     __Pyx_GOTREF(__pyx_t_1);
                   }
                   __Pyx_Raise(__pyx_t_1, 0, 0, 0);
                   __Pyx_DECREF(__pyx_t_1); __pyx_t_1 = 0;
-                  __PYX_ERR(0, 724, __pyx_L40_error)
+                  __PYX_ERR(0, 763, __pyx_L40_error)
                 }
                 /*finally:*/ {
                   __pyx_L40_error: {
@@ -30413,7 +31090,7 @@ static PyObject *__pyx_pf_3sim_11fastphysics_20nearby_trials(CYTHON_UNUSED PyObj
                 }
             }
 
-            /* "sim/fastphysics.pyx":723
+            /* "sim/fastphysics.pyx":762
  *             else:
  *                 i, j = h//n, h%n
  *             if i < 0 or j < 0 or i >= x.shape[0] or j >= x.shape[0]:             # <<<<<<<<<<<<<<
@@ -30422,7 +31099,7 @@ static PyObject *__pyx_pf_3sim_11fastphysics_20nearby_trials(CYTHON_UNUSED PyObj
 */
           }
 
-          /* "sim/fastphysics.pyx":725
+          /* "sim/fastphysics.pyx":764
  *             if i < 0 or j < 0 or i >= x.shape[0] or j >= x.shape[0]:
  *                 raise ValueError("Invalid cloud index")
  *             if abs(x[i]-x[j]) <= reach and abs(y[i]-y[j]) <= reach:             # <<<<<<<<<<<<<<
@@ -30456,7 +31133,7 @@ static PyObject *__pyx_pf_3sim_11fastphysics_20nearby_trials(CYTHON_UNUSED PyObj
           if (__pyx_t_10) {
 
 
-            /* "sim/fastphysics.pyx":726
+            /* "sim/fastphysics.pyx":765
  *                 raise ValueError("Invalid cloud index")
  *             if abs(x[i]-x[j]) <= reach and abs(y[i]-y[j]) <= reach:
  *                 src[used], dst[used] = i, j             # <<<<<<<<<<<<<<
@@ -30474,7 +31151,7 @@ static PyObject *__pyx_pf_3sim_11fastphysics_20nearby_trials(CYTHON_UNUSED PyObj
             *((Py_ssize_t *) ( /* dim=0 */ ((char *) (((Py_ssize_t *) __pyx_v_dst.data) + __pyx_t_14)) )) = __pyx_t_16;
 
 
-            /* "sim/fastphysics.pyx":727
+            /* "sim/fastphysics.pyx":766
  *             if abs(x[i]-x[j]) <= reach and abs(y[i]-y[j]) <= reach:
  *                 src[used], dst[used] = i, j
  *                 used += 1             # <<<<<<<<<<<<<<
@@ -30482,7 +31159,7 @@ static PyObject *__pyx_pf_3sim_11fastphysics_20nearby_trials(CYTHON_UNUSED PyObj
 */
             __pyx_v_used = (__pyx_v_used + 1);
 
-            /* "sim/fastphysics.pyx":725
+            /* "sim/fastphysics.pyx":764
  *             if i < 0 or j < 0 or i >= x.shape[0] or j >= x.shape[0]:
  *                 raise ValueError("Invalid cloud index")
  *             if abs(x[i]-x[j]) <= reach and abs(y[i]-y[j]) <= reach:             # <<<<<<<<<<<<<<
@@ -30494,7 +31171,7 @@ static PyObject *__pyx_pf_3sim_11fastphysics_20nearby_trials(CYTHON_UNUSED PyObj
 
       }
 
-      /* "sim/fastphysics.pyx":710
+      /* "sim/fastphysics.pyx":749
  *     if n < 1 or x.shape[0] != y.shape[0] or (triangular and shocked.shape[0] != n):
  *         raise ValueError("Invalid trial domain")
  *     with nogil:             # <<<<<<<<<<<<<<
@@ -30516,15 +31193,15 @@ static PyObject *__pyx_pf_3sim_11fastphysics_20nearby_trials(CYTHON_UNUSED PyObj
       }
   }
 
-  /* "sim/fastphysics.pyx":728
+  /* "sim/fastphysics.pyx":767
  *                 src[used], dst[used] = i, j
  *                 used += 1
  *     return np.asarray(src[:used]), np.asarray(dst[:used])             # <<<<<<<<<<<<<<
 */
   __pyx_t_6 = NULL;
-  __Pyx_GetModuleGlobalName(__pyx_t_3, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 728, __pyx_L1_error)
+  __Pyx_GetModuleGlobalName(__pyx_t_3, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 767, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_3);
-  __pyx_t_2 = __Pyx_PyObject_GetAttrStr(__pyx_t_3, __pyx_mstate_global->__pyx_n_u_asarray); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 728, __pyx_L1_error)
+  __pyx_t_2 = __Pyx_PyObject_GetAttrStr(__pyx_t_3, __pyx_mstate_global->__pyx_n_u_asarray); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 767, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_2);
   __Pyx_DECREF(__pyx_t_3); __pyx_t_3 = 0;
   __pyx_t_8.data = __pyx_v_src.data;
@@ -30545,10 +31222,10 @@ static PyObject *__pyx_pf_3sim_11fastphysics_20nearby_trials(CYTHON_UNUSED PyObj
     0,
     1) < 0))
 {
-    __PYX_ERR(0, 728, __pyx_L1_error)
+    __PYX_ERR(0, 767, __pyx_L1_error)
 }
 
-__pyx_t_3 = __pyx_memoryview_fromslice(__pyx_t_8, 1, (PyObject *(*)(char *)) __pyx_memview_get_Py_ssize_t, (int (*)(char *, PyObject *)) __pyx_memview_set_Py_ssize_t, 0);; if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 728, __pyx_L1_error)
+__pyx_t_3 = __pyx_memoryview_fromslice(__pyx_t_8, 1, (PyObject *(*)(char *)) __pyx_memview_get_Py_ssize_t, (int (*)(char *, PyObject *)) __pyx_memview_set_Py_ssize_t, 0);; if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 767, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_3);
   __PYX_XCLEAR_MEMVIEW(&__pyx_t_8, 1);; __pyx_t_8.memview = NULL; __pyx_t_8.data = NULL;
   __pyx_t_7 = 1;
@@ -30569,13 +31246,13 @@ __pyx_t_3 = __pyx_memoryview_fromslice(__pyx_t_8, 1, (PyObject *(*)(char *)) __p
     __Pyx_XDECREF(__pyx_t_6); __pyx_t_6 = 0;
     __Pyx_DECREF(__pyx_t_3); __pyx_t_3 = 0;
     __Pyx_DECREF(__pyx_t_2); __pyx_t_2 = 0;
-    if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 728, __pyx_L1_error)
+    if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 767, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_1);
   }
   __pyx_t_3 = NULL;
-  __Pyx_GetModuleGlobalName(__pyx_t_6, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 728, __pyx_L1_error)
+  __Pyx_GetModuleGlobalName(__pyx_t_6, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 767, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_6);
-  __pyx_t_5 = __Pyx_PyObject_GetAttrStr(__pyx_t_6, __pyx_mstate_global->__pyx_n_u_asarray); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 728, __pyx_L1_error)
+  __pyx_t_5 = __Pyx_PyObject_GetAttrStr(__pyx_t_6, __pyx_mstate_global->__pyx_n_u_asarray); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 767, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_5);
   __Pyx_DECREF(__pyx_t_6); __pyx_t_6 = 0;
   __pyx_t_8.data = __pyx_v_dst.data;
@@ -30596,10 +31273,10 @@ __pyx_t_3 = __pyx_memoryview_fromslice(__pyx_t_8, 1, (PyObject *(*)(char *)) __p
     0,
     1) < 0))
 {
-    __PYX_ERR(0, 728, __pyx_L1_error)
+    __PYX_ERR(0, 767, __pyx_L1_error)
 }
 
-__pyx_t_6 = __pyx_memoryview_fromslice(__pyx_t_8, 1, (PyObject *(*)(char *)) __pyx_memview_get_Py_ssize_t, (int (*)(char *, PyObject *)) __pyx_memview_set_Py_ssize_t, 0);; if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 728, __pyx_L1_error)
+__pyx_t_6 = __pyx_memoryview_fromslice(__pyx_t_8, 1, (PyObject *(*)(char *)) __pyx_memview_get_Py_ssize_t, (int (*)(char *, PyObject *)) __pyx_memview_set_Py_ssize_t, 0);; if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 767, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_6);
   __PYX_XCLEAR_MEMVIEW(&__pyx_t_8, 1);; __pyx_t_8.memview = NULL; __pyx_t_8.data = NULL;
   __pyx_t_7 = 1;
@@ -30620,15 +31297,15 @@ __pyx_t_6 = __pyx_memoryview_fromslice(__pyx_t_8, 1, (PyObject *(*)(char *)) __p
     __Pyx_XDECREF(__pyx_t_3); __pyx_t_3 = 0;
     __Pyx_DECREF(__pyx_t_6); __pyx_t_6 = 0;
     __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
-    if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 728, __pyx_L1_error)
+    if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 767, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_2);
   }
-  __pyx_t_5 = PyTuple_New(2); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 728, __pyx_L1_error)
+  __pyx_t_5 = PyTuple_New(2); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 767, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_5);
   __Pyx_GIVEREF(__pyx_t_1);
-  if (__Pyx_PyTuple_SET_ITEM(__pyx_t_5, 0, __pyx_t_1) != (0)) __PYX_ERR(0, 728, __pyx_L1_error);
+  if (__Pyx_PyTuple_SET_ITEM(__pyx_t_5, 0, __pyx_t_1) != (0)) __PYX_ERR(0, 767, __pyx_L1_error);
   __Pyx_GIVEREF(__pyx_t_2);
-  if (__Pyx_PyTuple_SET_ITEM(__pyx_t_5, 1, __pyx_t_2) != (0)) __PYX_ERR(0, 728, __pyx_L1_error);
+  if (__Pyx_PyTuple_SET_ITEM(__pyx_t_5, 1, __pyx_t_2) != (0)) __PYX_ERR(0, 767, __pyx_L1_error);
   __pyx_t_1 = 0;
   __pyx_t_2 = 0;
   {
@@ -30642,7 +31319,7 @@ __pyx_t_6 = __pyx_memoryview_fromslice(__pyx_t_8, 1, (PyObject *(*)(char *)) __p
   __pyx_t_5 = 0;
   goto __pyx_L0;
 
-  /* "sim/fastphysics.pyx":696
+  /* "sim/fastphysics.pyx":735
  * 
  * 
  * def nearby_trials(const Py_ssize_t[::1] trials, const double[::1] x, const double[::1] y,             # <<<<<<<<<<<<<<
@@ -32012,14 +32689,14 @@ static int __Pyx_modinit_Exttype___pyx_defaults(__pyx_mstatetype *__pyx_mstate) 
   __Pyx_RefNannySetupContext("__Pyx_modinit_Exttype___pyx_defaults", 0);
   /*--- Exttype __pyx_defaults ---*/
   #if CYTHON_USE_TYPE_SPECS
-  __pyx_mstate->__pyx_ptype_3sim_11fastphysics___pyx_defaults = (PyTypeObject *) __Pyx_PyType_FromModuleAndSpec(__pyx_m, &__pyx_type_3sim_11fastphysics___pyx_defaults_spec, NULL); if (unlikely(!__pyx_mstate->__pyx_ptype_3sim_11fastphysics___pyx_defaults)) __PYX_ERR(0, 696, __pyx_L1_error)
+  __pyx_mstate->__pyx_ptype_3sim_11fastphysics___pyx_defaults = (PyTypeObject *) __Pyx_PyType_FromModuleAndSpec(__pyx_m, &__pyx_type_3sim_11fastphysics___pyx_defaults_spec, NULL); if (unlikely(!__pyx_mstate->__pyx_ptype_3sim_11fastphysics___pyx_defaults)) __PYX_ERR(0, 735, __pyx_L1_error)
   #else
   __pyx_mstate->__pyx_ptype_3sim_11fastphysics___pyx_defaults = &__pyx_type_3sim_11fastphysics___pyx_defaults;
   #endif
   #if !CYTHON_COMPILING_IN_LIMITED_API
   #endif
   #if !CYTHON_USE_TYPE_SPECS
-  if (__Pyx_PyType_Ready(__pyx_mstate->__pyx_ptype_3sim_11fastphysics___pyx_defaults) < (0)) __PYX_ERR(0, 696, __pyx_L1_error)
+  if (__Pyx_PyType_Ready(__pyx_mstate->__pyx_ptype_3sim_11fastphysics___pyx_defaults) < (0)) __PYX_ERR(0, 735, __pyx_L1_error)
   #endif
   #if CYTHON_COMPILING_IN_CPYTHON && PY_VERSION_HEX >= 0x030E0000
   PyUnstable_Object_EnableDeferredRefcount((PyObject*)__pyx_mstate->__pyx_ptype_3sim_11fastphysics___pyx_defaults);
@@ -33122,106 +33799,121 @@ __Pyx_RefNannySetupContext("PyInit_fastphysics", 0);
   /* "sim/fastphysics.pyx":444
  * 
  * 
- * cpdef tuple black_hole_cloud_kicks(double[::1] x, double[::1] y,             # <<<<<<<<<<<<<<
- *                                    double[::1] vx, double[::1] vy,
- *                                    double[::1] cloud_mass,
+ * def kernel_threads():             # <<<<<<<<<<<<<<
+ *     """Observe the runtime team size for the four-thread physics regions."""
+ *     cdef int[::1] workers = np.zeros(4, dtype=np.intc)
 */
-  __pyx_t_4 = __Pyx_CyFunction_New(&__pyx_mdef_3sim_11fastphysics_11black_hole_cloud_kicks, 0, __pyx_mstate_global->__pyx_n_u_black_hole_cloud_kicks, NULL, __pyx_mstate_global->__pyx_n_u_sim_fastphysics, __pyx_mstate_global->__pyx_d, ((PyObject *)__pyx_mstate_global->__pyx_codeobj_tab[5])); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 444, __pyx_L1_error)
+  __pyx_t_4 = __Pyx_CyFunction_New(&__pyx_mdef_3sim_11fastphysics_11kernel_threads, 0, __pyx_mstate_global->__pyx_n_u_kernel_threads, NULL, __pyx_mstate_global->__pyx_n_u_sim_fastphysics, __pyx_mstate_global->__pyx_d, ((PyObject *)__pyx_mstate_global->__pyx_codeobj_tab[5])); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 444, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_4);
   #if CYTHON_COMPILING_IN_CPYTHON && PY_VERSION_HEX >= 0x030E0000
   PyUnstable_Object_EnableDeferredRefcount(__pyx_t_4);
   #endif
-  if (PyDict_SetItem(__pyx_mstate_global->__pyx_d, __pyx_mstate_global->__pyx_n_u_black_hole_cloud_kicks, __pyx_t_4) < (0)) __PYX_ERR(0, 444, __pyx_L1_error)
+  if (PyDict_SetItem(__pyx_mstate_global->__pyx_d, __pyx_mstate_global->__pyx_n_u_kernel_threads, __pyx_t_4) < (0)) __PYX_ERR(0, 444, __pyx_L1_error)
   __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
 
-  /* "sim/fastphysics.pyx":503
+  /* "sim/fastphysics.pyx":475
+ * 
+ * 
+ * cpdef tuple black_hole_cloud_kicks(double[::1] x, double[::1] y,             # <<<<<<<<<<<<<<
+ *                                    double[::1] vx, double[::1] vy,
+ *                                    double[::1] cloud_mass,
+*/
+  __pyx_t_4 = __Pyx_CyFunction_New(&__pyx_mdef_3sim_11fastphysics_13black_hole_cloud_kicks, 0, __pyx_mstate_global->__pyx_n_u_black_hole_cloud_kicks, NULL, __pyx_mstate_global->__pyx_n_u_sim_fastphysics, __pyx_mstate_global->__pyx_d, ((PyObject *)__pyx_mstate_global->__pyx_codeobj_tab[6])); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 475, __pyx_L1_error)
+  __Pyx_GOTREF(__pyx_t_4);
+  #if CYTHON_COMPILING_IN_CPYTHON && PY_VERSION_HEX >= 0x030E0000
+  PyUnstable_Object_EnableDeferredRefcount(__pyx_t_4);
+  #endif
+  if (PyDict_SetItem(__pyx_mstate_global->__pyx_d, __pyx_mstate_global->__pyx_n_u_black_hole_cloud_kicks, __pyx_t_4) < (0)) __PYX_ERR(0, 475, __pyx_L1_error)
+  __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
+
+  /* "sim/fastphysics.pyx":542
  * 
  * 
  * cpdef void black_hole_captures(double[::1] x, double[::1] y,             # <<<<<<<<<<<<<<
  *                                double[::1] vx, double[::1] vy,
  *                                unsigned char[::1] alive,
 */
-  __pyx_t_4 = __Pyx_CyFunction_New(&__pyx_mdef_3sim_11fastphysics_13black_hole_captures, 0, __pyx_mstate_global->__pyx_n_u_black_hole_captures, NULL, __pyx_mstate_global->__pyx_n_u_sim_fastphysics, __pyx_mstate_global->__pyx_d, ((PyObject *)__pyx_mstate_global->__pyx_codeobj_tab[6])); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 503, __pyx_L1_error)
+  __pyx_t_4 = __Pyx_CyFunction_New(&__pyx_mdef_3sim_11fastphysics_15black_hole_captures, 0, __pyx_mstate_global->__pyx_n_u_black_hole_captures, NULL, __pyx_mstate_global->__pyx_n_u_sim_fastphysics, __pyx_mstate_global->__pyx_d, ((PyObject *)__pyx_mstate_global->__pyx_codeobj_tab[7])); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 542, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_4);
   #if CYTHON_COMPILING_IN_CPYTHON && PY_VERSION_HEX >= 0x030E0000
   PyUnstable_Object_EnableDeferredRefcount(__pyx_t_4);
   #endif
-  if (PyDict_SetItem(__pyx_mstate_global->__pyx_d, __pyx_mstate_global->__pyx_n_u_black_hole_captures, __pyx_t_4) < (0)) __PYX_ERR(0, 503, __pyx_L1_error)
+  if (PyDict_SetItem(__pyx_mstate_global->__pyx_d, __pyx_mstate_global->__pyx_n_u_black_hole_captures, __pyx_t_4) < (0)) __PYX_ERR(0, 542, __pyx_L1_error)
   __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
 
-  /* "sim/fastphysics.pyx":606
+  /* "sim/fastphysics.pyx":645
  * 
  * 
  * cpdef double pulse_cloud_kicks(double[::1] x, double[::1] y, double[::1] vx,             # <<<<<<<<<<<<<<
  *                                double[::1] vy, double[::1] shock,
  *                                double origin_x, double origin_y, double radius,
 */
-  __pyx_t_4 = __Pyx_CyFunction_New(&__pyx_mdef_3sim_11fastphysics_15pulse_cloud_kicks, 0, __pyx_mstate_global->__pyx_n_u_pulse_cloud_kicks, NULL, __pyx_mstate_global->__pyx_n_u_sim_fastphysics, __pyx_mstate_global->__pyx_d, ((PyObject *)__pyx_mstate_global->__pyx_codeobj_tab[7])); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 606, __pyx_L1_error)
+  __pyx_t_4 = __Pyx_CyFunction_New(&__pyx_mdef_3sim_11fastphysics_17pulse_cloud_kicks, 0, __pyx_mstate_global->__pyx_n_u_pulse_cloud_kicks, NULL, __pyx_mstate_global->__pyx_n_u_sim_fastphysics, __pyx_mstate_global->__pyx_d, ((PyObject *)__pyx_mstate_global->__pyx_codeobj_tab[8])); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 645, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_4);
   #if CYTHON_COMPILING_IN_CPYTHON && PY_VERSION_HEX >= 0x030E0000
   PyUnstable_Object_EnableDeferredRefcount(__pyx_t_4);
   #endif
-  if (PyDict_SetItem(__pyx_mstate_global->__pyx_d, __pyx_mstate_global->__pyx_n_u_pulse_cloud_kicks, __pyx_t_4) < (0)) __PYX_ERR(0, 606, __pyx_L1_error)
+  if (PyDict_SetItem(__pyx_mstate_global->__pyx_d, __pyx_mstate_global->__pyx_n_u_pulse_cloud_kicks, __pyx_t_4) < (0)) __PYX_ERR(0, 645, __pyx_L1_error)
   __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
 
-  /* "sim/fastphysics.pyx":616
+  /* "sim/fastphysics.pyx":655
  * 
  * 
  * def merger_cloud_batch(double[::1] x, double[::1] y, double[::1] vx, double[::1] vy,             # <<<<<<<<<<<<<<
  *                        double[::1] shock, double[:, ::1] waves, double width,
  *                        double delta_time, double shock_duration):
 */
-  __pyx_t_4 = __Pyx_CyFunction_New(&__pyx_mdef_3sim_11fastphysics_17merger_cloud_batch, 0, __pyx_mstate_global->__pyx_n_u_merger_cloud_batch, NULL, __pyx_mstate_global->__pyx_n_u_sim_fastphysics, __pyx_mstate_global->__pyx_d, ((PyObject *)__pyx_mstate_global->__pyx_codeobj_tab[8])); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 616, __pyx_L1_error)
+  __pyx_t_4 = __Pyx_CyFunction_New(&__pyx_mdef_3sim_11fastphysics_19merger_cloud_batch, 0, __pyx_mstate_global->__pyx_n_u_merger_cloud_batch, NULL, __pyx_mstate_global->__pyx_n_u_sim_fastphysics, __pyx_mstate_global->__pyx_d, ((PyObject *)__pyx_mstate_global->__pyx_codeobj_tab[9])); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 655, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_4);
   #if CYTHON_COMPILING_IN_CPYTHON && PY_VERSION_HEX >= 0x030E0000
   PyUnstable_Object_EnableDeferredRefcount(__pyx_t_4);
   #endif
-  if (PyDict_SetItem(__pyx_mstate_global->__pyx_d, __pyx_mstate_global->__pyx_n_u_merger_cloud_batch, __pyx_t_4) < (0)) __PYX_ERR(0, 616, __pyx_L1_error)
+  if (PyDict_SetItem(__pyx_mstate_global->__pyx_d, __pyx_mstate_global->__pyx_n_u_merger_cloud_batch, __pyx_t_4) < (0)) __PYX_ERR(0, 655, __pyx_L1_error)
   __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
 
-  /* "sim/fastphysics.pyx":666
+  /* "sim/fastphysics.pyx":705
  * 
  * 
  * cpdef bint merger_wall(double[::1] radii, double[::1] cos_a, double[::1] sin_a,             # <<<<<<<<<<<<<<
  *                        double[::1] velocity, double[::1] flash, unsigned char[::1] crossed,
  *                        double offset_x, double offset_y, double radius, double width,
 */
-  __pyx_t_4 = __Pyx_CyFunction_New(&__pyx_mdef_3sim_11fastphysics_19merger_wall, 0, __pyx_mstate_global->__pyx_n_u_merger_wall, NULL, __pyx_mstate_global->__pyx_n_u_sim_fastphysics, __pyx_mstate_global->__pyx_d, ((PyObject *)__pyx_mstate_global->__pyx_codeobj_tab[9])); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 666, __pyx_L1_error)
+  __pyx_t_4 = __Pyx_CyFunction_New(&__pyx_mdef_3sim_11fastphysics_21merger_wall, 0, __pyx_mstate_global->__pyx_n_u_merger_wall, NULL, __pyx_mstate_global->__pyx_n_u_sim_fastphysics, __pyx_mstate_global->__pyx_d, ((PyObject *)__pyx_mstate_global->__pyx_codeobj_tab[10])); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 705, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_4);
   #if CYTHON_COMPILING_IN_CPYTHON && PY_VERSION_HEX >= 0x030E0000
   PyUnstable_Object_EnableDeferredRefcount(__pyx_t_4);
   #endif
-  if (PyDict_SetItem(__pyx_mstate_global->__pyx_d, __pyx_mstate_global->__pyx_n_u_merger_wall, __pyx_t_4) < (0)) __PYX_ERR(0, 666, __pyx_L1_error)
+  if (PyDict_SetItem(__pyx_mstate_global->__pyx_d, __pyx_mstate_global->__pyx_n_u_merger_wall, __pyx_t_4) < (0)) __PYX_ERR(0, 705, __pyx_L1_error)
   __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
 
-  /* "sim/fastphysics.pyx":696
+  /* "sim/fastphysics.pyx":735
  * 
  * 
  * def nearby_trials(const Py_ssize_t[::1] trials, const double[::1] x, const double[::1] y,             # <<<<<<<<<<<<<<
  *                   Py_ssize_t n, double reach, const Py_ssize_t[::1] shocked=None):
  *     """Filter sampled pair indices in canonical order, before any clock draws.
 */
-  __pyx_t_4 = __Pyx_CyFunction_New(&__pyx_mdef_3sim_11fastphysics_21nearby_trials, 0, __pyx_mstate_global->__pyx_n_u_nearby_trials, NULL, __pyx_mstate_global->__pyx_n_u_sim_fastphysics, __pyx_mstate_global->__pyx_d, ((PyObject *)__pyx_mstate_global->__pyx_codeobj_tab[10])); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 696, __pyx_L1_error)
+  __pyx_t_4 = __Pyx_CyFunction_New(&__pyx_mdef_3sim_11fastphysics_23nearby_trials, 0, __pyx_mstate_global->__pyx_n_u_nearby_trials, NULL, __pyx_mstate_global->__pyx_n_u_sim_fastphysics, __pyx_mstate_global->__pyx_d, ((PyObject *)__pyx_mstate_global->__pyx_codeobj_tab[11])); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 735, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_4);
   #if CYTHON_COMPILING_IN_CPYTHON && PY_VERSION_HEX >= 0x030E0000
   PyUnstable_Object_EnableDeferredRefcount(__pyx_t_4);
   #endif
-  if (!__Pyx_CyFunction_InitDefaults(__pyx_t_4, __pyx_mstate_global->__pyx_ptype_3sim_11fastphysics___pyx_defaults)) __PYX_ERR(0, 696, __pyx_L1_error)
+  if (!__Pyx_CyFunction_InitDefaults(__pyx_t_4, __pyx_mstate_global->__pyx_ptype_3sim_11fastphysics___pyx_defaults)) __PYX_ERR(0, 735, __pyx_L1_error)
 
-  /* "sim/fastphysics.pyx":697
+  /* "sim/fastphysics.pyx":736
  * 
  * def nearby_trials(const Py_ssize_t[::1] trials, const double[::1] x, const double[::1] y,
  *                   Py_ssize_t n, double reach, const Py_ssize_t[::1] shocked=None):             # <<<<<<<<<<<<<<
  *     """Filter sampled pair indices in canonical order, before any clock draws.
  * 
 */
-  __pyx_t_9 = __Pyx_PyObject_to_MemoryviewSlice_dc_Py_ssize_t__const__(Py_None, 0); if (unlikely(!__pyx_t_9.memview)) __PYX_ERR(0, 697, __pyx_L1_error)
+  __pyx_t_9 = __Pyx_PyObject_to_MemoryviewSlice_dc_Py_ssize_t__const__(Py_None, 0); if (unlikely(!__pyx_t_9.memview)) __PYX_ERR(0, 736, __pyx_L1_error)
   __Pyx_CyFunction_Defaults(struct __pyx_defaults, __pyx_t_4)->arg0 = __pyx_t_9;
 
   __pyx_t_9.memview = NULL;
   __pyx_t_9.data = NULL;
-  __Pyx_CyFunction_SetDefaultsGetter(__pyx_t_4, __pyx_pf_3sim_11fastphysics_22__defaults__);
-  if (PyDict_SetItem(__pyx_mstate_global->__pyx_d, __pyx_mstate_global->__pyx_n_u_nearby_trials, __pyx_t_4) < (0)) __PYX_ERR(0, 696, __pyx_L1_error)
+  __Pyx_CyFunction_SetDefaultsGetter(__pyx_t_4, __pyx_pf_3sim_11fastphysics_24__defaults__);
+  if (PyDict_SetItem(__pyx_mstate_global->__pyx_d, __pyx_mstate_global->__pyx_n_u_nearby_trials, __pyx_t_4) < (0)) __PYX_ERR(0, 735, __pyx_L1_error)
   __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
 
   /* "sim/fastphysics.pyx":1
@@ -33275,6 +33967,7 @@ static int __Pyx_InitCachedBuiltins(__pyx_mstatetype *__pyx_mstate) {
   const char *__pyx_filename = NULL;
   int __pyx_clineno = 0;
   CYTHON_UNUSED_VAR(__pyx_mstate);
+  __pyx_builtin_max = __Pyx_GetBuiltinName(__pyx_mstate->__pyx_n_u_max); if (!__pyx_builtin_max) __PYX_ERR(0, 450, __pyx_L1_error)
   __pyx_builtin___import__ = __Pyx_GetBuiltinName(__pyx_mstate->__pyx_n_u_import); if (!__pyx_builtin___import__) __PYX_ERR(1, 119, __pyx_L1_error)
   __pyx_builtin_enumerate = __Pyx_GetBuiltinName(__pyx_mstate->__pyx_n_u_enumerate); if (!__pyx_builtin_enumerate) __PYX_ERR(1, 175, __pyx_L1_error)
   __pyx_builtin_Ellipsis = __Pyx_GetBuiltinName(__pyx_mstate->__pyx_n_u_Ellipsis); if (!__pyx_builtin_Ellipsis) __PYX_ERR(1, 436, __pyx_L1_error)
@@ -33413,47 +34106,47 @@ static int __Pyx_InitConstants(__pyx_mstatetype *__pyx_mstate) {
   int __pyx_clineno = 0;
   CYTHON_UNUSED_VAR(__pyx_mstate);
   {
-    const struct { const unsigned int length: 8; } str_length_index[] = {{6},{8},{1},{2},{15},{23},{25},{32},{20},{22},{1},{1},{37},{19},{45},{12},{22},{20},{24},{28},{179},{8},{15},{7},{6},{2},{9},{50},{19},{30},{37},{5},{8},{1},{8},{15},{20},{12},{9},{17},{8},{8},{12},{10},{8},{10},{8},{7},{14},{11},{10},{19},{14},{12},{10},{17},{13},{12},{12},{19},{8},{13},{1},{3},{5},{15},{16},{7},{18},{1},{4},{9},{19},{22},{6},{6},{9},{6},{6},{3},{5},{6},{7},{1},{14},{8},{9},{15},{18},{10},{7},{15},{13},{5},{5},{6},{7},{1},{10},{8},{3},{2},{5},{15},{6},{2},{2},{4},{5},{6},{3},{9},{5},{9},{8},{11},{5},{5},{6},{7},{4},{2},{2},{2},{7},{11},{1},{3},{4},{9},{7},{7},{6},{6},{1},{11},{2},{3},{7},{5},{5},{4},{4},{5},{8},{2},{2},{1},{1},{17},{5},{21},{1},{4},{7},{9},{8},{7},{12},{18},{11},{8},{4},{1},{4},{4},{13},{13},{2},{5},{3},{8},{8},{8},{8},{4},{3},{19},{17},{5},{6},{5},{5},{8},{7},{6},{3},{7},{10},{5},{5},{14},{7},{15},{5},{4},{5},{9},{3},{5},{10},{10},{5},{4},{4},{8},{6},{14},{12},{10},{5},{6},{10},{5},{6},{6},{4},{6},{8},{2},{2},{5},{5},{1},{1},{5}};
-    const struct { const unsigned int length: 11; } bytes_length_index[] = {{1},{508},{536},{637},{320},{945},{121},{290},{526},{1757},{269},{55}};
+    const struct { const unsigned int length: 8; } str_length_index[] = {{6},{8},{1},{2},{15},{23},{25},{32},{20},{22},{1},{1},{37},{19},{45},{12},{22},{20},{24},{28},{179},{8},{15},{7},{6},{2},{9},{50},{19},{30},{37},{5},{8},{1},{8},{15},{20},{12},{9},{17},{8},{8},{12},{10},{8},{10},{8},{7},{14},{11},{10},{19},{14},{12},{10},{17},{13},{12},{12},{19},{8},{13},{1},{3},{5},{15},{16},{7},{18},{1},{4},{9},{19},{22},{6},{6},{9},{6},{6},{3},{5},{6},{7},{1},{14},{8},{9},{15},{18},{10},{7},{15},{13},{5},{5},{6},{7},{1},{10},{8},{3},{2},{5},{15},{6},{2},{2},{4},{5},{6},{3},{9},{5},{9},{8},{11},{5},{5},{6},{7},{4},{2},{2},{2},{7},{11},{1},{3},{4},{9},{7},{7},{6},{6},{1},{11},{2},{3},{7},{5},{5},{4},{4},{4},{5},{8},{2},{2},{1},{1},{14},{17},{5},{21},{1},{4},{7},{3},{9},{8},{7},{12},{18},{11},{8},{4},{1},{4},{4},{13},{13},{2},{5},{3},{8},{8},{8},{8},{4},{3},{19},{17},{5},{6},{5},{5},{8},{7},{6},{3},{7},{10},{5},{5},{14},{7},{15},{5},{4},{5},{9},{3},{5},{10},{10},{5},{4},{4},{8},{6},{14},{12},{10},{5},{6},{10},{5},{6},{6},{4},{6},{8},{2},{2},{5},{5},{7},{1},{1},{5}};
+    const struct { const unsigned int length: 11; } bytes_length_index[] = {{1},{508},{51},{536},{637},{320},{945},{121},{290},{586},{1757},{269},{55}};
     #ifndef CYTHON_COMPRESS_STRINGS
       #define CYTHON_COMPRESS_STRINGS 90
     #endif
-    #if (CYTHON_COMPRESS_STRINGS) == 2 /* compression: bz2 (3820 bytes) */
-static const char cstring[] = "BZh91AY&SY\326)\236z\000\002\361\377\377\377\377\377\377\377\377\377\377\277\377\377\376\377\377\377\364@@@@@@@@@@@@@\000@\000`\017\337u\3256\310W\243\333;X\24077Z @\2734\242\2278\007\241@\245\020\\\030\007\204\242L\223M&4\236\230F\246d\232i\246\222~\002\231C@i\240\031<\220\014\215\000h\000\000\0004\000\224\020\320A\t\244\3652m&\205<\n4\310d\001\240\006\200\000\000\000\001\240\032\r46\243\312\006\247\246\232(\244\206\200\000\000\000\000h\332\232i\342x\212~\244\000i\2404\0004\00044\320h\002S!$R\006\200\000\r\032\031\00653)\2614\236S\032d\324\001\220\000\000\003A\240b\000\020d\300\t\200\000\230\0024\3020\000\000\000L\232bh0\0020\000\000\000\002E\023D\332\0222S\310\036\250\315M\032d\311\200\t\2040\232\0314\300\230C\0004\000\320\002<\247\250m&\303s\301[\272\030\260d\305T2M{\233:i\006rY\350\017\355\010\320G\370\037\351\315\303\022\203T\212\302\376\313D@\047\rZ\n%\30756R#\027\214 \025@P\221JT\310\222R\222$\245{G\3364\233Hc\022l\005\024\025b\nP)\312\001\345B\350\220@\227\214\277\362!@\245\020\240\227\250\236\241R\"6\200\\\301\264\201\264b$\025\250\224\r;\344\276B\225X\0073)\331\001\320\240(*-/\313\t\201\001\022\365\201\0023\256XI\"\314\253#\000k.\310\204ZmHiA\201\"\324\027\230\201\2646\222\006\325E\022m\241\270\352 \204\260\201p\261\300\302\2261\215\205d\004\244\314N\020\024\010\314\221xP\0028 \303P.\025\332Ww\000Q\022\233\273\253\0219\312tw\320\336\230\t\212\240\240a*\001\010\004\010\225D\313*W\220\336;5q\203i\270\271\202\230)\242iL\234\355\276#\003@\260a\276\225\331\016\003\006\357\253\350\276\"\371t\357==\345ZhaX\n\300Y\013P\334r\325+\"\356:\226\022\311dM\271\0071b\020S\272\251c|\234q\231\256\205\313\205\351\032\200nTDU5\222\\.\2525Sf\324y\331\206\021[#(\360\006\n\325\340\253\221\010R\2114\230\305\021\031\231G]\365D\014\325\rk\025\206QW%uG\005,\247J\032\215\310\263\243\032\226\204$:\t\330\226nn|M\016?\236\031\3348hg\347FD\344\333\343\332BY\267\247t\264g8\256\035\272\377\220g;*\256.\336<y<\231\347}\225\201o&\272\301\211C\260J\212*\353\314p\346Nn\330\010\336DC\224o\000""\357`\360\017\007}\342g\306\022\317\005\250\312\325\023m%\r\260+\222\212K\250\360\314J\241\226W@\200.\0271r\367\002\342\031\026B\300Y-\221z\325*\237\n\305\213A\020\205\010L\230\203\"\210P\225\014\340\177G\005\214&~\267\255\276\251\221\357\330\261\273_\217\234\030\344\243\353J\232\353L\233\207\037O\233o?\335^\245\255Wq\357\327\253m\261\305;\242\237P\212\210>\210\227Q\022\272#\222y\322\230\007\017\252\300\364\014y\002\232\232\242[R\222\224\333\314\212)\322\021(\225k\324\336LTF\001(\t@\371\325\003\0061{\005\220K\tc+\025+\366\376\246\3150\006\013\207\033\245\365\326\326\262%\203K\312@H$\205+2sI\245<\335\205&N\031\274\351\021U#\350\346\330Q\222b\010\363-\024Ljm\266\324c$P\200\241\"\344\030\021\324v+wY#\004:m%\220)\245YZ0\254\302\006\352\352\246`\006\205BJ\200())\363u\361\354\232\232\t\315L\231\317\331UIJ\244\246\333\276n\376\336\340\013\241\232&\023\354\375\313\354\204\210B4\r4\254\373\2200A6q\037?\313\216\377\240\336\202\370\236:\257\256\262\363\363\226\237\213\243\323\341\311\013\217\321\263\262\024\026\234\020T\n\001\240\t\232\032\206\235+\327t\224\035\210eEv(\254\354\353WS\241\230\034\243$\336\222f\212\3026e\326\221ZJ\204\211 \251\005w\2032\263\277|S\020LD\3214\\\317\370\332\260D\020w(Q\013!\t\031\256\264;~\321`H\004\246\004\305\263?\231z\245R\251\374\244fJA\272\276\247\251\004\366\377O\353\375\247wm\266\370\317\257\367\365x\202\034:;\316\010?\205\221\001\273~\352\237\006M\342b\025\032\2544\276/v\366\240\257;\316=\030KK\314s\322\206\047\350\236;\312\237\356%2v[\235\345k\323\013*\264\005/uwV\312kkd\370\223)RrjM\335\337\227\260\376\277\221\251\177:\244\227U\3053<\177\364\330\244\255@\247)33\257\242\"\365\370\027\371\236\254\021\250p\317r5\221\036\212\276\347o\245\254&\251\264\276\273\007\313z\314\037v\366\313\014HQh\251\320s>}\211\333v\246@\252\310\2539\277\226MsWU&n\234w\236\007\211\003\010\007\000xdA\275\216\000\370\026\252\3457\0363qc\252\226\307\336\320\327\353^\216{\333\346#\013\376R8p\212\034;\312\311\353\311$\205\264B!\r\320I\020\272F\222HS\2129\260n\334j1\256""\234%b`X\340$\034\254l\376e\201\364R\373\025\202\311\376\231\221\034\305\223\302\360k-=\340\336\tcV36Y\021\211\2142\246\331T\350C\022X\220\261\000b\014J\260\256x\024\031\001\267\030+h\014\031\037=$\235\032J\220ZnY=\266Q\222\347\007\235\347QEU\346\305\211\243\022\356\262efe\tZ\035[#\356Jc#\0228\362]\205r\260[e\331-F\325|f5W\225\342\005n\025}\366\254\264\237=\230$\346\032\225\357g{W\310\250.0\3579\247\tvo\255\355\244\363\312\241]#\031{\206\036\222\254k.\364L\310h+(\365\315l\264\027\\l\344\315\247\021\226\244\231\327\317m\347\212}\325Mv\323\032\033\361\226\3558\364Q\361u]\334\270\r\373\232l\2146X\005\\\316\225\307e\315\356c\252\252LGNo\273+\014\022\333\254k\215\327b\227\215\320>@G\305\207\006iP\224%\023\211\t\223\374\206KIDkkxvF`\307Y\274p\240\371\024D\231&2P\214\030(\313T<5\250Y\024\236\322\271\034\252\246Cri\264E\222t7\240\343-\037\305\017\276\200\241\036\246\235\331\n\253\210\"#~\307\003\207Xv\0310\273\001[\r\354\303\346\352\245\210\013\264\321\271\371E\327mb\322\227a\212\363\361\242N\215\252\314V#+@\251\035\313[\265\251\221o\025\353\245k\233\262\333d(m\304:\206d7\314y8\013bJU\255\340\033B[K\233\205\024\202\326\014\255!s\036D}\211r\373\314\205\021\206\253;\322\024\370r\t\257\006J[\252\302=,(\255&~2\220\262/\334m\311\322\247>\356\216\234\223\035YD\262\307ju\355n\277J\342\2335`\3016\\2d\362{\274\244\302\212*\252\223&E\353\266s\250b\316\350\213dUCnS\037\\\236$C\"\263\263\246\310\302eL\213\261\026IZC\273\234\253\326\363\0218&\025#,\266mC\221\025wu\227\202\252A\330\355o \010NZ\260\372)\315\241\264_\237\243\020Kn\211\321]\272\274\020\306iI-y\364O5e|\304\203\256H\235\230\336D\244i\313\253W\234\202J6\205]\221<\343\004;\264>\313\357,(\351\224\336\266\032\030\3764\014b&4@\306\2064\350!\320u]KA-\215\022\210R\301D\205\2678AK{V\345\313HRJ,\246\332\232\255\366+\213\313\333\3315r]\n\352\274\324\354\234R\327\225\351\323\305\321\036\334\251\333\235\364\244\257\2034\230\203\234\315,$\236\264\327\236c\354\2521VY0\242\325Y;i\032\022\210L \223!(\023\211y\013\311\271t[V\25710\306\352n>""\2571M\320\235\"\311ow\353w\337\271\322Z\220\367s\243\214\034X\354H\275\364\351\344\330O\033\205\351\243S\247\252J\267Y\233w\343\305\236\375\226C\254\241\301R\363\255\272\311\031n\2130\353\033V6`]c\344E\225K\220\020\226k\324\205@T\005HTTU\313\001-\305\226\3258\021\3418\024\347\333\327Wxfb\367\3664\003\n\202\314\232]\245\317i\224Q\025\231.\231RK\332\232Y{|\301\213tv\323\247\253[\217\267\250\310\325p\330\310Mv\251{\362\0177\2638\236\0145\361l\262\304\222s6\004\314\2642g\342\234x\207\024\350\350\337\345\334d\033d\047\200y\3628\351\210\325\372#\047,IR\230x\253g\236\341\270c\263\n4\275B\214\031\232\201(D(B\204=\201\033\2211\277\004\267\270\375^\0077\016\275m\020\3204\003D4\330\204hvo\240OSnA\226F\023\345Ae]E\014\357\232\360\356\312Q\034\222\035\n\323\277\232\006{\212\364\236-%\232\224u\226_\211l\266\047\245\245\263\253P\257p\351b-:\305\270D\242\374\226\302U#\023(\312\321\376\214\037\177O\267\034\303\306\263 \037\022\202<\201\334k\302A\300E\210\210\003f\317\274\215\323\345#\367DO\n7Y\271\010\212\2022\372\020\021\336b\363\017%\214lQ(\322\201\355\266\374_]\204\322B\202\221\333\001\322\355G\021\317\006\307\276\203\224\021\"\217\226\213&\217U\001\301\364}`]>\366l\251-\001k\356D\2640\260R\320-\177\327\360\350G\332\240\230\205\226\213\t\222\346AB\022J\2044\204\026\305\340\357O\234RD\251\227F\244\223!J\004\325\216\022B@\245}\276\357\000\337*%\357\026\232H\265\277\235\371\364\002\222\312.\205\004\306{\007\200W\235\217\177\2374\035\005\001\342\305\016\007.\204\241}_\316\024%JN\223\203\030\301\212\234U\252\013\017{\236x\374\tQE7T\210\212P\222M\323gMQ\302\264]aX$\230\216\221AP\226*\006\n8\\\027\354H\270T}\335\377\206?X\222\203\013\335\311&\021\314\nd\340\311d\"\006\2022\267\204`\254g\t\311Qr\361\344|Hp\274\216\033\022$\236!\242\225\214H\241\250Aq@\242\351I\047B\252^\200hh\361\026_{4I\303R\2422(i%FI\246iHL\216+\243\245\304\r-)=\013\201\332>\305$\244\307\201\000\245~Wa\361\202\273A\201\271\241T\240\306\231\317\376\264\312\324\220\272\374\321@f\222\341\300\341\221rFDY\004H\227\213\224""\232\302\260\"\016\317\004\023\314\331\324\326\273J\322\205E!\324Q\356\242A\030\212\223XS\006B\206U\244j\306\236\253\325\223ZJ8\254q\306\326\251?j\231\004\340o%\316\305\223C\205)\352\371\201\255\203X\364\366\021\324\232\350Y^@\222\233*kb1P\275Qb\214\300\201\231\031\\\345[\253\035\211\211$\201>4\036Y\260\343\216\032\362\307\325\025\345$\265\356\220\266.?\025\0062\021\205\030F\\~?\035\033\022\374\355\213\004\215\252\372\352\271:$\346R[\264M \317\232\254B\004*\315\367\247\236\355B\024\210b\021\010\215\301\243Q\3208\034C\245i\230\260\214\013S\364\373o9x50\234\010\320\007\022#g\206\315\337!\241\354\262\227\357b\331\345\327\233\351\270\214\351\006r\224\312\330\016WG\225\262i\226Gn\221\267\315\376.\260\2372I\314n\250r9o<g[a\263\252m\355F\330Y\350\244X\\P*\355\010\r@\352\342\375*yP\271\004FwE0\200\313\240\325\203\231\263\375\363(Is<\233l\222\252r\334\047\tX\235\231\252\021\3752\222\025\247\026\341\244+\237\327se\034\261\240I!n9$\326\334\250\252M\212\204\321\036\271\265\316\346\355r\350[$\273q\325\313\215\251f73\316d\214\272\235\256A\264rC\222KG\214wA\034\2422\327\220B\352\306a\234\353\212D\010\340h\325\257Lr\367F\361\234P\342\310\224u\220\216\023\031\230\234\236\330\327\254h\327\314\325\047\030z\354\021\"\367\253\r\316\270\234m\356\215Q\320\356\352\033\270;\312\204\212A\336/\216\305\n\020(#\271\273\243AQ\210\320\047\2252X\211\020\304\351\3258Am\355mm\343O-#\251\240L!EO\332v\274\275\314h\n\006\222x\300\302+\3741Z4i\333\334\021\270 \250\224\024\316\215\234\r\240I\341G\225\004\255sG\213\244%\251\034W\253\250\345V\365\350\032\232O\210L$\177\335\375\331\301\341p\321\335\350h!\314k\232\306\365\371y\3425\250\234\217\017m`\254E\346\325\243\235\355o\"\354zN\322\353\327\315\255\t\325Z\254F\350\321\237;:/3P\345\325\373\3638{\263_U\375h0]\247\333\264v}&\255\232\364j\352l\352l\027N\235G\242\361\257j\246\317\013o\223\263\375\351\362;f\245\344:<\233\003a\257\327\324i\316\314\374\374gA\025L\274=e2\344\341\341\354vx\263sI\233\213+2\255^v\203\204f\376>\221\301\210\375\024\357\252\345\305""\016*\223\253\206\220\275\317\275.\271\245\323\326\3177\206|\273\220\235\371o\177\261\233\341\372\367\273k\342a0ri\320x6%x\363\330y\247k\306\344s6\272\317\037{\252K\265\210<\024e\016\266d\362\"GGP \252X\247\224\010\227\2254\375ss\206jjc\375\314\210#\223\r\n@\200B\255\372\362\034\345\261\316V\370\031jc\006s\233\004E>9d\324\304\n\310r\177\354\362\313b\346c\031\223\222\024\303\315\251\246 \033r\032U5,M\233\301.\354\\\321\242%\3236\335\242U\267\r\025e\202\332\021v\3026p\367\364\2330^\371\001\231$\226s\212\271V\2536]\2534\3320\356\234\244\213\243?1s\047a\t\251\016\352%\34636g*\312jn\351\300\223\230rqY\t\261\223\274\254\314\2262,\313\024\214\231\023\224\222\341]\232\025FPB\037K=u\214\316Ph\262\373^Wj2\255\337\021\370(X\231Eh\226O\343b$\207\377\027rE8P\220\326)\236z";
-    PyObject *data = __Pyx_DecompressString(cstring, 3820, 2);
+    #if (CYTHON_COMPRESS_STRINGS) == 2 /* compression: bz2 (3910 bytes) */
+static const char cstring[] = "BZh91AY&SY\023\314\372\332\000\002\376\377\377\377\377\377\377\377\377\377\377\277\377\377\376\377\377\377\364@@@@@@@@@@@@@\000@\000`\020?w\006\264\006\275=z)\241f{\230\010@\027\260i%\316\001\350R\213\266\205\014>\270\000J\020\2211=4ja\031\243P\02320M&\243F\203L\236\221\372\221\223\324\006CA\240\003@4\r\250\323C@\222@\002\010&\215\032\nmS\321\242\003C@\000\000\320\3104\000\000\r\003M\032\000\003@jzd(IG\251\240\320\032\000\000\000\006\231=OS\324zzPh\000\000\000\000\000\007\250\364\200%2\024E \000\000\003&\203CC\047\246\215=\047\246I\246\246\236\220\003C@\320\000\006M\0322\000\n\240\t\200&\000\004\303\324#\010\300\000\023\000#L@d2\030\206\000\000#A\200\221%=Tg\352\217T2= \000\017P\0002\003@h\003@\000\000\003##G\250\003\322z\2324/j\244^Q\325\032K\312\362W\003&\327\361\263\300\220ZK%\001\371B-\243\364\031X\345bCBU#/\017\3734\210\200N\"\340\\9\203\312S\016Rdb\211=$M(\010\222R\"DQ\210EF\236\257\375\031&d&\031\t\231\206\001\206\006jL\221 \227\004\007\375D\222\2610-<\177\344\211\004\211\"IX\231nJB\037L\000d\300\314\2203\000\335jAe\002\003&\314\217I%Y\203\312\022\207h\020D\220\300\311\237ni\253\211!Z\223\020O*b\352(\276\2341\007\003/\033\017\007\260\314\314\2440\016`&T\202\345\210\033Ch\001\2616fJ\323chnZ8I\017b\240d-@\332\006\206\233V\340\214\032\016\202xHb\314\312i\356H\340\203\022\240\\+\271n\355\300\024C\224\221\201s.i.\\sx\324\010\214\300\313\014\214*\244\250\001D*\242\346-EdY\316\325\216\367\271\017l\010\300,#\t`\3062\320F\306@\2726\356\321,\367\263\206F\213Dh#C3<U\272j\254\231\014\033\032\340+\201t^f\363\205B\220.\361\354TUUKva\236\302\305*\311\307\205\223\315 \361\343\234\353\253\227\013\332t\324\003s$\231\214k\025\2046\006,\266mO\215\2348L\354\314\347\342\014\024\243\3468\224\221\030\252(\216$\223\234\346T\323\232\311\006\214\215\226\245Z\2540\315\223=\223\301\213\261\330\215Goh\311\306f\322\324D\206\211|%\351z_\332E\274;1k\n-\344\332\224\312M\267\207vD\362.)T\362\351I,+\275\2270\252w-\273\252FU\375_W,\255\255&5\240\3534\313\302opBL3i\304\347\342\270\370y\000\231""\t\317F\356\003\277#voM\356\373.\030%\226\013Q\215\252$\266\222\206\330)+\034!\334x\"\225\005\214X\t\201eb\366V\260\026A\202\241P*\253\202\324\242\242\370U*Vd\346\211\023Xq5\202H\221\t\031L\177\276\271R\341\22776\244zI\246ylR(\327\223\222:$%\211\322ED\222B*\215jn\356\255}n\332\316\264\047\360\273\233C\367{\rx\307^>\310L\2214.d\2272\\$\270\234WuJ\314\2433\237W=\200\246\236R\032\202\311Q\021\014\206\0342\010D#\047\322\352V\0361X\300\220)\007\232y\325\003\0061{\334.\205q\\\357\322\345\213}\217Cv0\226\013\206\333+k\255kT\252\212\366\302\t@5\024\353\0221QS\362\366\222\211\031\271\336\316\003\311\257\047\350\334\207A\334\017\372\030\023\315e\214a\032\002\202\002\010Y \332\213\2343\314;\"\206#)J\"\016@\254\205D\2516dQ\003$\246\245\240\260&B\202J\000@\232\237\247\367\265\275\225\220Z\312\305\217\247\037.s&\023\047\214\274^\217\266\310\002\310\302W>\267\331\266\263S&\211\346\2633\244|\211\247\004\310\271\350~_%<<m\306\270\235BzEZ\257\341\323|}\313\275\333R\320Z\177<\227\302!b\264\202\240D\211\030\013!h\031\366E\335\020Q\231\325G2g\270\223\016{\236\323x\307\0478\036I\312/\224\034\351\321\317\277\215T\212\244\240\202(&\225h\021\374u=\034\305a\004PXVE\214\275:\322d\346L\301\3372h\262(P\223i#\301\3464\3050R\270\257\\\217\334Z\212\201E\263\366\304\314\224\244\022\247\251\352P\216\317\337\374?\214m(>\3736_\253\010~\337\274\300\205\253\273\216\004\035\274\310\200\333\035\030\272ol\014PTj,3\3716\351iD\025:M\355\3363}\222\033\327\002v\307\006\216\277\233r\0473\240\352\314iZ\213\312,\n\323B\221\215\2119\254\366\036\251\2022\022\342\345$\271\316\"\376\277\310\255;\\\203;\047Ur\303\203\376\032\261\n\310\035.b&GFi7G9O;\371\314\236\201\317\226\324\352\244\3713{\215\237\007I\255\026\302\332j?\033\332 \375\273\335\213\270\200\303I\227#\213\362\352\215v\350`\031\24179\313\373Z(f\344\3312\216\026\242\306\320P\204\020 \327\244\213\001aFB\017\200\254bf\200\317{\231\242v*\020\240\332\262\333\325\3305\313\321u\222\004\004P\334\272\255oJ\315\213\005TBA\n\340\226\004\324%K\026\013\372\362\332\232""\275g\243>\026\302\313$\313-\016b,\346\207G\237rI\216\2273\206\203\375\003\004\370\226^K\346i\014\375\330\357\024/\243\214\215j\223\210\216\034\313d(rG 9\002\344\001\3109*\205m\2619\207\014\314\367,@6n\360\310\213C\236himh>\272\311\312\307;\343h\320a\231\270\336\244S\210x\\=\261W9\2025\233\332\034\322\212\355\334n\026\355\336\035\366o!\303jo\346\317t\032C\273\331\236\317(\320\354iJ\r\302Q\351\253\202\017Wt\251\343\345j\323\325d5\356\367\306+\236\035\266\322\325\3169b\201L\347|{w\017\224)=!O\036\2220:\205aO\362if\220\332c]\331:3\2363 \347\267\265v\363\312\217\205\2276\273g\210hsc-\332u\362\223\361vYl\323\013\022\264\031\030j\224\301WL\274\264\357\301\376\035\231\347\276k\236m\276\3679\213\326j\3202\313\rI,\340\205\030\212$\273\267\346\336\262\205\224,\211\272\205\244\377iX\215.J\261\335!\270\323mP~\nHDI!cr\321\267q\030aF\216\343\207\275\r1Kq\254\002\n\252m\225-Z\305&\335\264.\321\347\021\236\013\221D\200\241.G\234e%X\024d%\212\236\324\010S\205\353\027\2411>\316>I#k+\320\337\333\325\217\345\257\237\002flo\266\274e\271.\205\016\354\265\276\342te\273f{g\333\314\334J\325Of\336\032:\310\366\2361\036\247xO\001\341\3573\027m\370\030\362\342\004\272T\226\271\344t\366\003P<\210\031E\317JnS\342\367Y\047\016\243\236\371M\217\207\000\213pr\225{j\047\312\243\014\3509\374\241\001\240[\300\355\313\255\215\373zz\371d\261\333\225!\226;\243^\355\326\354k\313f\256\013\221s]\313\017\203\354\370A\303\01433\021\"N\324\333\030\320/W\275&\252fF\334m\221\rr} Q\311\234\367=l\246\026R\310\263\211\324!X\017{\316\r\317\353\322\350We<cf\324oL\333\271\333\241\231L\345\307y0&\271\250\341\371\261\317\231\260o?7\023!\2635\312\2334\352\205\n8\315N\r^\255\027\261h_1L\342@\215\\s\023\204\r8j\352u\023 \303\263(\367j\370\235v\335\312N\352{Y!mI\252\206&\213`Ca\004\302\210\033(l\206\0210\300|\036\346P\203\367\036\362\004\241D\20578\240\245t\256T\264\204R\025[\276\260\353\026\353\255R77~\261g\220\344\317f\343.\323\255V\320\264\273:\373\340\224-\301B6\316P\265\314\224D<\342\350>\351\243\n;N\230\217\326\211""\305\034\316\203\306\032\214\345\370\203z9\304o\020\271\321\300\016\201qG\025\226\361\263\317\213\227f\350\366\354\223=\314m\232\354\032\rk?\207{\373\373\n\312o\263\316]s:\334u@\265\263\354\335\251\033\355\033\262N\227gt\031\254\322\221\263}\374\254\267\353dp`\347eh\322\274\024\362\333:\270{O6\236\267\033M\336bn\014l\241cN\255)\320\235\002p\047Brr~}\022\325u\265V\374\310\3416\224\222\265\265s\25031kz\331\001vCD\212\260\350t\326$\230L\347+,J\r\343EU\274\034B\365\345\340]\207v\226\037\263\270\301\243]\327\300\264\330\305\255\270|_W<^+\272\327\2561x(@\220 T\214\250\316\231&\230&.\335\324\361W*\005g\211\272:\022\270\205\242U\212\344\245\262\235\211\324\275\273C\202\335b\241\263\247I\036j\334Q\206\336\270\205\300K\210\\Ch(WE}\367!\275\343\373\274O6\217n\031\2430\314\014\305\236\250\236gm\263\010\370\372\233rFY\030^m\0133j0gl\333\243\307\204\047=\355\001\350\244\265\3174\031\355+\332|K\344s\251\010\333Z\262\306\372\316\253}\366\325\350i[:\032\344p\247V\220\227,\026*\205\225\034\342\370\276\313\374}]\357\047\307\352\226!\220\331\211\001\\!\036\360\305k\332C\204\213\244Y\254\001\014\334\343#|\372\250\357\242G\271\036m\375\232\350\254\241\032\316\354$c4\276#\317\246\305\022\206\216\034\023\270\333\362}\306\023HB\202\220\373\220:]\300\340\347\003c\337A\266\021\"\217\226\213&\217mDy\236\2670\027O\300\233*K@Z\374Q-\016\013\005-\002\323\342t7\221\365\"&!c\250\302d\271\220B\022J\2044\220[\026\363z\217\244RD\251\227\254\254)@\232\261\302m\237caO\360\346\371G\214\250\227\340\255d\255\211o\247|}`\244\262\213\241A1\226\301\340\n\362\263\002|l\263\007A@x\361C\201\313\250J\027\221\177\312\247\047I\301\206\030\342cu\215`\250,9\277\201\344\357\345\024Sn\251@\r$\3356t\325\036]\242\353\005y\3244\244GL\260\240K\032\201\202\2173~\371\222.\345\217\273\267\356\307\355\014\241!{\231%!\035\335\005\32182h\204@\2222\271\t\014\303(N*\213\226a\301\371\020\341p|\326j6QU\034+\030\221CP\202\342\201E\322\222N\205T\276\004p8Z\213\036{8D\340\324\240j5r\026H\225\031\023L\271\t\221\305t\265u\r]Y=;\201\332>""\351%)\036\010\005+\363\273\017\224\025\332)\030\022\352\305R\243\016)\367\377\\B\265\244.\243\006$\3243\265\003h\213`\201D\020\203g\024\322\225\205@D(\342\367\370\337\341\3618\372\370`\226\tB\262\220\352(\367\321\236\201\231\013\223\214L\031\005\023\025i\031\243[3\314I\257%\03468\327\343T\237\245L\202p6z\367D\344\030\024x\374\2206\250m\r\275\3026\007\206A\271\260\t!Hi\356b\236\017\246\r1\220 f&78\326\352\307bbI O4\032M\0168\301\261,}QY\322[\027Ih\270\350(0\307\236\206b\243\024d\317\237:4\313\364t\330$rk\355\252\332\341\023\221In\3214\243.J\261\010\020\253\047=<\267j\020\244C\004\"\021\036 \335\337\336\216@\342\356\235k[\214\2020-?\253\332\227\207*\023\201\034\200r\"h\343b\267U\224m\014=|\020\027GY\374\276\313\"i\t\244=\\\345\344\r\0077[@\270\205\221\333\244z\236\307\361u\212~\204\223\220\335P\344r\262\306U\270\033y\215\316Ly\341c\320H\310^H\025v\261\002T\003\\\231|AH\020c:3\t\204\005\317\013j\r\315\277\357r\204\223\334\325\266\312.\247\036Q8%bvd\250G\364\312HV\234[\206\220\256\177^V\332<\342\032H\\\247$\232\374\252\212\025\n\2044G0\344\373<\276N\335\013\220K\267\035\\\270h\274^\026\330\366\272\216F\222M!\244\226\227\262\270\342:(\311\267\220\223\034L\245,\267\347!\217\201\261\237N\323}-\223\216\25209\0244w\210G\nFs\nr\332\032\365\210\327\277\270\3161:\350\020\307\213\273X\231z\330\332\3314>\277gI\263\013\2178\024a%\343\030\363,\300\300f\004\255\215\215/B\227\017A]\032\245c\241\331Zt\324I:\371\214\332\361\243\247$\2557\"NL\024\3279f\332\343=Fl\022\315\tr\304\345a\263\177\342\252\365t\354\354h\032\320%.\244\222\212\345\353A\234Ify\331+`\360\2658z\302\\S\210\363q\\\370n\330\370\007\027Ww:\245BG\374\370@\217?\032\212_\317\304A\241\007\263\373\007\215\330\220\341Q8\333\211\342\262.\336_Mru\335\302\344\\\356\263\333\\\271\227\257\2255U^\254\217\307\214\305\211\231r#\327\047g\257\001\335\25295\262\240\302\360\247{\204\305\026,fL\316\206#\047S7S0\270\261\256N\342\373\017\312\271\263\252;\245\237G\017\213\247\317U\206<\311\304g\342\314\031\214\276\376S&Ln\307\313\276p\"""\251\277\352\256\376\036\302\230w\260`\354\366\267\3709m\360a\300\330\025Gc -\002\301aV\354\013\002\020j\022\007\212\\\272\t0\252\021\323\304\234\000E=)\371\315\220\240i\324\315\004 [(I,\0316\356K\271\332\340\372?\031\376e\352l\032\375\016\034\306zz\256/1\353\234\276?\303\374\364\247\326\364fs\267Y\227\243]\304\261\322\267q\355\251\027p \253X\251\270\020\347*\225>\271\267\2114\351\307\273\231\020G\307\022\205 @!V\313|xyA\255\212\320\027I\306\013\227@\210\251\365\246(5\024\3426\004\374\337\366v\364\266\343\031\230\022\302\3174\352`\334\261)S\247!\331\274\023Ba\226E\3336\355[ \264-\301Sf\014\312\021w!\0338\235\232S&\014\352@fh\301\243\234\013\226\255f\313\245Fj$\232S\021\014\271/\3452\331\321\007LM\3249\314fl\274\253\047N\356\246\0039\211g\025\220v2\233\312\313fFFK\221H\262\303\311\2230\256\315\n\242\320B\047\207S\322Z\031\230\213J\315\031\341K\235!AQ\243\325~\365\214\304\2121e\351\034\020-\340\177\342\356H\247\n\022\002y\237[@";
+    PyObject *data = __Pyx_DecompressString(cstring, 3910, 2);
     #define __Pyx_DecompressString_LZSS_UNUSED
     if (unlikely(!data)) __PYX_ERR(0, 1, __pyx_L1_error)
     const char* const bytes = __Pyx_PyBytes_AsString(data);
     #if !CYTHON_ASSUME_SAFE_MACROS
     if (likely(bytes)); else { Py_DECREF(data); __PYX_ERR(0, 1, __pyx_L1_error) }
     #endif
-    #elif (CYTHON_COMPRESS_STRINGS) == 1 /* compression: zlib (4167 bytes) */
-static const char cstring[] = "x\332\255X\315_\333f\266\216\203\241\244!\r\006\363\225\220D\206\004\332t\312\324@H&\2673\375\361\231\246\267\323\211!\220\244\355\375ydI\306Jl\311\326\007\330\371\315\242K/\265\324RK-\275\324\322K/\275\324\222?\241\177\302}\316\221\014\206\320N\347\3666E~\365\352}_\235\217\347<\347\034\t\242%|Y\027\364\302[E\262\376\266\364T\370\352\357JE7\032\007\252r,\350E\341+I\327,\365\320\326mS\0205Y\220U\203\026^\234V\265\336\003\3232TY\221\373\026\013\272\361\233\317\317\317\235\256\374\333\327\233\242\246\351\226 \232\246z\250\t\226.\030\212(\177\241k\345\206Pa!\217 \344s\355H,\253\262 \225u\233w+\365\336TE\227\225?\tJ\275\212\343p\372\242\264H\242,\026u\3032Dm\361O\302!N\357-\256\212\252\321\033\233%\261\252\340,A\254\253\346\351\n\010)\226\005Y\257\210\252\326?\247\035\332e\3218\377\352c\361H\241\227ER\211\206!6\314\357uK\021\254\022\014\276\331\260J\272&\340lY)\253\005\305\020-\005J\221\031 \251A\2134\341\305\366\213/V\237\254\262Q\014\205\334c\n\246]\220\312\260\207b\222o\n\266Z\266 \245\325\250*\346\222\360\274(4t[\320\024\350\ncU\261\256\177\203UR4\301T,\032\010\213lZ\321Ru-\217\355\252v\270\030{C\205\340\330\275#\226MeI\224\345<\326)\222^.\3233]3\227\304\202$\253\246X(+\212F\327CI5\243\221\254\351P\250(\332eK\310\347\rE\266%%\237\027d\233O\324t\355\013(xDF\314\347%US\255|\336T+\177.\212\246U-5LU2\227\252\215\272\315g\321\016\261\\\326%\230&\262\237 \213\226\270t\311\323\310[d\246\010G\346\322\372\336\346\363\347\333\345\262Z5U\363\331\236R\263\025MR\010\322Kg\350\316\347_4\352\370\333\202\315\363\337+ukW)\346\363\261] 7d$\313\235\r\016\025K\265\224\nM\310\264\007\377\025mM\242_<2{\273\324J\025\000\243\021\001\205\177u\331.\3633M\254D\277\364\372|\036\332\346\245\222\"\2753\355Jt\027\237BC\362j4\262\265\252*\275\303\t\333Zo\335\221Ef\2403j\266X\356\035\3333\371\351Hb\240\365M(u\272\001\nNE1\373D?\035\237\355\263\024\223tQ\315\274\244\033\272\r\270)\"\020\000\220\037)=\017\344\013v\261\010\020G\201\000u+\212f\331\025\321d\277\211fC\223T}\351t\277Y(\210\246R(\345\021""\210\022\356\312\242\364._\322\241\216$V-\3338?E\001\224\177\007\3751\253\323U\227U\205\256\r\330\327\214\006u\2766\n:\006u<\264e8$\272\232R|h\336\020e\3256\343;YR\312e\240\357\275\"\251\206Db\253\3579\032\2442$\314\303o\240\010I)@\216H\002z\027E\001\360\025\377\344\315\022\344\301Iz\245*\002\016D Xb\346EI\2675\213/\246d\350\010>YF\234[b\336R+\nb\307\022\201F\331\264d\374\203\223\371B\026\216HX>\026\215\242)\327\345\206RV\300sU\253\001\364\202\312\024\020\014\000\300l\241\030\206n\200\331D\315\204\320\030\340\242YEH`\345\371\200bY<4q1K\260rE\264b\322+\332\345r\261^l\034V\016\r\361H\265\032\207\206~l\225\362tf\251\244Z\370\337d\273\223\276<8\252G?\r\376\211n\032\252*\346{\212\250\262*\327\001z\033\204\301\034\250j\326\3122.O\360W\245\2101\243\313{E\255\253\215\267\357\336\251e]\323\217\316N(\253\025\325\"(\225\363=c\306\322UH\014H\217 \221+b=/+U\253D\003\236W*\224\000`\220C\340\244D\047\361\330\210AS\240}\361\3141\260Z\201WI\nJ\013\032\301\037\231\246\0028\033\205F\236\271\335\324\024\3332\200{\210e\230Z\025\306\2566\340\024\275X\244\210\251\307\277\r\335P\017qV=\376m@\342wU\275Z5tK\247\255y\253\004\020\303R2\033\245\037\303\004B5B\"4T\312\310h\022\026\037\302\022p)D;RdC\255V\313\n\374\002\364\220\nxg\314\252\314t\014;\276\344e\333`\320\306H\004\231.\365\221\251\t\331DR\330\324\213\3262]\024\rDo\032\022\ti\361\205\r\031\215x%E?D\251\232\226\216?C\321\016\255\022~m$\237c\325(\347{H\213\356\"EzcKAf\301\001l\312\263\304h\023\024@a0\222]\005\207+6\002\002Y\322VL\030@\227\340\346\243\372Q\2032&N\222\255R\275\361\036\332\233\377\3709\021~\367\367_F\256\014\n\256\341Mz5\177\310/\266\326[/\203\311\300h\247\302\344\275\313\247\037\372\031?\353\257\3739\377m\220\010\223\267\335\047\336c?\023&g\335uw\327\255y\to\314[\366\366\273\017\237\006\231 \033\254\207\311\217~6\232c\315\345\346\236\223p&\235\232;\340\256\270\242{\344\345<\311O\373?\006\311\340Y{\255\223\352\314w\366\272/r\341\360\047\315\267n\302M\205\327>\016\207G\232\333\316\204#:G\356\201\227\365\326\303\221Qg\010\267""\265p\344f\323p\306\234eg\317\275\352\316\273\271pt\322y\213\227\247\350I-\034M;\337{s\336\206\047\307\342\356\372F+\325\312\264V[F\220\242\307\033N\001o\031s\263,\267\301R\347<\321\303\336q\034\273\353\030\356\270\273\341Jx\260\342\025\374\253\376\234\277\2113\306[\353a\372\226\373\320[\367r\264r\3259\2062\026\331\300\317\236\360D-\222\010\323\027\304\234;=O\364\216`@\t\247m\264\244 \025,\264\023\260m\277\n\246\223q\262\316:\344\250\2211\334\373\3309\351Y\376\212/\372\265V\2425\326\312\302+\271\226\034\314\007,H\326y\306v\255{&\3341:\355\3029\327a\365\327N\316\221\240\347\023\350\367\232_\212\255?\047~\031\27228\003W@\375\223\244\340]\365\026\240\342\274\237\013\223\013\320v\010o1[\013\301\325 s\222\234\352N}\356g\303\344ps\260\271Ob\221[v\242\301\215f\256)\261\207j\377\247\233\363\207F\2766 -4\tGR|k\302\230\273\256\r\203\357\371\211_\231\234rl\270\361%\231\216,\261\005\345G&\235\022l6\001[\233Pl\327\267a\257=\200m\0238\036k\257\264\013\035>m\234\221p\325\315|p\223r\346\235\003HR\360\006\031\253\251?8\t\223\337\030m\036\307\322\277\212\020\224\212 2\356|\347%\275\347\020\263F08\204r\024 \262\277\000_\247\302\024A\362\047/\355\275\361\013\255D8z\007\3337\274\"p\375\2625\331\252\005\211\223\321X\365mw\n\020\202\326\227\373\353Zs\262i\003V{\260\320\271\033`\345\211C\270\370\230p\221p\047\021\312\303\376\240\177@8#\260\364X\"q\202\200\266\371\274\025\006\326c/\343\255\371)\377>D\033j\211-+X\016\016\332\331\366Vg\260s\320\335{\331}\371\272\373\372\207\356\017?\236F\366I\214\261B\353*06\020\254v\277\316us\257\272\257\336t\337\374\263\373\317b\267x\030&g\334[\210\370g\024\274\364\372{\260\343U\357a/\222\303\344\0356\321>a\226B\342\244\237-\020wi\350\225s\000\2421\010\372\210C(\343f\231\034\234A\322\330\235\240\000\365\022\227N\215bb\037\033\036\301\226S\376\200\377\210\275\300Q\366\r\200\266\207\351\364\031[\374\221\311\341Q\047A\206)\002y\220v\002B\027\231&\360\272\333\210\316g\335\371UP\0160!2\023\314x\010\356)\014\007\335}\030~\2059\364ek*\030\014rA\241\235lo\203I\347:""[\335\027\373\335\375\203\356\001l\377&\234\177\350?\000k\\m\335o)\301W\355Z8\377\251\237\360\307\374U\004\305&\301\007\344^k\017\300i;\235L\047\333Y\357\274\346\315?v\177\374\251\373\323\377\234\331c\205I\r\354\271\315\266\"\210\212D\207\031w\225\251?\305\234\313S\304\311i\222\272\356\232\220\271\1778\003g,R\254\302Ig$%\002|\243W\006\323\316\032\237}\014\210\000\226\343\375\267\004\204Y\367k\360\333\005o\247\220X\210\001\210tM\310\260~\351\024\261\352\234\263\031\023\314\031\263\317\373{\260\315|k\027\271a\234\371a\274\275\321\02698)\216\t\351\0057\361\301\r\261\205\304g\025\"\034\321\361\353a\024\212\224\007\022\344Pb\376\007\010\236i\030\374)\336a\006s\310\212\277\376\340\223\246\330<rr}\203i\367#,K3\213\214\201\211?\230\200\r\237:9\330o\354\312\3400g[\nu\262\346H3\333\\o\276t\246\342$r\310\260\263\374\307H\205\331\326V\360Q`\301\353\353gd\261\002\024\016_\347]{\316Ug\001ob\307\376?L\256\"\316\006\300c\007\240\214\373\014\376\344\265\3464\\Xp\257a\005n\356\302c\033n\221\323\366\234\277~\351\324\r>8C,t\334,`8\027s6Q\352\266\237:\271\361\311\031^\263\024t\217y\220\2368\303m-LO\235\346\367)\204B*\234\236\241\271\367@\360<R\n\325<[\310\025;\355\317:+\0351\234\373\262\373\345v;\027\316-\241\352\031\201\275\260\034\006\006\034oB\206!\246\364\005\360\023\352 bs\252r\310C\343\336N$tor\300]\003\352\3400\001\200I\316\321\372\214\227:\371\000\315w\331j\343\314\361\033\276x\351\024\210\003\033\372\360GL\267\312/Y\246j\351\334\221\364\214\212\232^\035u\376u)8*\341\246\021+\300\307\331A\360\335\331\302:\212\234l\217N\207`D\2035\031&\224\"\211\234\364\237x\223\263\\-\016\240t\\\201d/\334\214!A\356\302\275\2338j\312O\234\237\030\343r\205\3422\363\237\254\234\240x\241\032Q\001wn#Dv=\346\253\035DZ\r\211\370%\307Kz\232\215\264\307\036\303M\304\245Q\022\243bw\227\213\304\351Y\234\220\302\212\351\333\361\342y\357\025U\276\341\354\035\232{\312\3617\356\357 \211%\203\255\366P[\355\230\335\335\275pa\265\273\372\274\223\n\027\226[\017\203\357Pf\314>\360x\023\020V#\350P&\000 \243\200\275""\326\237\2467\021#\t\n\226\307<3r\343\222\262h\024Q\204\322\360\274\231o6\337#\300\347!\346\020\000\262\325J\266v\202\317P\345\210\341\255O\273\237\376\0255\342\255\005\357mk$ ~\302\213\323W\006o\273\177fk\\\2229\367\251\002\272\331\264\242\314\031\373q\212\n#*\030/\334\214\021\3531\233}F5\364\007\023Q\335c2\250(\350\250P\033\363\276\006\341\356!\363\244\203\335\300lg\332\253m\243\023\275)\315\024\335+\2769g\037Q\035\034\216N\304\325\376.3\372\026\250;\323\253\326k\344\307D8Aq\235\342\361\311(\245\227\337\250\360\316\322\301\331\273\250n&\212\200\205f\251\020\032\361P\036\317\272;\335\271\225\326J\253\024\210\027\255\365{\2154~\032\232\021\220\010\227\330ls\332\247\204N\254\236\204m\366\241\331v\234\021\330\033\337@\270\267\250A\342\211H\005\261o@)\222\003j\nAjP^=\035D)d/\322\367\334\315\351\253\047\270L\242\237pt\206\373!\n\252[\3762Bj\240\265\214\026C\n\306\202\247\355]\224\r\243\004\372]\244\217,@?Ge\t\347y\266\335#xc\t\035!,x\235#\222K\331\236li\264\207\244f\003\312/2\352F\211I\326@:\273TQ\234\273\371\267b\240#Y\364\014\177\232Z\031z\307#\326)}\233\370~\222\273\305\017\017\355\277\351K\276\267\240\313&W\224\227N&9\022\273W\000%j\225O\223+j\306\250m\242z\047\352\016\277m\025\250!\276\2056\217h\343!XZ\006\306\017P\016\347\250O^\216\251\267\177H\213w@=\331_[p\311\360\277\375#FB\362\001\\Am\344\273\376\216\235\372\235\177\001\252\305`\003`M\336\215\333\017\031E\316\001\231\261W8\347\342\312\347\267&g9\363\256\3435\006\323\034<\216n\220\023\262D6\212\266\275\307\263\357\202\353\355\345v\237\232\337@\373R$\304/\237\\\031\274\205~\202\000\211r.\213lwB\366C\372J;\257\270B\223\201\211\024\032\350U\377\030\r\004\352\321\263\0203#\260\322j\202{\321}F\326 \226\371c\223\303T\"\020m\200k\037\241\212x\300\2741B\025\002\341\025\263k\350\333\263Q\215:L\031\245\300)\235\272\270k\223\010\026\256r\266\221\325M\356\023\206\250\303C\225}\014\245\327\203\375v\346\344B\372\215\210\365\025a\2437\244\306\346F\232;\367,wo\264\360>W\227\314\010\243in\027rtW\347\306\004\2411\305\345\024""\310&J&d\360\034\274\264\t>\231\275\307M[\202ly\356\346d\366>\225\345@K\374\031$zz\r\236[gg\003O\301\020\332\207D;\325\236G\214\201\212;\367;\005\372\034\363\373WNS\037\360\027~\021\330\370\016\325\377\221\334l\233^\306\244\344\204\214\270\200Uu0\004\245Fjd\343\234\272\206\310Y\000\331e\243\007\nX/\327\022\373\226\3379\231F\355\204\232\031\007\336q\177\240\2064\234F!\345\375\005gL\337\0050\323\224k\357\303\311\257\350\324\323\301|\324M\362 \234\315x3\364\301\006\016\230\230\215?G\021#s\016A\1772\316f?\033Lq\3575\016N2\271P \002\233&\rq\241nn\022\021\222\372\335\313f\270\010\265c\346\310\320>\023\265\271H\006\370/\266\025\344K\261Ex3\224\247GY\242\212\313\006wY\376\203SV\246]\256\002\022\246\300\235@\255\0301#\247 \252\2039ia\202\261\214\016\341\204;\315\177t?\337l?\351,w8\021\244P\317\222\327\251\324\214rD\224\200O\007\374a*\306\351T\374\254\307\276\271^\252\316\320LT\356\26117\\\026f\215\313\252\363\350\230u\277e\340L\023e%Ax\263\367\270\202FI\037\n\017\270m1\271\230\276x\263\307\224\265\353\233\320}\223\0137a\201\233\205-n\332\205\373l\347\001d\022d\244(\227\204\302\242gC5\372\026\026}\020\374`bV\200\372\024G\324\030D88\340\352\346\374\315\335\3236\222^\220;aWf\270\312_\211\003\356\230\363\002|\362\232!\006\375d.^\022\221\326\033Pw\200}U\343O\"Xz\217\261!q\203NI\350\342\304\tW\246\023l. \205\006$|\201K`\230\315\244\366\212\254\300\237\031{6\312D9\360\021y-\036\234 \275e\273W\3404JnO\241vr\346\302\207W;\316O\027j\372\2318\313Q!csM|\371\344\224c\305\251|<\326\200\217j\000\033\213Q\301\305\320<\375x\025w\334\237\306\337^(\226G\242/\007\364\365\311\364\027\240\343\347\310\247\314\240\324Hrc?\021\361\361S`\356#\264)k\304V\364\356\367x\305\023\177\0055\375FK\t\326@Y\231\376o;C\321g\231\351\350sW\030\031\003\301\364\313\307W>\276N9>\37286\340\256\362\007\336\207\255o\203\022\n\352\211{\310y\263\335G\333\355\327\364\201\353M\367\315\017\377\013\250V\312\364";
-    PyObject *data = __Pyx_DecompressString(cstring, 4167, 1);
+    #elif (CYTHON_COMPRESS_STRINGS) == 1 /* compression: zlib (4293 bytes) */
+static const char cstring[] = "x\332\255XI{\333V\2265-J\226m9\026%j\262e\233\224l)q*J(\311C\271\323\225O\243\313\351T\312\324\344)\375\261@\000\024a\223\000\211A\"\375\365\"K.\261\304\022K,\271\304\222K.\271\304\222?\301?\241\317\275\000%JV\322\325\225J,\360\275\207\207\207;\234{\356\275H\tf\352\273ZJ\313\277\227E\363/K\317R\337\377M.kz\375@\221\217SZ!\365\275\250\251\246rhi\226\221\022T)%):m<\277\254\250\275\033\206\251+\222,\365mNi\372\357\336?\273v\262\363/?l\010\252\252\231)\3010\224C5ej)]\026\244o4\265TO\225Y\310#\010\371B=\022J\212\224\022K\232\305O\313\265\336RY\223\344?\245\344Z\005\307\341\364Eq\221DY,h\272\251\013\352\342\237R\2078\275\267\271\"(zol\024\205\212\214\263RBM1Nv@H\241\224\222\264\262\240\250\375k\352\241U\022\364\263\257>\026\216dzY(\225\240\353B\335\370Y3\345\224Y\204\3017\352fQSS8[\222KJ^\326\005S\206Rd\006H\252\323&5\365r\353\3457\253OW\331(\272L\3561R\206\225\027K\260\207l\220o\362\226R2!\245Y\257\310\306R\352E!U\327\254\224*CW\030\253\202}\375\017\230EYM\031\262I\203\324\"\233V0\025M\315\341qE=\\\214\274\241@p<\275-\224\014yI\220\244\034\366\311\242V*\321=M5\226\204\274()\206\220/\311\262J\327CQ1\302\221\244jP\250 X%3\225\313\351\262d\211r.\227\222,>Q\325\324o\240\340\021\0311\227\023\025U1s9C)\177[\020\014\263R\254\033\212h,U\3525\213\317\242\047\204RI\023a\232\320~)I0\205\245\013\356\206\336\"3\20582\226\326v7^\274\330*\225\224\212\241\030\317w\345\252%\253\242L\220^:Ew.\367\262^\303\337&l\236\373Y\256\231;r!\227\213\354\002\271!#Y\356tp(\233\212)\227iA\242g\360_\301RE\372\305-\243\367\224R\256\000`4\"\240\360\257&Y%\276\247\n\345\360\227^\237\313A\333\234X\224\305\017\206U\016g\321)4$\257\206#K\255(\342\007\234\260\245\366\366\035\231d\006:\243j\t\245\336\261=\223\237\214D\006Z\337\202\\\243\tPp\"\212\321\047\372\311\370\3649S6H\027\305\310\211\232\256Y\200\233,\000\001\000\371\221\334\363@.o\025\n\000q\030\010P\267,\253\246U\026\014\366\233`\324UQ\321\226N\2367\362y\301\220\363\305\034\002Q\304\254$\210\037rE\r\352\210B\305\264\364\263K\024@\271\017\320\037\253""\032]5I\221\351Z\207}\215pP\343k=\257aP\303MK\202C\302\253!F\207\346tAR,#\232I\242\\*\001}\037eQ\321E\022[\371\310\321 \226 a\016~\003E\210r\036r\204\022\320\273(\n\200\257\350\047g\024!\017N\322\312\025\001p \002\301\026#\047\210\232\245\232|1D]C\360I\022\342\334\024r\246R\226\021;\246\0004J\206)\341\1778\231/d\341\220\204\245cA/\030RM\252\313%\031<W1\353@/\250L\006\301\000\000\314\026\262\256k:\230MP\r\010\215\001.\252Y\200\004f\216\017(\224\204C\003\027\243\010+\227\0053\"\275\202U*\025j\205\372a\371P\027\216\024\263~\250k\307f1Gg\026\213\212\211\177\006\333\235\364\345\301Q-\374\251\363O8\251+\212\220\353)\242H\212T\003\350-\020\006s\240\242\232+\313\270<\305\037\302\334\254P\324\030\341\345\243\254\324\224\372\373\017\037d]\225K9\263H\224n|PJ\232\252\035\235\236YR\312\212I\340*\345z\346\215\344-\223`\320\007a#\225\205\032\376\345$\271b\026i\300\267\3442e\005X\351\020\340)\322a<\326#$\345\351\321h\345\030\000.\303\325$\026\345\n\225b\002\351\247\014\214\353\371z\216\t\337Pe\313\324\021\014\220L7\324\n<P\251\303SZ\241@aT\213~\353\232\256\034\342\254Z\364[\207\320\037*Z\245\242k\246F\217\262\256dR\211-\325\017lB\246\022\302\023J\312%\330D\304\346C\030\003~\206hG\262\244+\225JI\206\263\000)R\001\357\214\250\226\351\217\261\310\227\234d\351\214\344\010\236`\330\245>\2065 \233@\n\033Z\301\\\246\213\254\202\375\r]$!M\276\260!\303\021\357$J\200(\025\303\324\360\247\313\352\241Y\304\257\205\214t\254\350\245\\\017~\341,T\24476e\244\033\034\300\246<\315\226\026\341\003\274\006#Y\025\020\273l!J\220:-\331\200\0014\021\236>\252\035\325)\215\342$\311,\036k:0c\324\352\037a\004\343\357\277\306\202\237\376\366i\344\322`\312\321\335I\267\352\ry\205\346Zs\317\237\364\365V\"\210\337\273x\371\241\227\3662\336\232\227\365\336\373\261 ~\333y\352>\361\322A|\326Ysv\234\252\033s\307\334ew\277\363\360\231\237\3663\376Z\020\277\362\253\336\030k,7v\355\230=iW\235\001g\305\021\234#7\353\212^\322{\347\307\375\347\255\307\355D{\276\275\333y\231\r\206\277h\274wbN\"\270z-\030\036il\331\023\266`""\0379\007n\306]\013FF\355!L\253\301\310\315\206n\217\331\313\366\256s\331\231w\262\301\350\244\375\036/O\320\235j0\232\264\177v\347\334uW\212\304\335\361\364f\242\231n\2566u?A\267\327\355<\3362\346dXn\235\245\316\272\202\213g\307q\354\216\255;\343\316\272#\342\306\212\233\367.{s\336\006\316\030o\256\005\311[\316Cw\315\315\322\316U\373\030\312\230d\003/\323\345\205j(\021\226\317\2119wr\236\340\036\301\200\"N[o\212~\302_h\305`\333~\025\014;mg\3545\310Q%c8\367\361\344\244kz+\236\340U\233\261\346X3\003\257d\233\222?\357\263 \031\3739\333\265\346\032p\307\350\264\003\347\\\207\325_\333Y[\204\236O\241\337k~)\036\3755\326\205\303\326\235\002\324\330\205\207\363\315Xw\030gt\222\337z\325`\030\026\264o\300\2468`\245!4\352\220=\375k\354\323\320\245\301\031x\017\026\353\306S\356ew\001V\231\367\260m\001\006\032\202`Fs\301\277\354\247\273\361\251\316\324\327^&\210\0177\006\033\373\244\tyr;\034\334hd\033\";\265\372/M\316\036\032\302C\207\202P>\030I\360\324\200\375w\034\213\225\213\375\306\342\224m\301\363{dm2\336&\35452i\027a\346\t\270\307\200b;\236\005\023\357\002\237\033\200\376Xk\245\225o\363i\343\014\036\330\344\263I\302\236\267\017 I\336\035dx\047\376\340\"L~c\264q\034I\377*\004]\"D\325\270\375\223\033w_@\314*!\347\020\312QLI\336\002\340\221\010\022\204\342_\334\244\373\206\274\033\214\336\301\343\353n\001\241\260\327\234lV\375Xw4R}\313\231\002\352\240\365\305\376\272\332\230lX@\342.,tf\002t<\265\001\245O\327\010\0271g\022\321?\354\rz\007\004M\002K\217X\000\266+\277Z|\336\nc\361\211\233v\037{\t\357>D\033j\nM\323_\366\017Z\231\326f{\260}\320\331\335\353\354\275\356\274~\333y\373\356\204\014\272\021\306\362\315\313\300\330\200\277\332\371!\333\311\276\352\274z\323y\363\217\316?\n\235\302a\020\237qn\201$\236S\274\323\353\357\301\216\227\335\207\275\340\017\342w\330D\373\204Y\212\242n?\301 T\223\320+k\003Dc\020\364\021G]\332\3110\237\330\203\244\2613A1\355\306.\\\032\305\302>\036x\004[Ny\003\336#\366\002\007\346_\001\264],\047O\t\346\217,\016\217\33212L\001\310\203\264\023\020""\272\300\314\202\327\335Ft>\357\314\257\202\245\200\t\201\311c\306\005\037La8\350\354\303\360+L\273{\315)\177\320\317\372\371V\274\265\005\362\235kov^\356w\366\017:\007\260\375\233`\376\241\367\000Ds\271y\277)\373\337\267\252\301\374\227^\314\033\363V\021\024\033\004\037\344\203jk\000N\333n\247\333\231\366Z\3735?\374\256\363\356\227\316/\377}j\217\025\346A\020\356\026\333\212 *\020\203\246\235U\316\026\t\246i^\"\032O\222\3245\307\200\314\375\303\0318c\221b\025N:\3455\001\340\033\2754\230\264\037\363\331\307\200\010`9\336?% \314:?\200\022\317y;\201\\D\014@<m@\206\265\013\227\210\210\347\354\215\210`N\223\301\274\267\013\333\3147w\220N\306\231\037\306[\353-\201\203\223\342\230\220\236wb\237M\210-D>+\037\342\210\216_\013\302P\244\324\021#\207R\262x\200\340\231\206\301\237\341\035\206?\207D\372\3337\276\000I\037\331\331\276\301\264s\005\333\222\314\"c`\342\317\026`\303gv\026\366\033\27348\314\t\232B\235\2549\322\3104\326\032{\366T\224w\016\031v\246\367\004\3313\323\334\364\257\370&\274\276vJ\026+@\341\360u~j\327\276l/\340M\354\330\177\303\342*\342l\000<v\000\312\270\317\340\217_mL\303\205y\347*v`r\027\036\243<F\231~\316[\273p\351\006\037\234&\026:n\3441\234\2138\233(u\313Kto|q\212\327\014\005\335\023\036$\047Nq[\r\222S\047%\301\024B!\021L\317\320\332G x\236\223h\001\306\211\373\333\255\257\332+m!\230\373\256\363\335V+\033\314-\241P\032\201\275\260\035\006\006\034oB\206!\246\364\005\360\023J\047bs*\214\310C\343\356v(toq\300y\014\324\301a)\000&>G\373\323n\242\373\031\232\357\262\325\306\231\343\327=\341\302%\020\007\036\350\303\0371\335*\277d\231\n\2543G\322=\252\203z\245\327\331\327%\340\250\230\223D\254\000\037\247\007\301w\247\033k\250\2132=:\035\202\021u\326d\230P\212$\322\355?\361&g\271j\024@\311\250h\311\234\233\214!A\356\300\275\0338j\312\213\235]\030\343\n\207\3422\375\377\3319A\361Be\245\014\356\334B\210\354\270\314W\333\210\264*\022\361\036\307Kr\232\215\264\313\036\303$\344\3220\211Q}\274\303u\345\364,NH`\307\364\355h\363\274\373\212\212\345`\366\016\255=\343""\370\033\367\266\221\304\342\376fk\250\245\264\215\316\316n\260\260\332Y}\321N\004\013\313\315\207\376O(3f\037\270\374\020\020V%\350P&\000 \303\200\275\332\237\2467\020#1\n\226\047\2742r\343\202\262h\024Q\204j\362\254\231o6>\"\300\347!\346\020\000\262\331\2147\267\375\257P\345\010\301\255/;_\376\047\312\312[\013\356\373\346\210O\374\204\027\047/\r\336v\276ek\\\2209\367\251\002\272\3310\303\314\031\371q\212\n#*\030\317M\306\210\365\230\315\276\242\262\373\263\205\260\3561\030T\024tT\250\215\271?\200pw\221y\222\376\216o\264\322\255\325\226\336\016\337\224d\212\356\325\353\234\263\217\250t\016F\047\242\006a\207\031}\023\324\235\356\025\370U\362c,\230\240\270N\360\270;J\351\345w*\274\323tp\372.*\265\211\"`\241Y*\204F\3345*\256\267;s+\315\225f\321GY5a\277vv:\367\310\267\353\276@w\327>\r\207\274;\336@d\221\366\333h\0176h\017\225\320\213\255I\244\334\341\204}\033\252\207e\037\n\326jgz\245\311\312Q\t\226\r3\274\345\374\030\265\023\324\030\220\017\271\355\362\367Z\311\326\253\366Z\260\370\250\371\256\025;\357\261\263\216\"T\2104\236\3460\255v1\270\026\301\233\332\247M\256\322\252l\372\275\326\024\3409\237i\336\366\271\035\213\243\357x\2040\331G\275\200z\231\342\351\035\246o\303\311\024H@\247\274}2\010S\324nh\3173\223\233\215\03281M>\2432\214~\202\321\031n\321(hoy\313\010\331\201\3462\272\036\321\037\363\237\265v`#Hz\235\243\231\313`J\375D\024IX\230j\236:\"p\221\021;J,\364\030\204\265C\325\310\231\311\377\371\nt3\213\256\356MS\347D\357x\304\362&oS\256\230\344\346\364\363C\373\047}\211\373\026\254\271\301\325\350\205\213q\216\342\316%\300\220:\363\223\304\214z3l\271\250V\n\233\321\037\233y\352\277o\0016D9\017\301\360\022\342\343\000\245t\226\332\362\345\210\266\373\207\264y\033~\315\374\326\206\013\206\377\345\035\201\334\220x\037\200\030\tf\037\372?\020P\257\364?\200y\201\200\035\304\357F\255\213\204\002\351\200\314\330+\272\263Q\325\364{\213\275\206t\007\266&\212\234k\"\220\2468\231\213d\243\360\261\217\270\367\223\177\275\265\334\352S\363\257\320\276\030\n\361\351\213K\203""\267\320\213\020\330P\nf\220)\273\334\320\306\220H^qu\047\001\023\004\354U\3578\204\365ih\030!\020i7\205}\301yN\326\240\360\373c\213\303T^\020\345\200\247\037\241\002y\300\2343B\325\005\341\025\253\217\3551bo\"\240a\312Fy.\007\250\003\274:\211@\340\ni\013\025\201\301=\306\020u\207\210\270c(\275\346\357\267\322\335s\251;$\345W\204\215\336\220\232\242\033I\376P\220\341\316\2176\336\347\312\224\332\003\312y\324jdiV\343\246\006\2411\305\245\030H\"LDd\360,\274\264\201\0349{\217\033\276\030\331\362\314\244;{\237Jz\240%\372\352\022\336\275\n\317\255\261\263\201\047\177\010\255G\254\225h\315#\306@\343\355\373\355<}\375\371\347wNS\017\361g~\021\230\374\016\365\016\241\334l\233^\266\245\304\206l\272\200]50\004\245Uj\202\243|\374\030\221\263\200f-\023\336\220QTg\233B\337\366;\335i\324]\250\267q\340\035\347-5\263\3014\2120\367\3178c\372.\200\231\244<}\037N~E\247\236\014\346\303N\224\007\301l\332\235!\"\205\003&f\243\257_Tep\376Ao3\316f?\035Lq\3376\016N2\230\205\211\300\246IC\\\250\023\234D\204$\376\351m3\\\300Z\021s\244\3519\003u\275@\006\370\017\266\025\344K\260E\370a(O\2672D\025\027\r\356\262\374\007 -\216Q~\312\221A\302\024\270\023\2503Cf\344~\206jhN6X`,\243\273\350r\227\372\367\316\327\033\255\247\355\3456\223|\002\2650y\235\312\324\220\377\303\344}2\340\357`\021N\247\242{=\366\315\366\322|\232V\302R\221\215\271\356\2600\217\271$;\213\216YN\233U\322&\357\306Ax\263\367\270\372F;\020\244\036p\313cp!~~\262\313\224\265\343\031\320}\203\213\276\324\0027\032\233\334\360\247\356\263\235\007\220I\220\221\302\\\022\244\026]\013\252\321\247\267\360\373\343g\013\263)\250OqDME\210\203\003\256\214\316N\356\236\264\240\364\202l\227]\231\346\016a%\n\270c\316\013\360\311k\206\030\364\223\270\360\211\205Z\257C\335\001\366U5\374\356\027L\337cl\210\334\334S\022:\277\320\345\252v\202\315\005\244\320\200\204\317s\371\014\263\031\324\232\221\025\270\014\351\331(\035\346\300G\344\265h\320Ez\313t.\301i\224\334\236A\355\370\314\271\357\274V\224\237\316\365\0033Q\226\233\207\334\026\327\323\027/N""\331f\224\312\307#\r\370(\372\200\271\030\026k\014\315\223\017_Q\267\376e\364\335\206by$\374\352@_\256\014o\001:~\215|\312\014JM(\177\024\230\010\371\370\0310w\005-\316cb+z\367G\274\342\251\267\202~`\275)\373\217AY\351\376\357BC\341\047\235\351\360SY\020\032\003\301\364\351\332\245k\327)\307\207\037\326\006\234U\376\236\374\260\371\243_D1>q\0179o\266\363h\253\365\232>\216\275\351\274y\373\277!%\006Z";
+    PyObject *data = __Pyx_DecompressString(cstring, 4293, 1);
     #define __Pyx_DecompressString_LZSS_UNUSED
     if (unlikely(!data)) __PYX_ERR(0, 1, __pyx_L1_error)
     const char* const bytes = __Pyx_PyBytes_AsString(data);
     #if !CYTHON_ASSUME_SAFE_MACROS
     if (likely(bytes)); else { Py_DECREF(data); __PYX_ERR(0, 1, __pyx_L1_error) }
     #endif
-    #elif (CYTHON_COMPRESS_STRINGS) > 0 && (CYTHON_COMPRESS_STRINGS) <= 90 /* compression: lzss (5729 bytes) */
-static const char cstring[] = "\377 at 0x o\377bject>.:\377 <Memory\377View of \377<contigu\377ous and gdir%\001\007\rin\021\005\177strided\"\010o or \004\031><(\t\376A\006>?Canno\377t assign\377 to read\177-only m\240\002\375v\242\000Invali\177d cloudd\001\373ex\013\005mode,\317 exp\330\000\217\000\047c\375\047\207\001\047fortr?an\047, g[\0008\005\357pairD\005sha\373pe\261\000 axis\371 Z\005\326\000al do\357main\010\tngu\367larm\013wave\374\364\001\220\003arrays\177Note th\356 \177Cython Y\000\377delibera\363te\322\000\267!cter\376!\001n PEP-4\33384\361\"re\233As \337subcl\215 es~\230Abuilti\227 \377ypes. If\177 you ne\373 \362\252 p\265 %\tthen\357 set\200\000e \047\376\326\"ation_t\277yping\047\324Di\374\266\000\350 False.\357add_\200@eco\363ll\235`+\000s.ab\377cdisable{en\002\001gcis\004\003\377dno defa\377ult __re\377duce__ d\375u\364\000o non-\366\231`vi\302 __ci\377nit__sim\377/fastphy\377sics.pyx\371uQ\002\353Aalloc\372\230  \273\" data\341.\013\020\250C\231\204\001\366cs.A\377SCIIElli\377psisGSeq_uence\317\204\001.\324\204\007\337__Pyx\001\000Di\377ct_NextR\017ef__\221$\265\000\241\000\347!\373__\001\005getit\313em\r\001d0\001\027\000fu3nc\035\001\030\000st\302@)\001\207imp\336`3\001\245a\003\002owdulM\002nam\002\003\363ewT\001\353\000_che\017cksuT\000\n\001?\004\025\001\370\224@\273 \037\001unpicmk?\000En \005vt\375!\036\230\001qualO\005\353%\364&1c\344b\277\001\207Dex\314\001\203`\301_\203\005\217`\262\006\003\006.\007te\375s\244@_is_co\267rou\354`ea\377@a\371l\245`\230E_buff\367era\203\205\003_mom\177entumas\363\204\002\377asyncio.\3767\006sbbaseb\377h_forces\377black_ho~\237 captur\005\013\246\323\206\001_k\375\000&\000o\247 b\367odi2\000ody_\272_\000s\014\000y_x\001\002ykbo\006\000xO\000ud\251@\355b\001\002scN\004_ra\357dius\\\004dce\373ll\373`zecir\355c\274\206\001iz\211\205\002cli\377ne_in_tr\017aceb\230\000\324\207\002g\002\202\205\001\373id\210\205\002ide_s\375h\215\000edcomp\371a\300`\275\207\001scos_\277acount\000\002s\377crossedd\377delta_ti\357medi\247`nce?dstdtd\341A\000""\002\374\336!\377\211\003dwarfs\377dxdyelem\377emptyenc\177odeende\376@\376\251\207\002errorex\377pansione\373xp\002\000ntfir|\253@<\002flags\002\000\377shformat\376\356\210\004fullfxf\377ygmgravi\377tygrowth~\232 tehhit\000\000\261s\206B\330!\217Bvx\001\003y|\235B\007\003yiia_\301\005\377ididximp\337ulsei\240\000xi\257nt32\002\0008\006\000p\372\256\205\001s\000\002izeix\377iyjkkilo\367nov8\007limiMt\347\206\001l_\305%\227\004m\337A\376\273\000chedmax?_depth\005\001\023\002\373em\375\212\001merge\177_chance\007\002\373r_\255Cbatch\276\013\004wallm\323@s\364\203\000\223\213\001n\206\206\001ndim\177nearby_\327\212\002\377sneutron\377_starsnp\377numpyobj\327off\256\205\001x\001\004yoWrig\237`x\001\004y\374@\377kpopprot}o7\001_thre\303!!d\220\"\210\004\277\204\002\201\204\001i\204\204\003\375 \277elreac*\000g\374\222`\320@emoved?ripple\225@\273`\016\277\001set\317\211\004\223\214\002\362b\367b\317_dur\276\212\002\203\204\004si\373m.\302\211\010sin_a\276\355\001soft2\001\001e\177ningsrc\334\001\301t\000\002\277\205\002\004\003%\002\301\210\001st\337epsto\001\000re\377ngthstru\377ctswirl_\360\342e\010\003\315\205\003\004\005tethGeta\305#\251\215\001\223\215\003u\207a\373un\241!updat\377eusedval\377uesveloc\177ityvxvy\256\215\001~a\000dthxyz\373\000\377sO\200\001\330LM\360\377\014\000\005 \230r\240\026\377\240q\250\006\250f\260A\377\260T\270\026\270r\300\021\367\330\004\037\001\023*\250!\250\3771\250A\250Q\250j\270\377\001\330\004\033\2308\2407\377\250!\330\004\034\230A\230\377R\230q\240\001\240\022\240\3772\240U\320*:\270!\377\2701\270A\330\004\007\200\377r\210\022\2102\210S\220\377\001\220\026\220q\230\003\230\3773\230a\230v\240Q\240\377c\250\024\250[\270\004\270\377G\3006\310\021\310#\310\377S\320PQ\330\010\016\210\377j\230\001\230\021\330\t\n\377\330\010\014\210E\220\025\220\377a\220v\230V\2401\240\277A\330\014\020\220\006\014\000q\377\330\014\017\210r\220\022\220\3772\220S\230\002\230#\230\277Q\330\020\026\220jz\000\021\376\026\001q\330\020\024\220N\240\337\"\240B""\240d\250\004R\250\377r\260\021\260!\2604\260wr\270\021\033\001B\220bc\000\327\022\2301\263\002r\261\002Q\240\353a\2409\000\023T\000R\220r\277\230\023\230B\230c\314\0003\377\240b\250\002\250\"\250C\376A\000\023\260A\330\024\032\230\357*\240A\240q\000\023\2204\353\220w\312\000t\200!\2501\340E\020\r\001q\214\003\341\000\230\014\"G\006\367a\240v\276 c\260\023\260\377B\260c\270\021\270&\300\371\001\360 \267\ts\220!\2201\317\220A\220R\256 \212 \230$\376\207\000\026\240t\2503\250a\377\250q\260\001\260\022\2601~\252@Q\260d\270#\270\204\002w1\220G\323\"x\240s\214@\327\020\030\230\232@\013\363 X\220\337Q\220c\230\022\244@2\240\371Xp\0028\000\200\001\360\006\000\363\005\031\210@\374\000\340\004 \240\367\002\240&\340\000#\250Q\330\353\004&\353\000\006c\000s\260&\377\270\002\270!\340\004\027\320\377\027+\2501\330\004\010\210\247\005\210U\223\001\223AF\003\003\r\357\210Q\210c\235Bq\330\010 \000\n\000\027(\tG\013\346Cr\253\000\237`\327\330\014\021\366Bs\334@R\230\335u\356 S\250\001\000\022\330\014\267\027\220u\374`T\240\373@\023z\264 D\372\000\014\026\220h\273@\375\025\320@s\250#\250R\250\337u\260A\260S\352`C\270\377r\300\022\3003\300b\310vI\002\023\220\206a\002\230!l\001\376\000\n\021\220#\220V\2303\317\230b\240\005\247\204\002\330`\021\220\370\000\022\004#\360 \r\020\210w\220\313a\220\317\001W\274c\253\204\002r\220\177\023\220L\240\004\240I\244\000\335q\306\204\001g\230R\234\205\002d\250\335&\351@\021\330\021\217\204\001\\\240\377\024\240Y\250b\260\001\330\377\020\035\230W\240B\240f\377\250A\250T\260\026\260q\357\270\001\340\020\364\004E\230\027\347\240\001\240\363\000\232S\t\210\026\253\210u\324`S\234`\010\001\t\004_\013\2108\2201\225`\n\224a\377\001\230\026\230q\240\010\250\307\005\250V\344a\251a\236\207\005\001\340_\004\007\200u\210\374A3\324b\3777\240!\2406\250\021\250\375$\230\000\006\260a\260t\270\3772\270V\3001\300D\310\377\005\310V\320ST\320T\177X\320XZ\320Z[\321\206\006\335\340\335db\260\002\341`\003\270\3774\320?Q\320QW\320\377WY\320Y`\320`f\377\320fg\330\004\031\230""\032O\2401\240G\350\207\001\250\204\001\037\204@\277\002\240*\250A\250\305\206\002\330\253\004\035\236\"U\330@Q\217\205\001\340\376\242\207\tq\330\014\024\220A\220\377Q\220a\330\014\022\220!{\2205\314\207\001\230!\2301\230\207\002\267\220\005\220\374\000\230\025\235\206\001\240\271\001\000\020\342\207\001\005\220U.\0005\377\240\001\240\027\250\003\2505\372\201B\020\330aH\230A\230S3\240\001\211@\245\207\0061\220\000\022\005\"\357\010\020\220\001\357\210\001f\220B\276\252\001\025\220Q\220f\362\207\002\021\377\330\020\033\2301\230G\320\257#4\260A\332\210\001a\205\207\002\031\377\240!\330\020\027\220q\230\327\005\230U\366 3\277\211\002T\260\377\027\270\005\270Q\270b\300\377\004\300E\310\021\310\"\310\377D\320PU\320UV\320\375V\371 Y\330#*\250%\373\250q\353 $\260e\270<\377\300q\330#(\250\001\250\177\022\2504\250u\260C\273a\277\270\026\270q\300\003\262@F\377\310!\3101\310A\310X\3768\002[\320[\\\320\\]H\206\047\265\212\001\330\211\002E\272\"\300\212\001a\213\211\001\027!\2304\366\212\002\021\357\211\002\016\002\220\212\001\377\024\026\220a\220x\230s\374\261\000\000\010\024\031\230\021\230\047\354\250\206\001\242@\330\004\235\210\005a\200\001\177\360\020\000\005\024\2206\226B\377w\240b\250\001\330\004\023\374\003\t\261\210\001\034\230?\250!\330\356\337L\021\220\026\375\206\002Q\230a\362k\000\"\245\213\001\000\020\017\210s\220\317\"\220C\220\333\207\003\320\212\007#\250\377S\260\002\260#\260R\260\357r\270\023\270\234\207\001\023\300B\357\300a\330\020\353\206\004!\2203\014\251\213\001\215\210\001\021\220\002\010\267\207\001\327\211\001\237\207\001\344\303b[\001A2\002\202\213\003\001\330\014}\025\234\214\002%\230r\240\030\356 }:a\000s\270\"\270A\000\026\377\330\014\016\210a\210v\220\375Q\000\006\330\014\030\230\007\230\225r\354bc\262@1\000\016\300!:\377\220Q\200\001\360\022\000\005\275\010\351\215\0021\330\010\t\312!\014\377\2101\210A\210T\220\027\336\375\204\002$\230g\240\340\214\001t\250\3777\260!\2601\260D\270\177\007\270t\3001\300A\323\212\007\2773\220a\330\010\0131\002SO""\220\002\220&x\000\320\216\001\021\000\022\374\000\047P\0014\210q\220\003\220\1772\220V\2307\240$\345\215\002\377\004\t\210\030\220\025\220b\337\230\t\240\021\330\n\000\036\220\337u\230B\230f\262\216\002\"\250\275A\000\020\330\004\r\210\224\001!\256\202\210\001w\210b\240\000\"\272\212\004#\377\230W\240E\250\021\340\r\375\016\266\206\0071\330\020\023\2207\346\365\206\002\024\025\221\217\001\262\204\003q\330\024\375\027\327\216\006\027\250\001\250\021\330\373\030\031\020\001z\240\021\240#\373\240S\206\221\002D\270\004\270F\377\300)\3103\310a\330\"\3770\3200E\300Q\330\"\037.\250j\270\014\255 ,\000\336 \317\006\000\005\017\201\000\216\220\001s\230\177&\240\002\240!\330\004\224\220\001<\342\220\001\257A\023\240F\250\303\002\r\005\377\003\2306\240\022\2401\330\177\004 \240\001\330\004\",\001w!\240\021\254\210\r\021\220\036\304\221\002\235\023\337\212\002B\250a\207\215\001\002\016\020\237\220\001\220\025\220\365h\346\210\0014\322\333\221\0022\252\221\001\263\221\007q\200\211\0032\220\351R\277\221\006\320\221\006q\320\204\003&\230\001\217\230\024\230Q\234a\255\211\003E\001\007;\230q\370\221\007x\230t\266\000\310\211\004\217\006\230a\230\257\221\001\344`\253\204\001uW\220A\340F\t\017\341\214\002q\272\205\004\345\024\373\217\0041\316\216\001\002\010\022\220#\377\220R\220u\230C\230r\241\240\202@\247\212\001\007\007\301\223\001X\223\206\002!\344\013\013\014\033\025\265\205\001\240\223\001e\2301\277\230E\240\024\240R\315\222\001\024\377\220F\230%\230q\240\005\373\240T\274\205\002\024\030\230\003\230\0072\230S\255B\n\000\306\211\003\277\214\003\200\225\001\364\205\207\001\220`\034?\000\021\240!\330\273\030\033&\004#\240W\366\224\001\330\353\034\035\020\001:\275\224\002\023\250F\377\260&\270\004\270D\300\006\377\300i\310s\320RS\330\377&4\3204I\310\021\330\377&2\260*\270L\310\001\237\330\034%\240Q1\001\363`q\\\346a\305\213\001\330\024\025\253\206\003\t\313\221\twC\210q\214\213\001\013\2107\344\221\002s\014\r\371\224\007\216\221\006\020\220\003\227\223\001\370\377\224\001\311\217""\001\341#\017\210z\230\021\377\230#\230S\240\006\240f\377\250D\260\004\260F\270)\377\3003\300a\330\032(\320\377(=\270Q\330\032&\240\357j\260\014\270\234\210\001\200\001\360?\024\000\005\033\230/\312\207\002\247\215\020\235U\213\221\001\017\210t\264\215\003\202\211\004\027\233\230\002\300\215\001\230A\226\222\001\002\010\022\373\220\"\315\217\002\002\230)\2402C\240Q\357\215\001\004\n\362\220\003\315\224\0014\320\225\002\377A\230T\240\022\240?\260\377#\260S\270\001\270\024\270\377R\270s\300!\3004\300\211r\260 \303\220\001\024\236\212\002\365\225\005\257\216\002vv\204\225\001\330\020\307\211\003#\230R\340\212\002gD\250\002\346\224\001\250\226\003q\330\322@\327\001\330\025\324\206\001\021\007\002\340\020\016\333\213\001\014\021\220\312\222\025\205\213\007b\007\264\225\001\336\226\217\001\200\001\360\034\235\225\001\014\240\377A\340\004\034\230F\320\"\1773\2603\260h\270a\352\213\r\350\375\200%\223\227\003\356e#\223\204\002\014\017\210\361u\362\216\002\315\216\001\343\212\001\004\230A\230\237U\240\"\240E\244\213\004\303\220\002H\177\230B\230j\250\003\250\270\213\001\265q\235\224\005a\000\006\330\014\237\215\001\022>\330\220\001\027\220x\230r\200\225\001\000\006\204\306\213\003\237\231\001!\321\213\005\006\004r\006\356\217\001a>\327!Q\330\020\031\230\214\231\001\214\206\001\377\032\2502\250S\260\003\260\3772\260Q\260c\270\022\270\337:\300R\300q\216\220\001:\240\377R\240t\2501\250F\260\345\"\223\220\001\032\370\231\001\240\231\0025\250\002\377\250.\270\001\330\020\030\230[\013\240\347\227\001R\250\306\231\0026P\001\367\330\024\034\264`\020\027\220y\257\240\002\240\047\300\214\002\020\225\222\0016\313\230\024\261\233\001\330\000\ne\037\027\320?\027\047\240r\250\030\202\231\001\336\212\001}5\226\204\001\330\024\033\2301\243\221\003qvB\020c\t\213\216\010\032\2501\323\232\002\353\021\330\000\022\004\205\206\002\320\000\024s\220A\247\235\001\324\215\006\017\210q\261\231\003\334\340\233\001\230\233\003J\260b\215\235\001\032\230\375\"\262\207\002*\250B\250d\260\177#\260V\2702\270Q""\244\235\001\2452\274\234\004\004\312\207\001\310\234\003\004)\001F\303\240!\216\213\001\013\010\026\010\003\020K\250\377v\260R\260q\330\004%\313\240R\302\233\002k\246\236\t\354\230\001|\260\3773\260f\270B\270a\330\373\004\036\267\230\004d\250#\250VD\312A\261\225\005Q\317\234\002\000\022!\006\034\210\216\002\327A\240R\351 \023\354C\340\004\360\347\231\001\223\235\001\266 \377\225\003z\250\023\250\277L\270\013\3002\300\334\010H\372\373\000h\177\003\360\016\000\005\032\373\230\026\225\204\002\004\023\2201\340\357\t\n\340\010\275 \220\001\220\377\024\220W\230A\230Q\230\375d\221`\021\250!\2504\250\247w\260a\313\230\001\357\236\007s\204\210\003q;\220\001\303\206\002f\230G\204\237\001\342\207\001\360=\003\273\232\001\000\022\013\034\010\020\220\005\376\320\207\002\010\013\2105\220\002\220_%\220r\230\021\263\227\001E\253\204\002\377\010\013\2106\220\022\2201\326\304\227\002\330\010\362\237\001b\201\222\002\021\360\277\006\000\t\026\220Q\237\221\003E\357\220\026\220s\243\227\002\006\240c\357\250\021\250%\276\000f\270A\357\270U\300!\204\215\n\022\220!\322\215\230\003W\317\213\001\003\005A\216\233\001\024\220*\266\236\0011\303\206\0011\252\230\001$\346\223\002\215\207\002+\020\024\324\227\002Q\355\226\001x\327\241\001\236\206\001\342\333\232\001\021\227\224\001\307\213\003\227\214\001Q\230f\177\240C\240q\330\034\037\260\232\002\363\001\250\311 \000\n\340\034$\240\243B\240\361\237\001\200\241\004%\003\t\267@A\274\222b\315`\270\006\270b\202\240\001\300\367#\300R\207\212\001\310$\310b\370\213\242\001P\002\005\"\030\032\230!\230\3759d\002q\330\024\035\230Q\340\342\221\001\264\001\227\"\252\215\005\231\214\001\001\330\034\177&\240a\240x\250q\226\215\002\374\305\234\001\315\215\0046\240\021\240&\250\367\003\2501\023\003e\250:\260\367Q\260a$\010\035\340\030 \357\240\001\240\030\257\222\001\035\230Z\377\240q\250\001\330\030\"\240\377!\2409\250A\330\030\036+\230c\225\232\001\330\355\000A\250\216\001\000\006\347\330\034#\310\233\003\004\002\330\034!\373\240\031\304\244\001\360\006\000""\025\034x\210\244\004\246\217\001\277\213\002\024\031\230\023\223\204\001\371\330\000\006\264\216\001\230\001\230\023\230-C\310\230\001\2406\201\226\002\030\336\001\002\000~\211\233\001\026\240r\250\021\330\000$\273\024\031\367\233\002u\240B\323\243\002!\276\211\224\001s\230$\230a\345\217\001;\204\304a\234\001\021\341\217\002_\002\251 \200\220\0011\243\230F\207\220\003\000\006\013\004\036\312\245\002V\274\215\212\006\226\001\230e\2402\264\206\002\025s\250a\223\211\004\227\244\002\330\024\025\270\245\001\337t\2201\330\020\307\204\002\014\210\3731\340\345\233\002O\320+C\300\3578\3102\310\204\213\002\021\230&\351\240\234a\372\223\001\020\237\213\002\220q\330\006\000\006\020\025\223\244\003\206\234\002\213\234\002\273\213\004\355\232\001)v\212\246\001\362\230\003!\223\246\001c\374\212\003\322!\323B\230\210\002\342A!\217l\034\230\371J\371\245\002\301@b\240\004\240A\356\312\204\001r\240\023\317\226\001\330 %\242\262\230\002s\310\225\002\000\n\027\000S\264\244\002R\277\250s\260\"\260C\331\246\002 \177&\240d\250\"\250D\266\241\002} \367\204\001b\250\003\2502\331\241\001\376\315\214\003\330 \047\240u\250B\317\250c\260\022\212\247\004\000\016\034 P\374\000\304\205\001\225\227\001\213cV\331\220\002\024\000\ny\036\230\247\006]\001Q\340\024\027\213\207\002J\342\226\0013\352\205\004w\223\213\002\253`X\210\224\002\377\030\036\230d\240\"\240D\034\360\227\003\337\211\001b\240\003\247B\376\251\001\332\242\001\247\030\037\230\230a\350\232\0014\262\250\001\330&\001\r\340\030\226\224\001\326\244\001q\306\204\001\337\244\001T\312\001\313\241\001!\201\207\001s\333\231\001\330\203 \352\342\247\002\330\235$!\340\215\0035\230\001\376\000\006\340\004\013\2101\320\000w\026\220a\204\253\001:\270\021\363\241\001V\353\251\013u\230\232\214\003\014\306\226\013\031\337\214\004\272\305\220\001u\217\225\002\014\021\220\002\020\027\217\220t\2301\335\226\002\311\230\001\270\234\004\017?\210y\230\002\230\047\205\231\002\341\240\001)\330\263\244\007\335\245\004(\365\241\004\024\313\223\001\277\237\003""\376\240\254\001s\250&\260\002\260+\243\270Q\332\242\003\305\233\001\347\236\002\025\212\212\003:\377\220S\230\007\230t\2406\374\324\210\001\221\247\001z\240\022\2408\250\3773\250f\260B\260e\270_6\300\021\300!\320\242\t\006\351\252\003\353\030\230\352\244\002\330\207#\036\230a\377\360\n\000\n\013\330\010\017\336\243\245\004\003\2304\230\335\252\001*\260\377J\270h\300a\330\025\037\377\230z\250\034\3205E\300=X\335\244\001Y\320YZ";
-    PyObject *data = __Pyx_DecompressString_LZSS(cstring, 5729, 8167);
+    #elif (CYTHON_COMPRESS_STRINGS) > 0 && (CYTHON_COMPRESS_STRINGS) <= 90 /* compression: lzss (5886 bytes) */
+static const char cstring[] = "\377 at 0x o\377bject>.:\377 <Memory\377View of \377<contigu\377ous and gdir%\001\007\rin\021\005\177strided\"\010o or \004\031><(\t\376A\006>?Canno\377t assign\377 to read\177-only m\240\002\375v\242\000Invali\177d cloudd\001\373ex\013\005mode,\317 exp\330\000\217\000\047c\375\047\207\001\047fortr?an\047, g[\0008\005\357pairD\005sha\373pe\261\000 axis\371 Z\005\326\000al do\357main\010\tngu\367larm\013wave\374\364\001\220\003arrays\177Note th\356 \177Cython Y\000\377delibera\363te\322\000\267!cter\376!\001n PEP-4\33384\361\"re\233As \337subcl\215 es~\230Abuilti\227 \377ypes. If\177 you ne\373 \362\252 p\265 %\tthen\357 set\200\000e \047\376\326\"ation_t\277yping\047\324Di\374\266\000\350 False.\357add_\200@eco\363ll\235`+\000s.ab\377cdisable{en\002\001gcis\004\003\377dno defa\377ult __re\377duce__ d\375u\364\000o non-\366\231`vi\302 __ci\377nit__sim\377/fastphy\377sics.pyx\371uQ\002\353Aalloc\372\230  \273\" data\341.\013\020\250C\231\204\001\366cs.A\377SCIIElli\377psisGSeq_uence\317\204\001.\324\204\007\337__Pyx\001\000Di\377ct_NextR\017ef__\221$\265\000\241\000\347!\373__\001\005getit\313em\r\001d0\001\027\000fu3nc\035\001\030\000st\302@)\001\207imp\336`3\001\245a\003\002owdulM\002nam\002\003\363ewT\001\353\000_che\017cksuT\000\n\001?\004\025\001\370\224@\273 \037\001unpicmk?\000En \005vt\375!\036\230\001qualO\005\353%\364&1c\344b\277\001\207Dex\314\001\203`\301_\203\005\217`\262\006\003\006.\007te\375s\244@_is_co\267rou\354`ea\377@a\371l\245`\230E_buff\367era\203\205\003_mom\177entumas\363\204\002\377asyncio.\3767\006sbbaseb\377h_forces\377black_ho~\237 captur\005\013\246\323\206\001_k\375\000&\000o\247 b\367odi2\000ody_\272_\000s\014\000y_x\001\002ykbo\006\000xO\000ud\251@\355b\001\002scN\004_ra\357dius\\\004dce\373ll\373`zecir\355c\274\206\001iz\211\205\002cli\377ne_in_tr\017aceb\230\000\324\207\002g\002\202\205\001\373id\210\205\002ide_s\375h\215\000edcomp\371a\300`\275\207\001scos_\277acount\000\002s\377crossedd\377delta_ti\357medi\247`nce?dstdtd\341A\000""\002\374\336!\377\211\003dwarfs\377dxdyelem\377emptyenc\177odeende\376@\376\251\207\002errorex\377pansione\373xp\002\000ntfir|\253@<\002flags\002\000\377shformat\376\356\210\004fullfxf\377ygmgravi\377tygrowth~\232 tehhit\000\000\261s\206B\330!\217Bvx\001\003y|\235B\007\003yiia_\301\005\377ididximp\337ulsei\240\000xi\257nt32\002\0008\006\000c\352\n\000p\262\205\001s\000\002ize\377ixiyjkke\177rnel_th\317\212\001\377skilonov\276J\007limit\371\206\001l\311_\327%\251\004m\361A\315\000ch\337edmax\000\000_d\317epth\005\001\026\002em\376\222\213\001merge_c\337hance\007\002r_\276\302Cbatch\013\004w/allm\350@s\224\000\250\213\001\375n\233\206\001ndimne\337arby_\354\212\002sn\377eutron_s\377tarsnpnu\377mpyobjof\365f\303\205\001x\001\004yori\325g\264`x\001\004y\221`kp\177opproto7\001\204\347\002\330!d\245\"\210\004\324\204\002\226\204\001i\374\231\204\003\222@elreac\362\226 g\247`\345@emov\377edripple8\252@\320`\277\001set\344\211\004\250\214\002<\207\204\002\214\204\002_dur\323\212\002\230\204\004\357sim.\327\211\010sin\373_a\355\001soft2\376\001\001eningsr\005c\334\001t\000\002\324\205\002\004\003%\002\326\210\001\177stepsto\001\000\377rengthst\377ructswir\303l_\367e\010\003\342\205\003\004\005te\037theta\305#\276\215\001\250\215\003\355u\234aun\241!upd\377ateusedv\377aluesvel\377ocityvxv\371y\303\215\001a\000dthwo\275r\261`sxyz\202 s\377O\200\001\330LM\360\014\377\000\005 \230r\240\026\240\377q\250\006\250f\260A\260\377T\270\026\270r\300\021\330\373\004\037\001\023*\250!\2501\377\250A\250Q\250j\270\001\377\330\004\033\2308\2407\250\377!\330\004\034\230A\230R\377\230q\240\001\240\022\2402\377\240U\320*:\270!\270\3771\270A\330\004\007\200r\377\210\022\2102\210S\220\001\377\220\026\220q\230\003\2303\377\230a\230v\240Q\240c\377\250\024\250[\270\004\270G\377\3006\310\021\310#\310S\377\320PQ\330\010\016\210j\377\230\001\230\021\330\t\n\330\377\010\014\210E\220\025\220a\377\220v\230V\2401\240A\337\330\014\020\220\006\014\000q\330\377\014\017\210r\220\022\2202\377\220S\230\002\230#""\230Q_\330\020\026\220jz\000\021\026\001\377q\330\020\024\220N\240\"\357\240B\240d\250\004R\250r\377\260\021\260!\2604\260r\273\270\021\033\001B\220bc\000\022\353\2301\263\002r\261\002Q\240a\365\2409\000\023T\000R\220r\230\337\023\230B\230c\314\0003\240\177b\250\002\250\"\250CA\000\377\023\260A\330\024\032\230*\367\240A\240q\000\023\2204\220\365w\312\000t\200!\2501\340\020\242\r\001q\214\003\341\000\230\014\"G\006a\373\240v\276 c\260\023\260B\377\260c\270\021\270&\300\001\374\360 \267\ts\220!\2201\220gA\220R\256 \212 \230$\207\000\377\026\240t\2503\250a\250\177q\260\001\260\022\2601\252@\277Q\260d\270#\270\204\0021\273\220G\323\"x\240s\214@\020\353\030\230\232@\013\363 X\220Q\357\220c\230\022\244@2\240X\334p\0028\000\200\001\340\256@B\230\365f\304\000S\366@b\260\001\340\377\010\023\2201\320\024/\250\377q\330\010\017\210q\220\r\376\321 \004\013\2103\210a\210\375y\340 !\200\001\360\006\000\363\005\031\273@\257 \340\004 \240\367\002\240&\223 #\250Q\330\353\004&\236 \006\226\000s\260&\377\270\002\270!\340\004\027\320\377\027+\2501\330\004\010\210\247\005\210U\306\001\306AF\003\003\r\017\210Q\210c\320Bg\000\000\n\000\027\310(\tG\013\231cr\336\000\322`\330\014u\021\251bs\217`R\230u\330\002\375\001\000\022\330\014\027\220u\230\317A\230T\240\256`\366\000\220D^\255 \014\026\220h\356@\025\203`\377s\250#\250R\250u\260\377A\260S\270\004\270C\270\377r\300\022\3003\300b\310vI\002\023\220\271a\002\230!l\001\376\000\n\021\220#\220V\2303/\230b\240\005\332\204\002\021\216\001\000\022\374\004#\360 \r\020\210w\220a\345\220\317\001W\357c\336\204\002r\220\023\277\220L\240\004\240I\244\000q\356\371\204\001g\230R\317\205\002d\250&\356\234`\021\330\021\302\204\001\\\240\024\367\240Y\250\333@\330\020\035\230\377W\240B\240f\250A\250\377T\260\026\260q\270\001\340\375\020\364\004E\230\027\240\001\240\374\363\000\232S\t\210\026\210u\220\227A\220S\317`\010\001\t\233`8\353\2201\225`\n\224a\001\230\026\377\230q\240\010\250\005\250V\360\227\204\001\251a\321\207\005\352`\007\200u\210\372\374A3\207""\204\0027\240!\2406\357\250\021\250$\230\000\006\260a\377\260t\2702\270V\3001\377\300D\310\005\310V\320S\377T\320TX\320XZ\320\353Z[\204\207\006\340\335db\260\002\376\341`\003\2704\320?Q\320\377QW\320WY\320Y`\377\320`f\320fg\330\004\177\031\230\032\2401\240G\233\210\001\372\250\204\001\037\204@\002\240*\250A]\250\370\206\002\330\004\035\236\"U\330@\365Q\302\205\001\340\325\207\tq\330\014\024\377\220A\220Q\220a\330\014\337\022\220!\2205\377\207\001\230!\333\2301\313\207\002\220\005\373\001\230\025\346\320\206\001\240\001\000\020\225\210\001\005\220U\376.\0005\240\001\240\027\250\003\353\2505\201B\020\330aH\230A\317\230S\240\001\211@\330\207\0061\220\274\000\022\005\"\010\020\220\001\242\211\001f\373\220B\252\001\025\220Q\220f\376\245\210\002\021\330\020\033\2301\230\277G\320#4\260A\215\211\001a\376\270\207\002\031\240!\330\020\027\220_q\230\005\230U\366 3\362\211\002\377T\260\027\270\005\270Q\270\377b\300\004\300E\310\021\310\377\"\310D\320PU\320U\367V\320V\371 Y\330#*\357\250%\250q\353 $\260e\377\270<\300q\330#(\250\377\001\250\022\2504\250u\260\375C\273a\270\026\270q\300\003\376\262@F\310!\3101\310A\373\310X8\002[\320[\\\320#\\]\206\047\350\212\001\213\212\002E\272\"\363\212\001]a\276\211\001!\2304\251\213\002\021\242\212\002\374\016\002\303\212\001\024\026\220a\220x\363\230s\261\000\000\010\024\031\230\021\263\230\047\250\206\001\242@\330\004\320\210\005a\377\200\001\360\020\000\005\024\220\3756\226Bw\240b\250\001\330\363\004\023\003\t\261\210\001\034\230?\250\273!\330\337L\021\220\026\375\206\002Q\313\230ak\000\"\330\213\001\000\020\017\210?s\220\"\220C\220\333\207\003\203\213\007\377#\250S\260\002\260#\260\337R\260r\270\023\233\207\002\023\300\337B\300a\330\020\353\206\004!\220\0013\334\213\001\371\206\003\002\010\267\207\001\212\212\001\237\207\001\303b\362[\001A2\002\265\213\003\001\330\014\025\276\317\214\002%\230r\240\030\356 :\276a\000s\270\"\270A\000\026\330\377\014\016\210a\210v\220Q\376\000\006\330\014\030\230\007\230r\312\354bc\262@1\000\016\300!:\220""\377Q\200\001\360\022\000\005\010\336\234\216\0021\330\010\t\312!\014\210\1771\210A\210T\220\027\375\204\002\357$\230g\240\223\215\001t\2507\377\260!\2601\260D\270\007\277\270t\3001\300A\323\212\0073\337\220a\330\010\0131\002S\220\047\002\220&x\000\203\217\001\021\000\022\000\047\376P\0014\210q\220\003\2202\277\220V\2307\240$\230\216\002\004\377\t\210\030\220\025\220b\230\357\t\240\021\330\n\000\036\220u\271\230\304\214\001\346\216\001\"\250A\000\020\330\367\004\r\210\224\001!\340\004\007\257\200w\210b\240\000\"\272\212\004#\377\230W\240E\250\021\340\r\375\016\266\206\0071\330\020\023\2207\346\365\206\002\024\025\304\217\001\262\204\003q\330\024\375\027\212\217\006\027\250\001\250\021\330\373\030\031\020\001z\240\021\240#\365\240\301\215\001f\232 \004\270F\300\377)\3103\310a\330\"0\377\3200E\300Q\330\".\217\250j\270\014\255 ,\000\336 \006\347\000\005\017\201\000\301\220\001s\230&?\240\002\240!\330\004\307\220\001\225\221\001\236\257A\023\240F\250\303\002\r\005\003\377\2306\240\022\2401\330\004\277 \240\001\330\004\",\001!\273\240\021\254\210\r\021\220\036\367\221\002\023\316\337\212\002B\250a\207\215\001\002\016\020\220O\001\220\025\220\365h\346\210\0014\216\222\002\3512\335\221\001\346\221\007q\200\211\0032\220R\364\362\221\006\203\222\006q\317\214\003&\230\001\230\307\024\230Q\234a\255\211\003E\001\007\230\235q\253\222\007x\230t\266\000\310\211\004\006\307\230a\230\342\221\001\344`\253\204\001u\220\253A\340F\t\017\341\214\002q\272\205\004\024\362\256\220\0041\316\216\001\002\010\022\220#\220\377R\220u\230C\230r\240P\202@\247\212\001\007\007\364\223\001X\223\206\002!\013\013\362\014\033\025\265\205\001\323\223\001e\2301\230\337E\240\024\240R\200\223\001\024\220\377F\230%\230q\240\005\240\375T\274\205\002\024\030\230\003\2302\003\230S\255B\n\000\306\211\003\277\214\003\263\225\001\205\207\001\372\220`\034?\000\021\240!\330\030\335\033&\004#\240W\251\225\001\330\034\365\035\020\001:\360\224\002\023\250F\260\377&\270\004\270D\300\006\300\377i\310s\320RS\330&\3774\3204""I\310\021\330&\3772\260*\270L\310\001\330O\034%\240Q1\001\363`q\346a\256\305\213\001\330\024\025\253\206\003\t\313\221\tC\273\210q\214\213\001\013\2107\344\221\002\0149\r\254\225\007\216\221\006\020\220\003\312\223\001\262\225\001\374\311\217\001\341#\017\210z\230\021\230\377#\230S\240\006\240f\250\377D\260\004\260F\270)\300\3773\300a\330\032(\320(\377=\270Q\330\032&\240j\367\260\014\270\234\210\001\200\001\360\024\237\000\005\033\230/\312\207\002\247\215\020UN\213\221\001\017\210t\264\215\003\202\211\004\027\266\223\001\270\337\225\001\226\222\001\002\010\022\220\"\315\217\002\002?\230)\2402\240Q\357\215\001\004\n\344\362\220\003\200\225\0014\203\226\002\245\222\001\022\240?\377\260#\260S\270\001\270\024\377\270R\270s\300!\3004\023\300r\260 \303\220\001\024\236\212\002\250\226\005\257\216\002\355v\267\225\001\330\020\307\211\003#\230R\316\340\212\002D\250\002\231\225\001\333\226\003q\330\256\322@\001\330\025\324\206\001\021\007\002\340\035\020\333\213\001\014\021\220\312\222\025\205\213\007b\007\274\347\225\001\226\217\001\200\001\360\034\235\225\001\014\373\240A\331\225\001F\320\"3\260\3773\260h\270a\330\004\025\277\220X\230R\320\037\330AB\273\270a\367\225\001A\360\010\362\211\003\023\357\210A\330\010\213!F\230\"\363\230C \001\277\225\001\047\300\026\300\377q\330\010\021\220\033\230A\375\230\361\222\003\014\027\220q\320\030\3433\260\214\220\002\214\222\001\356\230\002a\220u\207\230J\240\311\227\003\225\227\001\300A\362\231\002\270\377T\300\024\300W\310A\330?\0475\260[\300\001\356\214\r\233K\376\371\205\001c\230\021\330\020\030\230~\243\206\001q\340\020\030\230\n\235\222\004\326\352\232\001D\260\242\222\001q\366\"T\300\377\027\310\001\330#1\260\033\376\217\214\001\020\220\004\220G\2305?\240\005\240U\250%\254\225\001\273\214\001\337[\240\005\240Z\007\003\027\220\207x\230r\340\225\001\000\006\246\214\003\262\232\001!\374\261\214\005\006\004\017\210x\220s\230\361!\260A\203\222\001\270@Q\330\020\031\371\230\237\232\001\354\206\001\032\2502\250S\377\260\003\2602\260Q""\260c\377\270\022\270:\300R\300q\266\257\001\013\240\326\230\001R\250\265\232\0026\276,\001\330\024\034\230A\360\220\001y\257\240\002\240\047\374\214\002\020\321\222\0016\313\230\024\240\234\001\330\000\nA\037\027\320?\027\047\240r\250\030\361\231\001\232\213\001}5\214\231\001\330\024\033\2301\337\221\003qvB\020c\t\307\216\010\032\2501\302\233\002\353\021\330\000\022\004\301\206\002\320\000\024s\220A\226\236\001\220\216\006\017\210q\355\231\003\\\317\234\001\207\234\003J\260b\374\235\001\032\264`\377E\240\021\240*\250B\250\377d\260#\260V\2702\270\225Q\223\236\0012\253\235\004\004\206\210\001\267\235\003\004\016)\001F\240!\312\213\001\013\010\026\010\003\020\377K\250v\260R\260q\330/\004%\240R\261\234\002k\225\237\t\250\231\001\177|\2603\260f\270B\345\204\001}\036\363\230\004d\250#\250V\246A\242\355\225\005Q\276\235\002\000\022!\006\034\304\216\002A\363\240R\351 \237\211\001\"\260A\340\341\004\243\232\001\202\236\001\266 \273\226\003z\250\023\177\250L\270\013\3002\300\334\010\365H\373\000h\177\003\360\016\000\005\367\032\230\026\361b\004\023\2201\357\340\t\n\340\314\234\002\001\220\024\377\220W\230A\230Q\230d\376\221`\021\250!\2504\250w\323\260a\207\231\001\336\237\007s\300\210\003q\220\035\001\377\206\002f\230G\363\237\001\236\210\001\220\235\001\274\000\022\005\"\010\020\220\005\214\210\002\010\377\013\2105\220\002\220%\220\327r\230\021\357\227\001E\253\204\002\010\013\277\2106\220\022\2201\200\230\002\330\365\010\341\240\001b\275\222\002\021\360\006\000\357\t\026\220Q\333\221\003E\220\026\376\236\205\001\2305\240\006\240c\250\367\021\250%\276\000f\270A\270wU\300!\300\215\n\022\220!\311\230\003iW\213\214\001\003\005A\312\233\001\024\220\245\237\001\3571\330\014\023j\001\022\220$P\242\224\002\233\227\001\260\241\001\246\230\001Q\251\227\001x\306\242\001\304\372\205\001\227\233\001\021\323\224\001\203\214\003\323\214\001Q\230\377f\240C\240q\330\034\037\346\354\232\002\001\250\311 \000\n\340\034$\243\240B\220\210\002\357\241\004%\003\t\267@A\274\222b\315`\270\006\270b""\361\240\001\300\367#\300R\303\212\001\310$\310b\370\372\242\001P\002\005\"\030\032\230!\230\3759d\002q\330\024\035\230Q\340\236\222\001\264\001\227\"\346\215\005\325\214\001\001\330\034\177&\240a\240x\250q\322\215\002\374\201\235\001\211\216\0046\240\021\240&\250\367\003\2501\023\003e\250:\260\367Q\260a$\010\035\340\030 \357\240\001\240\030\353\222\001\035\230Z\377\240q\250\001\330\030\"\240\377!\2409\250A\330\030\036+\230c\321\232\001\330\355\000A\344\216\001\000\006\347\330\034#\204\234\003\004\002\330\034!\373\240\031\263\245\001\360\006\000\025\034x\367\244\004\342\217\001\373\213\002\024\031\230\023\223\204\001\371\330\000\006\360\216\001\230\001\230\023\230-C\204\231\001\2406\275\226\002\030\336\001\002\000~\305\233\001\026\240r\250\021\330\000$\273\024\031\263\234\002u\240B\302\244\002!\276\305\224\001s\230$\230a\241\220\001;\204\304a\234\001\021\235\220\002_\002\251 \274\220\0011\243\230F\303\220\003\000\006\013\004\036\271\246\002V\177\2501\250F\260\"\260\204 \336\371 \230e\2402\264\206\002\025\250\271a\223\211\004\206\245\002\330\024\025\247\246\001t\357\2201\330\020\307\204\002\014\2101\375\340\241\234\002O\320+C\3008\367\3102\310\340\212\002\021\230&\240`\234a\266\224\001\365\212\001\337\246\002\000\006\020\025\202\245\003P\302\234\002\307\234\002\240\213\002\366\211\005Q\337\216\005!\202\247\001\231c\374\212\003\322!B\230\210\002\342A!\352\217l\034\262\215\002q\300Ab\240\004\273\240A\312\204\001r\240\023\213\227\001\330\213 %\356\230\002s\204\226\002\000\n\027\000S\256\360\244\002R\250s\371\000C\310\247\002 \177&\240d\250\"\250D\362\241\002} \367\204\001b\250\003\2502\225\242\001\376\251\214\003\330 \047\240u\250B\317\250c\260\022\371\247\004\000\016\034 P\374\000\304\205\001\321\227\001\213cV\225\221\002\024\000\ny\036\207\250\006]\001Q\340\024\027\213\207\002J\236\227\0013\352\205\004w\223\213\002\253`X\304\224\002\377\030\036\230d\240\"\240D\\\254\230\003\337\211\001b\240\003\247Bq\362\246\003O\330\030\037\230\230a\244\233\0014\241\251\001&\000\016""\340\030\322\224\001\222\245\001q\306\204\001\233\245\001T\312\001\207\242\001!\201\207\001s\227\232\001\330\203 \352\321\250\002\330\235$!\340\215\0035\230\001\376\000\006\340\004\013\2101\320\000w\026\220a\363\253\001:\270\021\257\242\001V\332\252\013u\230\232\214\003\014\202\227\013\031\337\214\004w#\240R\307 A\250Q\346\246\001>\002\020\027\220t\2301\231\227\002\205\231\001J\364\234\004\017\274\250\002\047\301\231\002\235\241\001\330\357\244\007\212\231\246\004(\261\242\004\024\207\224\001\373\237\003\217\255\001s\377\250&\260\002\260+\270Q\350\226\243\003\201\234\001\243\237\002\025\212\212\003:\220S?\230\007\230t\2406\324\210\001\315\247\001\377z\240\022\2408\2503\250\377f\260B\260e\2706\300\327\021\300!\214\243\t\006\330\253\003\030\230\372\246\245\002\330\207#\036\230a\360\n\347\000\n\013\361\251\001\340\245\003\003\2304\375\230\314\253\001*\260J\270h\300\377a\330\025\037\230z\250\034\337\3205E\300X\231\245\001Y\320\003YZ";
+    PyObject *data = __Pyx_DecompressString_LZSS(cstring, 5886, 8306);
     #define __Pyx_DecompressString_UNUSED
     if (unlikely(!data)) __PYX_ERR(0, 1, __pyx_L1_error)
     const char* const bytes = __Pyx_PyBytes_AsString(data);
     #if !CYTHON_ASSUME_SAFE_MACROS
     if (likely(bytes)); else { Py_DECREF(data); __PYX_ERR(0, 1, __pyx_L1_error) }
     #endif
-    #else /* compression: none (8167 bytes) */
-static const char bytes[] = " at 0x object>.: <MemoryView of <contiguous and direct><contiguous and indirect><strided and direct or indirect><strided and direct><strided and indirect>>?Cannot assign to read-only memoryviewInvalid cloud indexInvalid mode, expected \047c\047 or \047fortran\047, got Invalid pairInvalid shape in axis Invalid trial domainInvalid triangular indexInvalid wave or cloud arraysNote that Cython is deliberately stricter than PEP-484 and rejects subclasses of builtin types. If you need to pass subclasses then set the \047annotation_typing\047 directive to False.add_notecollections.abcdisableenablegcisenabledno default __reduce__ due to non-trivial __cinit__sim/fastphysics.pyxunable to allocate array data.unable to allocate shape and strides.ASCIIEllipsisGSequenceView.MemoryView__Pyx_PyDict_NextRef__annotate____class____class_getitem____dict____func____getstate____import____main____module____name____new____pyx_checksum__pyx_state__pyx_type__pyx_unpickle_Enum__pyx_vtable____qualname____reduce____reduce_cython____reduce_ex____set_name____setstate____setstate_cython____test___is_coroutineaabcaliveallocate_bufferangular_momentumasarrayasyncio.coroutinesbbasebh_forcesblack_hole_capturesblack_hole_cloud_kicksblocksbodiesbody_massbody_xbody_yboxboxesbudgetbudgetsccapture_radiuscapturedcell_sizecircularizationcline_in_tracebackcloud_masscollidecollide_shockedcompact_pairscos_acountcountscrossedddelta_timedistancedstdtdtypedtype_is_objectdwarfsdxdyelememptyencodeendenumerateerrorexpansionexponentfirst_dwarfflagsflashformatfortranfullfxfygmgravitygrowth_ratehhithitshole_masshole_vxhole_vyhole_xhole_yiia_distanceididximpulseindexint32int8intpitemsitemsizeixiyjkkilonova_distancelimitlocal_compact_gravitymmassmatchedmax_depthmax_massmemviewmerge_chancemerger_cloud_batchmerger_wallmin_sizemodennamendimnearby_trialsneutron_starsnpnumpyobjoffset_xoffset_yorigin_xorigin_ypackpopprotostar_thresholdpulse_cloud_kicksradiiradiusravelreachregisterremovedripplerowscratchsetdefaultshapeshockshock_d""urationshockedsim.fastphysicssin_asizesoft2softeningsrcstartstart_massstart_sizestatestepstopstrengthstructswirl_exponentswirl_radiusswirl_ratethetatrialstriangularuint8unpackupdateusedvaluesvelocityvxvywaveswidthxyzerosO\200\001\330LM\360\014\000\005 \230r\240\026\240q\250\006\250f\260A\260T\270\026\270r\300\021\330\004\037\230r\240\026\240q\250\006\250f\260A\260T\270\026\270r\300\021\330\004*\250!\2501\250A\250Q\250j\270\001\330\004\033\2308\2407\250!\330\004\034\230A\230R\230q\240\001\240\022\2402\240U\320*:\270!\2701\270A\330\004\007\200r\210\022\2102\210S\220\001\220\026\220q\230\003\2303\230a\230v\240Q\240c\250\024\250[\270\004\270G\3006\310\021\310#\310S\320PQ\330\010\016\210j\230\001\230\021\330\t\n\330\010\014\210E\220\025\220a\220v\230V\2401\240A\330\014\020\220\006\220a\220q\330\014\017\210r\220\022\2202\220S\230\002\230#\230Q\330\020\026\220j\240\001\240\021\330\014\017\210q\330\020\024\220N\240\"\240B\240d\250!\2501\250A\250R\250r\260\021\260!\2604\260r\270\021\330\020\024\220B\220b\230\001\230\022\2301\230A\230R\230r\240\022\2402\240Q\240a\240q\330\020\023\2202\220R\220r\230\023\230B\230c\240\022\2403\240b\250\002\250\"\250C\250r\260\023\260A\330\024\032\230*\240A\240Q\330\020\023\2204\220w\230a\230t\2407\250!\2501\340\020\023\2204\220q\230\002\230#\230Q\230a\230q\330\014\017\210r\220\022\2202\220S\230\002\230\"\230B\230c\240\022\2403\240a\240v\250Q\250c\260\023\260B\260c\270\021\270&\300\001\300\021\330\020\026\220j\240\001\240\021\330\014\017\210s\220!\2201\220A\220R\220q\230\001\230\021\230$\230c\240\026\240t\2503\250a\250q\260\001\260\022\2601\260A\260Q\260d\270#\270Q\330\020\023\2201\220G\2303\230a\230x\240s\250!\330\020\030\230\001\330\004\013\2102\210X\220Q\220c\230\022\2308\2402\240X\250Q\250c\260\022\2601\200\001\360\006\000\005\031\230\003\2301\230A\340\004 \240\002\240&\250\002\250#\250Q\330\004&\240b\250\006\250a\250s\260&\270\002\270!\340\004\027\320\027+\2501\330\004\010\210\005\210U\220!\2201\330\010\014\210F\220!\2201\330\010\r\210Q""\210c\220\025\220a\220q\330\010\r\210Q\210c\220\025\220a\220q\330\010\r\210Q\210c\220\025\220a\220q\330\010\r\210Q\210c\220\025\220a\220q\330\010\r\210Q\210c\220\025\220a\220q\330\004\010\210\005\210U\220!\2201\330\010\014\210E\220\025\220a\220r\230\022\2303\230a\330\014\021\220\025\220a\220s\230#\230R\230u\240A\240S\250\001\330\014\021\220\025\220a\220s\230#\230R\230u\240A\240S\250\001\330\014\027\220u\230A\230T\240\021\330\014\023\2201\220D\230\001\330\014\026\220h\230c\240\025\240a\240s\250#\250R\250u\260A\260S\270\004\270C\270r\300\022\3003\300b\310\001\330\014\021\220\023\220B\220b\230\002\230!\330\014\021\220\023\220B\220b\230\002\230!\330\014\021\220\021\220#\220V\2303\230b\240\005\240Q\240c\250\021\330\014\021\220\021\220#\220V\2303\230b\240\005\240Q\240c\250\021\330\014\021\220\021\220#\220V\2303\230b\240\005\240Q\240c\250\021\330\014\021\220\021\220#\220V\2303\230b\240\005\240Q\240c\250\021\360\006\000\r\020\210w\220a\220s\230#\230W\240A\240Q\330\020\021\330\014\017\210r\220\023\220L\240\004\240I\250R\250q\330\020\026\220g\230R\230v\240Q\240d\250&\260\001\260\021\330\021\023\2202\220\\\240\024\240Y\250b\260\001\330\020\035\230W\240B\240f\250A\250T\260\026\260q\270\001\340\020\021\330\014\023\2201\220E\230\027\240\001\240\025\240a\330\004\010\210\005\210U\220!\2201\330\010\014\210F\220!\2201\330\010\t\210\026\210u\220A\220S\230\001\330\010\t\210\026\210u\220A\220S\230\001\330\004\013\2108\2201\200\001\360\n\000\005\031\230\001\230\026\230q\240\010\250\005\250V\2601\260A\360\006\000\005 \230r\240\026\240q\250\001\340\004\007\200u\210F\220!\2203\220c\230\022\2307\240!\2406\250\021\250$\250b\260\006\260a\260t\2702\270V\3001\300D\310\005\310V\320ST\320TX\320XZ\320Z[\330\010\016\210j\230\001\230\021\340\004&\240b\250\006\250b\260\002\260&\270\003\2704\320?Q\320QW\320WY\320Y`\320`f\320fg\330\004\031\230\032\2401\240G\2501\250A\360\006\000\005\037\230b\240\002\240*\250A\250R\250r\260\021\330\004\035\230R\230v\240U\250#\250Q\250a\250q\340\t\n\330\010\014\210E\220""\025\220a\220q\330\014\024\220A\220Q\220a\330\014\022\220!\2205\230\001\230\021\230!\2301\330\014\017\210q\220\005\220S\230\001\230\025\230a\230q\240\001\330\014\017\210q\220\005\220S\230\001\230\025\230a\230q\240\001\330\014\020\220\005\220U\230!\2305\240\001\240\027\250\003\2505\260\001\260\021\330\020\023\2201\220H\230A\230S\240\001\240\024\240Q\240a\240q\330\020\023\2201\220H\230A\230S\240\001\240\024\240Q\240a\240q\330\020\023\2201\220H\230A\230S\240\001\240\024\240Q\240a\240q\330\020\023\2201\220H\230A\230S\240\001\240\024\240Q\240a\240q\330\010\020\220\001\330\010\016\210f\220B\220a\330\014\025\220Q\220f\230B\230c\240\021\330\020\033\2301\230G\320#4\260A\330\020\026\220a\220q\230\001\230\031\240!\330\020\027\220q\230\005\230U\240!\2403\240c\250\024\250T\260\027\270\005\270Q\270b\300\004\300E\310\021\310\"\310D\320PU\320UV\320VX\320XY\330#*\250%\250q\260\002\260$\260e\270<\300q\330#(\250\001\250\022\2504\250u\260C\260q\270\001\270\026\270q\300\003\3001\300F\310!\3101\310A\310X\320UV\320V[\320[\\\320\\]\330\014\020\220\005\220U\230!\2303\230a\230q\330\020\024\220E\230\025\230a\230v\240Q\240a\330\024\032\230!\2304\230q\240\001\240\021\240\"\240B\240a\330\024\032\230#\230Q\330\024\026\220a\220x\230s\240!\330\024\026\220a\220x\230s\240!\330\024\031\230\021\230\047\240\021\330\014\024\220A\330\004\013\2102\210X\220Q\220a\200\001\360\020\000\005\024\2206\230\025\230a\230w\240b\250\001\330\004\023\2206\230\025\230a\230w\240b\250\001\360\006\000\005\034\230?\250!\330\t\n\330\010\014\210E\220\025\220a\220q\330\014\021\220\026\220u\230A\230Q\230a\230s\240\"\240A\330\014\021\220\026\220u\230A\230Q\230a\230s\240\"\240A\330\014\017\210s\220\"\220C\220r\230\022\2303\230c\240\022\2403\240b\250\002\250#\250S\260\002\260#\260R\260r\270\023\270C\270r\300\023\300B\300a\330\020\021\330\014\021\220\021\220!\2203\220b\230\001\330\014\021\220\021\220!\2203\220b\230\001\330\014\021\220\023\220B\220c\230\022\2303\230b\240\001\330\014\017\210s\220\"\220A\330\020\021\330\014\023\2204""\220q\230\001\330\014\025\220S\230\002\230%\230r\240\030\250\022\250:\260R\260s\270\"\270A\330\014\025\220S\230\002\230%\230r\240\030\250\022\250:\260R\260s\270\"\270A\330\014\016\210a\210v\220Q\330\014\016\210a\210v\220Q\330\014\030\230\007\230r\240\024\240Q\240c\250\022\2501\330\014\030\230\007\230r\240\024\240Q\240c\250\022\2501\330\004\013\210:\220Q\200\001\360\022\000\005\010\200r\210\022\2101\330\010\t\360\020\000\005\014\2101\210A\210T\220\027\230\001\230\021\230$\230g\240Q\240a\240t\2507\260!\2601\260D\270\007\270t\3001\300A\330\004\010\210\005\210U\220!\2203\220a\330\010\013\2101\210A\210S\220\002\220&\230\007\230q\240\001\240\021\330\010\013\2101\210A\210S\220\002\220&\230\007\230q\240\001\240\021\330\010\013\2101\210A\210S\220\002\220&\230\007\230q\240\001\240\021\330\010\013\2101\210A\210S\220\002\220&\230\007\230q\240\001\240\021\330\010\013\2104\210q\220\003\2202\220V\2307\240$\240a\240q\330\004\t\210\030\220\025\220b\230\t\240\021\330\004\t\210\036\220u\230B\230f\240B\240d\250\"\250A\330\004\t\210\036\220u\230B\230f\240B\240d\250\"\250A\330\004\r\210S\220\002\220!\340\004\007\200w\210b\220\002\220\"\220B\220b\230\002\230#\230W\240E\250\021\340\r\016\330\014\020\220\005\220U\230!\2301\330\020\023\2207\230!\2301\330\024\025\330\020\024\220E\230\025\230a\230q\330\024\027\220r\230\023\230B\230c\240\027\250\001\250\021\330\030\031\330\024\027\220z\240\021\240#\240S\250\006\250f\260D\270\004\270F\300)\3103\310a\330\"0\3200E\300Q\330\".\250j\270\014\300A\330\030\031\330\010\t\360\006\000\005\017\210b\220\006\220a\220s\230&\240\002\240!\330\004\017\210r\220\026\220q\230\007\230r\240\023\240F\250\"\250A\330\004\017\210r\220\026\220q\230\003\2306\240\022\2401\330\004 \240\001\330\004\"\240!\330\004!\240\021\340\t\n\330\010\014\210E\220\025\220a\220q\330\014\021\220\036\230q\240\001\240\023\240B\240f\250B\250a\330\014\021\220\036\230q\240\001\240\023\240B\240f\250B\250a\330\014\020\220\001\220\025\220c\230\022\2303\230b\240\001\330\014\022\220!\2204\220q\230""\003\2302\230V\2401\330\010\014\210E\220\025\220a\220q\330\014\022\220!\2202\220R\220v\230V\2401\240A\330\010\014\210E\220\025\220a\220q\330\014\021\220\021\220&\230\001\230\024\230Q\230g\240Q\330\014\022\220!\2204\220q\230\007\230q\330\010\014\210E\220\025\220a\220x\230t\2401\330\014\022\220!\2205\230\006\230a\230r\240\022\2401\330\010\016\210a\210u\220A\340\010\014\210E\220\025\220a\220q\330\014\017\210w\220a\220q\330\020\021\330\014\021\220\024\220Q\220c\230\022\2301\330\014\021\220\024\220Q\220c\230\022\2301\330\014\022\220#\220R\220u\230C\230r\240\027\250\001\330\014\022\220#\220R\220u\230C\230r\240\022\2402\240X\250S\260\002\260!\330\014\022\220#\220R\220u\230C\230r\240\027\250\001\330\014\022\220#\220R\220u\230C\230r\240\022\2402\240X\250S\260\002\260!\330\014\025\220Q\330\014\020\220\006\220e\2301\230E\240\024\240R\240q\330\020\024\220F\230%\230q\240\005\240T\250\022\2501\330\024\030\230\003\2302\230S\240\002\240!\330\024\030\230\005\230U\240!\2406\250\021\250$\250f\260A\260R\260r\270\021\330\030\034\230E\240\021\240!\330\030\033\2302\230S\240\002\240#\240W\250A\250Q\330\034\035\330\030\033\230:\240Q\240c\250\023\250F\260&\270\004\270D\300\006\300i\310s\320RS\330&4\3204I\310\021\330&2\260*\270L\310\001\330\034%\240Q\330\034\035\330\024\027\220q\330\030\031\330\020\023\2201\330\024\025\200\001\360\022\000\005\t\210\005\210U\220!\2201\330\010\014\210C\210q\220\001\330\010\013\2107\220!\2201\330\014\r\330\010\014\210E\220\025\220a\220r\230\022\2303\230a\330\014\020\220\003\2201\220A\330\014\017\210w\220a\220q\330\020\021\330\014\017\210z\230\021\230#\230S\240\006\240f\250D\260\004\260F\270)\3003\300a\330\032(\320(=\270Q\330\032&\240j\260\014\270A\330\020\021\200\001\360\024\000\005\033\230/\250\022\2501\330\t\n\330\010\014\210E\220\025\220a\220q\330\014\024\220A\220U\230!\330\014\017\210t\2205\230\001\230\021\330\020\021\330\014\021\220\027\230\002\230!\2301\230A\330\014\021\220\027\230\002\230!\2301\230A\330\014\022\220\"\220A\220S\230\002\230)\2402\240Q\330""\014\022\220\"\220A\220S\230\002\230)\2402\240Q\360\006\000\r\020\210s\220!\2204\220r\230\023\230A\230T\240\022\240?\260#\260S\270\001\270\024\270R\270s\300!\3004\300r\310\021\330\020\021\330\014\024\220C\220r\230\023\230B\230c\240\022\2401\330\014\017\210v\220R\220q\330\020\025\220S\230\002\230#\230R\230s\240\"\240D\250\002\250!\330\020\023\2202\220R\220q\330\024\030\230\001\330\025\027\220r\230\021\330\024\030\230\001\340\020\024\220A\330\014\021\220\023\220B\220b\230\002\230!\330\014\021\220\023\220B\220b\230\002\230!\330\014\017\210s\220\"\220C\220r\230\023\230B\230c\240\022\2401\330\020\030\230\001\230\025\230a\200\001\360\034\000\005\031\230\014\240A\340\004\034\230F\320\"3\2603\260h\270a\330\t\n\330\010\014\210E\220\025\220a\220q\330\014\017\210t\2205\230\001\230\021\330\020\021\330\014\021\220\027\230\002\230!\2301\230A\330\014\021\220\027\230\002\230!\2301\230A\330\014\023\2204\220q\230\003\2302\230S\240\002\240#\240R\240q\330\014\017\210u\220B\220a\330\020\027\220q\330\014\030\230\004\230A\230U\240\"\240E\250\022\250:\260R\260q\330\014\024\220H\230B\230j\250\003\250:\260R\260q\330\014\021\220\023\220B\220a\330\014\021\220\023\220B\220a\330\014\023\2206\230\022\2301\330\014\027\220x\230r\240\021\330\014\027\220x\230r\240\021\330\014\016\210a\210v\220S\230\002\230!\330\014\016\210a\210v\220S\230\002\230!\330\014\017\210u\220B\220a\330\020\025\220Q\220a\330\020\025\220Q\330\020\031\230\022\2301\230C\230r\240\032\2502\250S\260\003\2602\260Q\260c\270\022\270:\300R\300q\330\020\033\230:\240R\240t\2501\250F\260\"\260A\330\020\032\230#\230Q\230c\240\022\2405\250\002\250.\270\001\330\020\030\230\013\2402\240X\250R\250q\330\020\023\2206\230\022\2301\330\024\034\230A\330\020\027\220y\240\002\240\047\250\022\2501\330\020\022\220!\2206\230\024\230R\230q\330\020\022\220!\2206\230\024\230R\230q\330\020\031\230\022\2301\230C\230r\240\032\2502\250S\260\003\2602\260Q\260c\270\022\270:\300R\300q\330\020\027\320\027\047\240r\250\030\260\022\2601\330\020\023\2205\230\002\230!""\330\024\033\2301\330\020\026\220a\220v\230R\230q\330\020\022\220!\2206\230\024\230R\230q\330\020\022\220!\2206\230\024\230R\230q\330\014\025\220S\230\002\230%\230r\240\032\2501\250C\250r\260\021\330\014\025\220S\230\002\230%\230r\240\032\2501\250C\250r\260\021\330\004\013\2107\220!\320\000\024\220A\360\014\000\005\010\200r\210\022\2101\330\010\017\210q\340\004 \240\002\240\"\240B\240b\250\002\250\"\250J\260b\270\001\330\004\032\230\"\230E\240\021\240*\250B\250d\260#\260V\2702\270Q\330\004\033\2302\230V\2401\240A\330\004\033\2302\230V\2401\240A\330\004\032\230\"\230F\240!\2401\330\004\033\2302\230V\2401\240A\330\004\033\2302\230V\2401\240A\330\004\033\2302\230V\2401\240A\330\004\033\2302\230V\2401\240K\250v\260R\260q\330\004%\240R\240v\250Q\250k\270\026\270r\300\021\330\004\037\230r\240\025\240a\240|\2603\260f\270B\270a\330\004\036\230b\240\005\240Q\240d\250#\250V\2602\260Q\330\004\035\230R\230v\240Q\240b\250\002\250#\250V\2602\260Q\330\004\035\230R\230v\240Q\240b\250\002\250#\250V\2602\260Q\330\004\034\230B\230f\240A\240R\240r\250\023\250F\260\"\260A\340\004\027\220u\230B\230c\240\032\2501\330\004\035\230R\230z\250\023\250L\270\013\3002\300Q\330\004\033\2302\230V\2401\240H\250B\250h\260f\270B\270a\360\016\000\005\032\230\026\230r\240\021\330\004\023\2201\340\t\n\340\010\017\210q\220\001\220\024\220W\230A\230Q\230d\240\047\250\021\250!\2504\250w\260a\260q\270\001\330\010\014\210E\220\025\220a\220s\230!\330\014\017\210q\220\001\220\023\220B\220f\230G\2401\240A\240Q\330\014\017\210q\220\001\220\023\220B\220f\230G\2401\240A\240Q\330\014\017\210q\220\001\220\023\220B\220f\230G\2401\240A\240Q\330\014\017\210q\220\001\220\023\220B\220f\230G\2401\240A\240Q\330\010\020\220\005\220R\220q\330\010\013\2105\220\002\220%\220r\230\021\330\014\024\220E\230\022\2301\330\010\013\2106\220\022\2201\330\014\024\220A\330\010\020\220\006\220b\230\007\230r\240\021\360\006\000\t\026\220Q\330\010\013\2101\210E\220\026\220s\230!\2305\240\006\240c\250\021\250%\250w\260f\270A\270U\300!\340""\010\014\210E\220\025\220a\220q\330\014\022\220!\330\014\024\220A\220W\230E\240\021\330\014\024\220A\220W\230A\360\006\000\r\024\2201\220G\2301\330\014\023\2201\330\014\022\220$\220b\230\001\330\020\027\220q\330\020\024\220H\230A\230Q\330\020\027\220x\230q\240\001\330\020\031\230\027\240\001\240\021\330\020\021\330\024\027\220q\330\030\033\2302\230Q\230f\240C\240q\330\034\037\230q\240\010\250\001\250\021\250!\330\034\037\230q\240\010\250\001\250\021\250!\340\034$\240B\240a\240v\250R\250r\260\021\260!\330\034\037\230q\240\t\250\023\250A\250V\2602\260R\260q\270\006\270b\300\001\300\021\300#\300R\300r\310\021\310$\310b\320PQ\330\034\037\230q\240\t\250\023\250A\250V\2602\260R\260q\270\006\270b\300\001\300\021\300#\300R\300r\310\021\310$\310b\320PQ\330\030\032\230!\2309\240B\240a\240q\330\024\035\230Q\330\024\027\220x\230q\240\006\240c\250\021\330\030\033\230:\240Q\240f\250D\260\001\330\034&\240a\240x\250q\330\034%\240Q\240f\250A\330\034\035\330\030\033\2306\240\021\240&\250\003\2501\330\034%\240Q\240e\250:\260Q\260a\330\034&\240a\240x\250q\330\034\035\340\030 \240\001\240\030\250\021\330\030\035\230Z\240q\250\001\330\030\"\240!\2409\250A\330\030\036\230c\240\024\240Q\330\034$\240A\240W\250A\330\034$\240A\240W\250A\330\034#\2401\240G\2501\330\034#\2401\330\034!\240\031\250!\2501\360\006\000\025\034\2303\230a\230v\240R\240q\330\024\030\230\001\330\024\031\230\023\230A\230Q\330\024\031\230\023\230A\230Q\330\024\027\220q\230\001\230\023\230C\230s\240!\2406\250\022\2501\330\030\035\230Q\330\030\035\230S\240\001\240\026\240r\250\021\330\024\027\220q\230\001\230\023\230C\230s\240!\2406\250\022\2501\330\030\035\230Q\330\030\035\230S\240\001\240\026\240r\250\021\330\024\031\230\025\230a\230u\240B\240b\250\002\250!\330\024\027\220s\230$\230a\330\030\033\230;\240c\250\021\330\034!\240\021\330\034\035\330\030\035\230Q\330\030&\240a\330\030\033\2301\230F\240!\330\030\033\2301\230F\240!\330\030\033\2301\230F\240!\330\030\036\230a\230v\240V\2501\250F\260\"\260A\330\030\035\230Q\230e""\2402\240R\240r\250\025\250a\330\024\033\2301\330\020\023\2204\220q\330\024\025\330\014\017\210t\2201\330\020\021\360\006\000\t\014\2101\340\020\033\2301\230O\320+C\3008\3102\310Q\330\020\031\230\021\230&\240\t\250\023\250B\250a\330\020\025\220Q\220a\220q\330\020\025\220Q\220a\220q\330\020\025\220R\220q\230\001\330\020\027\220q\330\020\027\220q\330\020\025\220Q\330\020\026\220a\220v\230Q\330\020\025\220S\230\002\230!\330\020\026\220c\230\022\2301\330\024\031\230\023\230B\230a\330\024\033\2306\240\021\240!\330\024\027\220x\230q\240\006\240c\250\021\330\030\034\230J\240a\240q\330\030\036\230b\240\004\240A\330\034\037\230r\240\023\240E\250\021\330 %\240Q\240a\240s\250\"\250A\330 %\240Q\240a\240s\250\"\250A\330 %\240S\250\002\250#\250R\250s\260\"\260C\260r\270\021\330 &\240d\250\"\250D\260\001\260\021\330 $\240B\240b\250\003\2502\250R\250q\260\003\2602\260Q\330 \047\240u\250B\250c\260\022\2604\260r\270\021\330 \047\240u\250B\250c\260\022\2604\260r\270\021\330\034 \240\t\250\021\250!\330\030\031\330\024\031\230\023\230A\230V\2402\240Q\330\024\031\230\023\230A\230V\2402\240Q\330\024\036\230c\240\022\2403\240b\250\003\2502\250Q\340\024\027\220s\230!\2306\240\022\2403\240a\240v\250R\250w\260b\270\001\330\030\035\230X\240R\240q\330\030\036\230d\240\"\240D\250\001\250\021\330\030\034\230B\230b\240\003\2402\240R\240q\250\006\250b\260\001\330\030\037\230u\240B\240c\250\022\2504\250r\260\021\330\030\037\230u\240B\240c\250\022\2504\250r\260\021\340\030\034\230E\240\025\240a\240q\330\034!\240\025\240a\240u\250B\250b\260\002\260!\330\034\037\230s\240$\240a\330 &\240a\240v\250Q\330 %\240S\250\002\250!\330\020\022\220!\2205\230\001\330\020\022\220!\2205\230\001\340\004\013\2101\320\000\026\220a\360\014\000\005:\270\021\330\004\031\230\021\330\t\n\330\010\014\210E\220\025\220a\220u\230F\240!\2401\330\014\017\210w\220a\220q\330\020\021\330\014\021\220\031\230\"\230E\240\021\240#\240R\240u\250A\250Q\330\014\021\220\031\230\"\230E\240\021\240#\240R\240u\250A\250Q\330\014\027\220t\2301""\230C\230r\240\023\240B\240c\250\022\2501\330\014\017\210y\230\002\230\047\240\022\2401\330\020\033\2301\330\020\021\330\014\023\2201\220E\230\021\330\014\021\220\021\220(\230!\2305\240\001\240\024\240Q\330\014\026\220a\220x\230r\240\026\240s\250&\260\002\260+\270Q\330\014\024\220A\220V\2307\240\"\240A\330\014\025\220Q\330\010\013\210:\220S\230\007\230t\2406\250\023\250A\330\014\027\220z\240\022\2408\2503\250f\260B\260e\2706\300\021\300!\330\014\020\220\005\220U\230!\2305\240\006\240a\240q\330\020\030\230\001\230\026\230q\330\004\013\2101\320\000\036\230a\360\n\000\n\013\330\010\017\210u\220A\220S\230\003\2304\230t\2407\250*\260J\270h\300a\330\025\037\230z\250\034\3205E\300X\310V\320SY\320YZ";
+    #else /* compression: none (8306 bytes) */
+static const char bytes[] = " at 0x object>.: <MemoryView of <contiguous and direct><contiguous and indirect><strided and direct or indirect><strided and direct><strided and indirect>>?Cannot assign to read-only memoryviewInvalid cloud indexInvalid mode, expected \047c\047 or \047fortran\047, got Invalid pairInvalid shape in axis Invalid trial domainInvalid triangular indexInvalid wave or cloud arraysNote that Cython is deliberately stricter than PEP-484 and rejects subclasses of builtin types. If you need to pass subclasses then set the \047annotation_typing\047 directive to False.add_notecollections.abcdisableenablegcisenabledno default __reduce__ due to non-trivial __cinit__sim/fastphysics.pyxunable to allocate array data.unable to allocate shape and strides.ASCIIEllipsisGSequenceView.MemoryView__Pyx_PyDict_NextRef__annotate____class____class_getitem____dict____func____getstate____import____main____module____name____new____pyx_checksum__pyx_state__pyx_type__pyx_unpickle_Enum__pyx_vtable____qualname____reduce____reduce_cython____reduce_ex____set_name____setstate____setstate_cython____test___is_coroutineaabcaliveallocate_bufferangular_momentumasarrayasyncio.coroutinesbbasebh_forcesblack_hole_capturesblack_hole_cloud_kicksblocksbodiesbody_massbody_xbody_yboxboxesbudgetbudgetsccapture_radiuscapturedcell_sizecircularizationcline_in_tracebackcloud_masscollidecollide_shockedcompact_pairscos_acountcountscrossedddelta_timedistancedstdtdtypedtype_is_objectdwarfsdxdyelememptyencodeendenumerateerrorexpansionexponentfirst_dwarfflagsflashformatfortranfullfxfygmgravitygrowth_ratehhithitshole_masshole_vxhole_vyhole_xhole_yiia_distanceididximpulseindexint32int8intcintpitemsitemsizeixiyjkkernel_threadskilonova_distancelimitlocal_compact_gravitymmassmatchedmaxmax_depthmax_massmemviewmerge_chancemerger_cloud_batchmerger_wallmin_sizemodennamendimnearby_trialsneutron_starsnpnumpyobjoffset_xoffset_yorigin_xorigin_ypackpopprotostar_thresholdpulse_cloud_kicksradiiradiusravelreachregisterremovedripplerowscratchsetdef""aultshapeshockshock_durationshockedsim.fastphysicssin_asizesoft2softeningsrcstartstart_massstart_sizestatestepstopstrengthstructswirl_exponentswirl_radiusswirl_ratethetatrialstriangularuint8unpackupdateusedvaluesvelocityvxvywaveswidthworkersxyzerosO\200\001\330LM\360\014\000\005 \230r\240\026\240q\250\006\250f\260A\260T\270\026\270r\300\021\330\004\037\230r\240\026\240q\250\006\250f\260A\260T\270\026\270r\300\021\330\004*\250!\2501\250A\250Q\250j\270\001\330\004\033\2308\2407\250!\330\004\034\230A\230R\230q\240\001\240\022\2402\240U\320*:\270!\2701\270A\330\004\007\200r\210\022\2102\210S\220\001\220\026\220q\230\003\2303\230a\230v\240Q\240c\250\024\250[\270\004\270G\3006\310\021\310#\310S\320PQ\330\010\016\210j\230\001\230\021\330\t\n\330\010\014\210E\220\025\220a\220v\230V\2401\240A\330\014\020\220\006\220a\220q\330\014\017\210r\220\022\2202\220S\230\002\230#\230Q\330\020\026\220j\240\001\240\021\330\014\017\210q\330\020\024\220N\240\"\240B\240d\250!\2501\250A\250R\250r\260\021\260!\2604\260r\270\021\330\020\024\220B\220b\230\001\230\022\2301\230A\230R\230r\240\022\2402\240Q\240a\240q\330\020\023\2202\220R\220r\230\023\230B\230c\240\022\2403\240b\250\002\250\"\250C\250r\260\023\260A\330\024\032\230*\240A\240Q\330\020\023\2204\220w\230a\230t\2407\250!\2501\340\020\023\2204\220q\230\002\230#\230Q\230a\230q\330\014\017\210r\220\022\2202\220S\230\002\230\"\230B\230c\240\022\2403\240a\240v\250Q\250c\260\023\260B\260c\270\021\270&\300\001\300\021\330\020\026\220j\240\001\240\021\330\014\017\210s\220!\2201\220A\220R\220q\230\001\230\021\230$\230c\240\026\240t\2503\250a\250q\260\001\260\022\2601\260A\260Q\260d\270#\270Q\330\020\023\2201\220G\2303\230a\230x\240s\250!\330\020\030\230\001\330\004\013\2102\210X\220Q\220c\230\022\2308\2402\240X\250Q\250c\260\022\2601\200\001\340\004\034\230B\230f\240A\240S\250\006\250b\260\001\340\010\023\2201\320\024/\250q\330\010\017\210q\220\r\230Q\330\004\013\2103\210a\210y\230\002\230!\200\001\360\006\000\005\031\230\003\2301\230A\340\004 ""\240\002\240&\250\002\250#\250Q\330\004&\240b\250\006\250a\250s\260&\270\002\270!\340\004\027\320\027+\2501\330\004\010\210\005\210U\220!\2201\330\010\014\210F\220!\2201\330\010\r\210Q\210c\220\025\220a\220q\330\010\r\210Q\210c\220\025\220a\220q\330\010\r\210Q\210c\220\025\220a\220q\330\010\r\210Q\210c\220\025\220a\220q\330\010\r\210Q\210c\220\025\220a\220q\330\004\010\210\005\210U\220!\2201\330\010\014\210E\220\025\220a\220r\230\022\2303\230a\330\014\021\220\025\220a\220s\230#\230R\230u\240A\240S\250\001\330\014\021\220\025\220a\220s\230#\230R\230u\240A\240S\250\001\330\014\027\220u\230A\230T\240\021\330\014\023\2201\220D\230\001\330\014\026\220h\230c\240\025\240a\240s\250#\250R\250u\260A\260S\270\004\270C\270r\300\022\3003\300b\310\001\330\014\021\220\023\220B\220b\230\002\230!\330\014\021\220\023\220B\220b\230\002\230!\330\014\021\220\021\220#\220V\2303\230b\240\005\240Q\240c\250\021\330\014\021\220\021\220#\220V\2303\230b\240\005\240Q\240c\250\021\330\014\021\220\021\220#\220V\2303\230b\240\005\240Q\240c\250\021\330\014\021\220\021\220#\220V\2303\230b\240\005\240Q\240c\250\021\360\006\000\r\020\210w\220a\220s\230#\230W\240A\240Q\330\020\021\330\014\017\210r\220\023\220L\240\004\240I\250R\250q\330\020\026\220g\230R\230v\240Q\240d\250&\260\001\260\021\330\021\023\2202\220\\\240\024\240Y\250b\260\001\330\020\035\230W\240B\240f\250A\250T\260\026\260q\270\001\340\020\021\330\014\023\2201\220E\230\027\240\001\240\025\240a\330\004\010\210\005\210U\220!\2201\330\010\014\210F\220!\2201\330\010\t\210\026\210u\220A\220S\230\001\330\010\t\210\026\210u\220A\220S\230\001\330\004\013\2108\2201\200\001\360\n\000\005\031\230\001\230\026\230q\240\010\250\005\250V\2601\260A\360\006\000\005 \230r\240\026\240q\250\001\340\004\007\200u\210F\220!\2203\220c\230\022\2307\240!\2406\250\021\250$\250b\260\006\260a\260t\2702\270V\3001\300D\310\005\310V\320ST\320TX\320XZ\320Z[\330\010\016\210j\230\001\230\021\340\004&\240b\250\006\250b\260\002\260&\270\003\2704\320?Q\320QW\320WY\320Y`\320`f""\320fg\330\004\031\230\032\2401\240G\2501\250A\360\006\000\005\037\230b\240\002\240*\250A\250R\250r\260\021\330\004\035\230R\230v\240U\250#\250Q\250a\250q\340\t\n\330\010\014\210E\220\025\220a\220q\330\014\024\220A\220Q\220a\330\014\022\220!\2205\230\001\230\021\230!\2301\330\014\017\210q\220\005\220S\230\001\230\025\230a\230q\240\001\330\014\017\210q\220\005\220S\230\001\230\025\230a\230q\240\001\330\014\020\220\005\220U\230!\2305\240\001\240\027\250\003\2505\260\001\260\021\330\020\023\2201\220H\230A\230S\240\001\240\024\240Q\240a\240q\330\020\023\2201\220H\230A\230S\240\001\240\024\240Q\240a\240q\330\020\023\2201\220H\230A\230S\240\001\240\024\240Q\240a\240q\330\020\023\2201\220H\230A\230S\240\001\240\024\240Q\240a\240q\330\010\020\220\001\330\010\016\210f\220B\220a\330\014\025\220Q\220f\230B\230c\240\021\330\020\033\2301\230G\320#4\260A\330\020\026\220a\220q\230\001\230\031\240!\330\020\027\220q\230\005\230U\240!\2403\240c\250\024\250T\260\027\270\005\270Q\270b\300\004\300E\310\021\310\"\310D\320PU\320UV\320VX\320XY\330#*\250%\250q\260\002\260$\260e\270<\300q\330#(\250\001\250\022\2504\250u\260C\260q\270\001\270\026\270q\300\003\3001\300F\310!\3101\310A\310X\320UV\320V[\320[\\\320\\]\330\014\020\220\005\220U\230!\2303\230a\230q\330\020\024\220E\230\025\230a\230v\240Q\240a\330\024\032\230!\2304\230q\240\001\240\021\240\"\240B\240a\330\024\032\230#\230Q\330\024\026\220a\220x\230s\240!\330\024\026\220a\220x\230s\240!\330\024\031\230\021\230\047\240\021\330\014\024\220A\330\004\013\2102\210X\220Q\220a\200\001\360\020\000\005\024\2206\230\025\230a\230w\240b\250\001\330\004\023\2206\230\025\230a\230w\240b\250\001\360\006\000\005\034\230?\250!\330\t\n\330\010\014\210E\220\025\220a\220q\330\014\021\220\026\220u\230A\230Q\230a\230s\240\"\240A\330\014\021\220\026\220u\230A\230Q\230a\230s\240\"\240A\330\014\017\210s\220\"\220C\220r\230\022\2303\230c\240\022\2403\240b\250\002\250#\250S\260\002\260#\260R\260r\270\023\270C\270r\300\023\300B\300a\330\020\021\330\014\021\220""\021\220!\2203\220b\230\001\330\014\021\220\021\220!\2203\220b\230\001\330\014\021\220\023\220B\220c\230\022\2303\230b\240\001\330\014\017\210s\220\"\220A\330\020\021\330\014\023\2204\220q\230\001\330\014\025\220S\230\002\230%\230r\240\030\250\022\250:\260R\260s\270\"\270A\330\014\025\220S\230\002\230%\230r\240\030\250\022\250:\260R\260s\270\"\270A\330\014\016\210a\210v\220Q\330\014\016\210a\210v\220Q\330\014\030\230\007\230r\240\024\240Q\240c\250\022\2501\330\014\030\230\007\230r\240\024\240Q\240c\250\022\2501\330\004\013\210:\220Q\200\001\360\022\000\005\010\200r\210\022\2101\330\010\t\360\020\000\005\014\2101\210A\210T\220\027\230\001\230\021\230$\230g\240Q\240a\240t\2507\260!\2601\260D\270\007\270t\3001\300A\330\004\010\210\005\210U\220!\2203\220a\330\010\013\2101\210A\210S\220\002\220&\230\007\230q\240\001\240\021\330\010\013\2101\210A\210S\220\002\220&\230\007\230q\240\001\240\021\330\010\013\2101\210A\210S\220\002\220&\230\007\230q\240\001\240\021\330\010\013\2101\210A\210S\220\002\220&\230\007\230q\240\001\240\021\330\010\013\2104\210q\220\003\2202\220V\2307\240$\240a\240q\330\004\t\210\030\220\025\220b\230\t\240\021\330\004\t\210\036\220u\230B\230f\240B\240d\250\"\250A\330\004\t\210\036\220u\230B\230f\240B\240d\250\"\250A\330\004\r\210S\220\002\220!\340\004\007\200w\210b\220\002\220\"\220B\220b\230\002\230#\230W\240E\250\021\340\r\016\330\014\020\220\005\220U\230!\2301\330\020\023\2207\230!\2301\330\024\025\330\020\024\220E\230\025\230a\230q\330\024\027\220r\230\023\230B\230c\240\027\250\001\250\021\330\030\031\330\024\027\220z\240\021\240#\240S\250\006\250f\260D\270\004\270F\300)\3103\310a\330\"0\3200E\300Q\330\".\250j\270\014\300A\330\030\031\330\010\t\360\006\000\005\017\210b\220\006\220a\220s\230&\240\002\240!\330\004\017\210r\220\026\220q\230\007\230r\240\023\240F\250\"\250A\330\004\017\210r\220\026\220q\230\003\2306\240\022\2401\330\004 \240\001\330\004\"\240!\330\004!\240\021\340\t\n\330\010\014\210E\220\025\220a\220q\330\014\021\220\036\230q\240""\001\240\023\240B\240f\250B\250a\330\014\021\220\036\230q\240\001\240\023\240B\240f\250B\250a\330\014\020\220\001\220\025\220c\230\022\2303\230b\240\001\330\014\022\220!\2204\220q\230\003\2302\230V\2401\330\010\014\210E\220\025\220a\220q\330\014\022\220!\2202\220R\220v\230V\2401\240A\330\010\014\210E\220\025\220a\220q\330\014\021\220\021\220&\230\001\230\024\230Q\230g\240Q\330\014\022\220!\2204\220q\230\007\230q\330\010\014\210E\220\025\220a\220x\230t\2401\330\014\022\220!\2205\230\006\230a\230r\240\022\2401\330\010\016\210a\210u\220A\340\010\014\210E\220\025\220a\220q\330\014\017\210w\220a\220q\330\020\021\330\014\021\220\024\220Q\220c\230\022\2301\330\014\021\220\024\220Q\220c\230\022\2301\330\014\022\220#\220R\220u\230C\230r\240\027\250\001\330\014\022\220#\220R\220u\230C\230r\240\022\2402\240X\250S\260\002\260!\330\014\022\220#\220R\220u\230C\230r\240\027\250\001\330\014\022\220#\220R\220u\230C\230r\240\022\2402\240X\250S\260\002\260!\330\014\025\220Q\330\014\020\220\006\220e\2301\230E\240\024\240R\240q\330\020\024\220F\230%\230q\240\005\240T\250\022\2501\330\024\030\230\003\2302\230S\240\002\240!\330\024\030\230\005\230U\240!\2406\250\021\250$\250f\260A\260R\260r\270\021\330\030\034\230E\240\021\240!\330\030\033\2302\230S\240\002\240#\240W\250A\250Q\330\034\035\330\030\033\230:\240Q\240c\250\023\250F\260&\270\004\270D\300\006\300i\310s\320RS\330&4\3204I\310\021\330&2\260*\270L\310\001\330\034%\240Q\330\034\035\330\024\027\220q\330\030\031\330\020\023\2201\330\024\025\200\001\360\022\000\005\t\210\005\210U\220!\2201\330\010\014\210C\210q\220\001\330\010\013\2107\220!\2201\330\014\r\330\010\014\210E\220\025\220a\220r\230\022\2303\230a\330\014\020\220\003\2201\220A\330\014\017\210w\220a\220q\330\020\021\330\014\017\210z\230\021\230#\230S\240\006\240f\250D\260\004\260F\270)\3003\300a\330\032(\320(=\270Q\330\032&\240j\260\014\270A\330\020\021\200\001\360\024\000\005\033\230/\250\022\2501\330\t\n\330\010\014\210E\220\025\220a\220q\330\014\024\220A\220U\230!\330\014""\017\210t\2205\230\001\230\021\330\020\021\330\014\021\220\027\230\002\230!\2301\230A\330\014\021\220\027\230\002\230!\2301\230A\330\014\022\220\"\220A\220S\230\002\230)\2402\240Q\330\014\022\220\"\220A\220S\230\002\230)\2402\240Q\360\006\000\r\020\210s\220!\2204\220r\230\023\230A\230T\240\022\240?\260#\260S\270\001\270\024\270R\270s\300!\3004\300r\310\021\330\020\021\330\014\024\220C\220r\230\023\230B\230c\240\022\2401\330\014\017\210v\220R\220q\330\020\025\220S\230\002\230#\230R\230s\240\"\240D\250\002\250!\330\020\023\2202\220R\220q\330\024\030\230\001\330\025\027\220r\230\021\330\024\030\230\001\340\020\024\220A\330\014\021\220\023\220B\220b\230\002\230!\330\014\021\220\023\220B\220b\230\002\230!\330\014\017\210s\220\"\220C\220r\230\023\230B\230c\240\022\2401\330\020\030\230\001\230\025\230a\200\001\360\034\000\005\031\230\014\240A\340\004\034\230F\320\"3\2603\260h\270a\330\004\025\220X\230R\320\0372\260*\270B\270a\340\004\034\230A\360\010\000\005\010\200r\210\023\210A\330\010\022\220\"\220F\230\"\230C\320\0372\260&\270\002\270\047\300\026\300q\330\010\021\220\033\230A\230W\240A\240Q\330\014\027\220q\320\0303\2601\330\014\017\210u\220A\220Q\330\020\026\220a\220u\230J\240a\240v\250Q\250a\250q\260\004\260F\270!\2701\270A\270T\300\024\300W\310A\330\0475\260[\300\001\330\t\n\330\010\014\210E\220\025\220a\220q\330\014\017\210t\2205\230\001\230\021\330\020\021\330\014\017\210w\220c\230\021\330\020\030\230\006\230a\230q\340\020\030\230\n\240!\2406\250\021\250!\2501\250D\260\006\260a\260q\270\001\270\024\270T\300\027\310\001\330#1\260\033\270A\330\014\020\220\004\220G\2305\240\005\240U\250%\250u\260A\330\014\025\220[\240\005\240Z\250u\260A\330\014\027\220x\230r\240\021\330\014\027\220x\230r\240\021\330\014\016\210a\210v\220S\230\002\230!\330\014\016\210a\210v\220S\230\002\230!\330\014\017\210x\220s\230!\330\020\025\220Q\220a\330\020\025\220Q\330\020\031\230\022\2301\230C\230r\240\032\2502\250S\260\003\2602\260Q\260c\270\022\270:\300R\300q\330\020\030\230\013\2402\240X""\250R\250q\330\020\023\2206\230\022\2301\330\024\034\230A\330\020\027\220y\240\002\240\047\250\022\2501\330\020\022\220!\2206\230\024\230R\230q\330\020\022\220!\2206\230\024\230R\230q\330\020\031\230\022\2301\230C\230r\240\032\2502\250S\260\003\2602\260Q\260c\270\022\270:\300R\300q\330\020\027\320\027\047\240r\250\030\260\022\2601\330\020\023\2205\230\002\230!\330\024\033\2301\330\020\026\220a\220v\230R\230q\330\020\022\220!\2206\230\024\230R\230q\330\020\022\220!\2206\230\024\230R\230q\330\014\025\220S\230\002\230%\230r\240\032\2501\250C\250r\260\021\330\014\025\220S\230\002\230%\230r\240\032\2501\250C\250r\260\021\330\004\013\2107\220!\320\000\024\220A\360\014\000\005\010\200r\210\022\2101\330\010\017\210q\340\004 \240\002\240\"\240B\240b\250\002\250\"\250J\260b\270\001\330\004\032\230\"\230E\240\021\240*\250B\250d\260#\260V\2702\270Q\330\004\033\2302\230V\2401\240A\330\004\033\2302\230V\2401\240A\330\004\032\230\"\230F\240!\2401\330\004\033\2302\230V\2401\240A\330\004\033\2302\230V\2401\240A\330\004\033\2302\230V\2401\240A\330\004\033\2302\230V\2401\240K\250v\260R\260q\330\004%\240R\240v\250Q\250k\270\026\270r\300\021\330\004\037\230r\240\025\240a\240|\2603\260f\270B\270a\330\004\036\230b\240\005\240Q\240d\250#\250V\2602\260Q\330\004\035\230R\230v\240Q\240b\250\002\250#\250V\2602\260Q\330\004\035\230R\230v\240Q\240b\250\002\250#\250V\2602\260Q\330\004\034\230B\230f\240A\240R\240r\250\023\250F\260\"\260A\340\004\027\220u\230B\230c\240\032\2501\330\004\035\230R\230z\250\023\250L\270\013\3002\300Q\330\004\033\2302\230V\2401\240H\250B\250h\260f\270B\270a\360\016\000\005\032\230\026\230r\240\021\330\004\023\2201\340\t\n\340\010\017\210q\220\001\220\024\220W\230A\230Q\230d\240\047\250\021\250!\2504\250w\260a\260q\270\001\330\010\014\210E\220\025\220a\220s\230!\330\014\017\210q\220\001\220\023\220B\220f\230G\2401\240A\240Q\330\014\017\210q\220\001\220\023\220B\220f\230G\2401\240A\240Q\330\014\017\210q\220\001\220\023\220B\220f\230G\2401\240A\240Q\330\014\017\210q\220""\001\220\023\220B\220f\230G\2401\240A\240Q\330\010\020\220\005\220R\220q\330\010\013\2105\220\002\220%\220r\230\021\330\014\024\220E\230\022\2301\330\010\013\2106\220\022\2201\330\014\024\220A\330\010\020\220\006\220b\230\007\230r\240\021\360\006\000\t\026\220Q\330\010\013\2101\210E\220\026\220s\230!\2305\240\006\240c\250\021\250%\250w\260f\270A\270U\300!\340\010\014\210E\220\025\220a\220q\330\014\022\220!\330\014\024\220A\220W\230E\240\021\330\014\024\220A\220W\230A\360\006\000\r\024\2201\220G\2301\330\014\023\2201\330\014\022\220$\220b\230\001\330\020\027\220q\330\020\024\220H\230A\230Q\330\020\027\220x\230q\240\001\330\020\031\230\027\240\001\240\021\330\020\021\330\024\027\220q\330\030\033\2302\230Q\230f\240C\240q\330\034\037\230q\240\010\250\001\250\021\250!\330\034\037\230q\240\010\250\001\250\021\250!\340\034$\240B\240a\240v\250R\250r\260\021\260!\330\034\037\230q\240\t\250\023\250A\250V\2602\260R\260q\270\006\270b\300\001\300\021\300#\300R\300r\310\021\310$\310b\320PQ\330\034\037\230q\240\t\250\023\250A\250V\2602\260R\260q\270\006\270b\300\001\300\021\300#\300R\300r\310\021\310$\310b\320PQ\330\030\032\230!\2309\240B\240a\240q\330\024\035\230Q\330\024\027\220x\230q\240\006\240c\250\021\330\030\033\230:\240Q\240f\250D\260\001\330\034&\240a\240x\250q\330\034%\240Q\240f\250A\330\034\035\330\030\033\2306\240\021\240&\250\003\2501\330\034%\240Q\240e\250:\260Q\260a\330\034&\240a\240x\250q\330\034\035\340\030 \240\001\240\030\250\021\330\030\035\230Z\240q\250\001\330\030\"\240!\2409\250A\330\030\036\230c\240\024\240Q\330\034$\240A\240W\250A\330\034$\240A\240W\250A\330\034#\2401\240G\2501\330\034#\2401\330\034!\240\031\250!\2501\360\006\000\025\034\2303\230a\230v\240R\240q\330\024\030\230\001\330\024\031\230\023\230A\230Q\330\024\031\230\023\230A\230Q\330\024\027\220q\230\001\230\023\230C\230s\240!\2406\250\022\2501\330\030\035\230Q\330\030\035\230S\240\001\240\026\240r\250\021\330\024\027\220q\230\001\230\023\230C\230s\240!\2406\250\022\2501\330\030\035\230Q\330""\030\035\230S\240\001\240\026\240r\250\021\330\024\031\230\025\230a\230u\240B\240b\250\002\250!\330\024\027\220s\230$\230a\330\030\033\230;\240c\250\021\330\034!\240\021\330\034\035\330\030\035\230Q\330\030&\240a\330\030\033\2301\230F\240!\330\030\033\2301\230F\240!\330\030\033\2301\230F\240!\330\030\036\230a\230v\240V\2501\250F\260\"\260A\330\030\035\230Q\230e\2402\240R\240r\250\025\250a\330\024\033\2301\330\020\023\2204\220q\330\024\025\330\014\017\210t\2201\330\020\021\360\006\000\t\014\2101\340\020\033\2301\230O\320+C\3008\3102\310Q\330\020\031\230\021\230&\240\t\250\023\250B\250a\330\020\025\220Q\220a\220q\330\020\025\220Q\220a\220q\330\020\025\220R\220q\230\001\330\020\027\220q\330\020\027\220q\330\020\025\220Q\330\020\026\220a\220v\230Q\330\020\025\220S\230\002\230!\330\020\026\220c\230\022\2301\330\024\031\230\023\230B\230a\330\024\033\2306\240\021\240!\330\024\027\220x\230q\240\006\240c\250\021\330\030\034\230J\240a\240q\330\030\036\230b\240\004\240A\330\034\037\230r\240\023\240E\250\021\330 %\240Q\240a\240s\250\"\250A\330 %\240Q\240a\240s\250\"\250A\330 %\240S\250\002\250#\250R\250s\260\"\260C\260r\270\021\330 &\240d\250\"\250D\260\001\260\021\330 $\240B\240b\250\003\2502\250R\250q\260\003\2602\260Q\330 \047\240u\250B\250c\260\022\2604\260r\270\021\330 \047\240u\250B\250c\260\022\2604\260r\270\021\330\034 \240\t\250\021\250!\330\030\031\330\024\031\230\023\230A\230V\2402\240Q\330\024\031\230\023\230A\230V\2402\240Q\330\024\036\230c\240\022\2403\240b\250\003\2502\250Q\340\024\027\220s\230!\2306\240\022\2403\240a\240v\250R\250w\260b\270\001\330\030\035\230X\240R\240q\330\030\036\230d\240\"\240D\250\001\250\021\330\030\034\230B\230b\240\003\2402\240R\240q\250\006\250b\260\001\330\030\037\230u\240B\240c\250\022\2504\250r\260\021\330\030\037\230u\240B\240c\250\022\2504\250r\260\021\340\030\034\230E\240\025\240a\240q\330\034!\240\025\240a\240u\250B\250b\260\002\260!\330\034\037\230s\240$\240a\330 &\240a\240v\250Q\330 %\240S\250\002\250!\330\020\022\220!\2205""\230\001\330\020\022\220!\2205\230\001\340\004\013\2101\320\000\026\220a\360\014\000\005:\270\021\330\004\031\230\021\330\t\n\330\010\014\210E\220\025\220a\220u\230F\240!\2401\330\014\017\210w\220a\220q\330\020\021\330\014\021\220\031\230\"\230E\240\021\240#\240R\240u\250A\250Q\330\014\021\220\031\230\"\230E\240\021\240#\240R\240u\250A\250Q\330\014\027\220t\2301\230C\230r\240\023\240B\240c\250\022\2501\330\014\017\210y\230\002\230\047\240\022\2401\330\020\033\2301\330\020\021\330\014\023\2201\220E\230\021\330\014\021\220\021\220(\230!\2305\240\001\240\024\240Q\330\014\026\220a\220x\230r\240\026\240s\250&\260\002\260+\270Q\330\014\024\220A\220V\2307\240\"\240A\330\014\025\220Q\330\010\013\210:\220S\230\007\230t\2406\250\023\250A\330\014\027\220z\240\022\2408\2503\250f\260B\260e\2706\300\021\300!\330\014\020\220\005\220U\230!\2305\240\006\240a\240q\330\020\030\230\001\230\026\230q\330\004\013\2101\320\000\036\230a\360\n\000\n\013\330\010\017\210u\220A\220S\230\003\2304\230t\2407\250*\260J\270h\300a\330\025\037\230z\250\034\3205E\300X\310V\320SY\320YZ";
     PyObject *data = NULL;
     #define __Pyx_DecompressString_UNUSED
     #define __Pyx_DecompressString_LZSS_UNUSED
     #endif
     PyObject **stringtab = __pyx_mstate->__pyx_string_tab;
     Py_ssize_t pos = 0;
-    for (int i = 0; i < 226; i++) {
+    for (int i = 0; i < 230; i++) {
       Py_ssize_t bytes_length = str_length_index[i].length;
       PyObject *string = PyUnicode_DecodeUTF8(bytes + pos, bytes_length, NULL);
       if (likely(string) && i >= 31) PyUnicode_InternInPlace(&string);
@@ -33464,8 +34157,8 @@ static const char bytes[] = " at 0x object>.: <MemoryView of <contiguous and dir
       stringtab[i] = string;
       pos += bytes_length;
     }
-    for (int i = 226; i < 238; i++) {
-      Py_ssize_t bytes_length = bytes_length_index[i-226].length;
+    for (int i = 230; i < 243; i++) {
+      Py_ssize_t bytes_length = bytes_length_index[i-230].length;
       PyObject *string = PyBytes_FromStringAndSize(bytes + pos, bytes_length);
       stringtab[i] = string;
       pos += bytes_length;
@@ -33475,15 +34168,15 @@ static const char bytes[] = " at 0x object>.: <MemoryView of <contiguous and dir
       }
     }
     Py_XDECREF(data);
-    for (Py_ssize_t i = 0; i < 238; i++) {
+    for (Py_ssize_t i = 0; i < 243; i++) {
       if (unlikely(PyObject_Hash(stringtab[i]) == -1)) {
         __PYX_ERR(0, 1, __pyx_L1_error)
       }
     }
     #if CYTHON_IMMORTAL_CONSTANTS
     {
-      PyObject **table = stringtab + 226;
-      for (Py_ssize_t i=0; i<12; ++i) {
+      PyObject **table = stringtab + 230;
+      for (Py_ssize_t i=0; i<13; ++i) {
         #if PY_VERSION_HEX >= 0x030F0000
         PyUnstable_SetImmortal(table[i]);
         #elif CYTHON_COMPILING_IN_CPYTHON_FREETHREADING
@@ -33506,17 +34199,17 @@ static const char bytes[] = " at 0x object>.: <MemoryView of <contiguous and dir
   }
   {
     PyObject **numbertab = __pyx_mstate->__pyx_number_tab + 0;
-    int8_t const cint_constants_1[] = {0,-1,5};
+    int8_t const cint_constants_1[] = {0,-1,1,4,5};
     int32_t const cint_constants_4[] = {136983863L};
-    for (int i = 0; i < 4; i++) {
-      numbertab[i] = PyLong_FromLong((i < 3 ? cint_constants_1[i - 0] : cint_constants_4[i - 3]));
+    for (int i = 0; i < 6; i++) {
+      numbertab[i] = PyLong_FromLong((i < 5 ? cint_constants_1[i - 0] : cint_constants_4[i - 5]));
       if (unlikely(!numbertab[i])) __PYX_ERR(0, 1, __pyx_L1_error)
     }
   }
   #if CYTHON_IMMORTAL_CONSTANTS
   {
     PyObject **table = __pyx_mstate->__pyx_number_tab;
-    for (Py_ssize_t i=0; i<4; ++i) {
+    for (Py_ssize_t i=0; i<6; ++i) {
       #if PY_VERSION_HEX >= 0x030F0000
       PyUnstable_SetImmortal(table[i]);
       #elif CYTHON_COMPILING_IN_CPYTHON_FREETHREADING
@@ -33595,34 +34288,39 @@ static int __Pyx_CreateCodeObjects(__pyx_mstatetype *__pyx_mstate) {
     __pyx_mstate_global->__pyx_codeobj_tab[4] = __Pyx_PyCode_New(descr, varnames, __pyx_mstate->__pyx_kp_u_sim_fastphysics_pyx, __pyx_mstate->__pyx_n_u_compact_pairs, __pyx_mstate->__pyx_kp_b_iso88591_1A_Q_b_as_1_U_1_F_1_Qc_aq_Qc_aq, tuple_dedup_map); if (unlikely(!__pyx_mstate_global->__pyx_codeobj_tab[4])) goto bad;
   }
   {
-    const __Pyx_PyCode_New_function_description descr = {20, 0, 0, 20, (unsigned int)(CO_OPTIMIZED|CO_NEWLOCALS), 444};
+    const __Pyx_PyCode_New_function_description descr = {0, 0, 0, 2, (unsigned int)(CO_OPTIMIZED|CO_NEWLOCALS), 444};
+    PyObject* const varnames[] = {__pyx_mstate->__pyx_n_u_workers, __pyx_mstate->__pyx_n_u_i};
+    __pyx_mstate_global->__pyx_codeobj_tab[5] = __Pyx_PyCode_New(descr, varnames, __pyx_mstate->__pyx_kp_u_sim_fastphysics_pyx, __pyx_mstate->__pyx_n_u_kernel_threads, __pyx_mstate->__pyx_kp_b_iso88591_BfAS_b_1_q_q_Q_3ay, tuple_dedup_map); if (unlikely(!__pyx_mstate_global->__pyx_codeobj_tab[5])) goto bad;
+  }
+  {
+    const __Pyx_PyCode_New_function_description descr = {20, 0, 0, 20, (unsigned int)(CO_OPTIMIZED|CO_NEWLOCALS), 475};
     PyObject* const varnames[] = {__pyx_mstate->__pyx_n_u_x, __pyx_mstate->__pyx_n_u_y, __pyx_mstate->__pyx_n_u_vx, __pyx_mstate->__pyx_n_u_vy, __pyx_mstate->__pyx_n_u_cloud_mass, __pyx_mstate->__pyx_n_u_alive, __pyx_mstate->__pyx_n_u_n, __pyx_mstate->__pyx_n_u_hole_x, __pyx_mstate->__pyx_n_u_hole_y, __pyx_mstate->__pyx_n_u_hole_vx, __pyx_mstate->__pyx_n_u_hole_vy, __pyx_mstate->__pyx_n_u_hole_mass, __pyx_mstate->__pyx_n_u_delta_time, __pyx_mstate->__pyx_n_u_swirl_radius, __pyx_mstate->__pyx_n_u_angular_momentum, __pyx_mstate->__pyx_n_u_gravity, __pyx_mstate->__pyx_n_u_softening, __pyx_mstate->__pyx_n_u_swirl_exponent, __pyx_mstate->__pyx_n_u_swirl_rate, __pyx_mstate->__pyx_n_u_circularization};
-    __pyx_mstate_global->__pyx_codeobj_tab[5] = __Pyx_PyCode_New(descr, varnames, __pyx_mstate->__pyx_kp_u_sim_fastphysics_pyx, __pyx_mstate->__pyx_n_u_black_hole_cloud_kicks, __pyx_mstate->__pyx_kp_b_iso88591_A_F_33ha_E_aq_t5_1A_1A_4q_2S_Rq, tuple_dedup_map); if (unlikely(!__pyx_mstate_global->__pyx_codeobj_tab[5])) goto bad;
+    __pyx_mstate_global->__pyx_codeobj_tab[6] = __Pyx_PyCode_New(descr, varnames, __pyx_mstate->__pyx_kp_u_sim_fastphysics_pyx, __pyx_mstate->__pyx_n_u_black_hole_cloud_kicks, __pyx_mstate->__pyx_kp_b_iso88591_A_F_33ha_XR_2_Ba_A_r_A_F_C_2_q, tuple_dedup_map); if (unlikely(!__pyx_mstate_global->__pyx_codeobj_tab[6])) goto bad;
   }
   {
-    const __Pyx_PyCode_New_function_description descr = {13, 0, 0, 13, (unsigned int)(CO_OPTIMIZED|CO_NEWLOCALS), 503};
+    const __Pyx_PyCode_New_function_description descr = {13, 0, 0, 13, (unsigned int)(CO_OPTIMIZED|CO_NEWLOCALS), 542};
     PyObject* const varnames[] = {__pyx_mstate->__pyx_n_u_x, __pyx_mstate->__pyx_n_u_y, __pyx_mstate->__pyx_n_u_vx, __pyx_mstate->__pyx_n_u_vy, __pyx_mstate->__pyx_n_u_alive, __pyx_mstate->__pyx_n_u_captured, __pyx_mstate->__pyx_n_u_n, __pyx_mstate->__pyx_n_u_hole_x, __pyx_mstate->__pyx_n_u_hole_y, __pyx_mstate->__pyx_n_u_hole_vx, __pyx_mstate->__pyx_n_u_hole_vy, __pyx_mstate->__pyx_n_u_delta_time, __pyx_mstate->__pyx_n_u_capture_radius};
-    __pyx_mstate_global->__pyx_codeobj_tab[6] = __Pyx_PyCode_New(descr, varnames, __pyx_mstate->__pyx_kp_u_sim_fastphysics_pyx, __pyx_mstate->__pyx_n_u_black_hole_captures, __pyx_mstate->__pyx_kp_b_iso88591_1_E_aq_AU_t5_1A_1A_AS_2Q_AS_2Q, tuple_dedup_map); if (unlikely(!__pyx_mstate_global->__pyx_codeobj_tab[6])) goto bad;
+    __pyx_mstate_global->__pyx_codeobj_tab[7] = __Pyx_PyCode_New(descr, varnames, __pyx_mstate->__pyx_kp_u_sim_fastphysics_pyx, __pyx_mstate->__pyx_n_u_black_hole_captures, __pyx_mstate->__pyx_kp_b_iso88591_1_E_aq_AU_t5_1A_1A_AS_2Q_AS_2Q, tuple_dedup_map); if (unlikely(!__pyx_mstate_global->__pyx_codeobj_tab[7])) goto bad;
   }
   {
-    const __Pyx_PyCode_New_function_description descr = {14, 0, 0, 14, (unsigned int)(CO_OPTIMIZED|CO_NEWLOCALS), 606};
+    const __Pyx_PyCode_New_function_description descr = {14, 0, 0, 14, (unsigned int)(CO_OPTIMIZED|CO_NEWLOCALS), 645};
     PyObject* const varnames[] = {__pyx_mstate->__pyx_n_u_x, __pyx_mstate->__pyx_n_u_y, __pyx_mstate->__pyx_n_u_vx, __pyx_mstate->__pyx_n_u_vy, __pyx_mstate->__pyx_n_u_shock, __pyx_mstate->__pyx_n_u_origin_x, __pyx_mstate->__pyx_n_u_origin_y, __pyx_mstate->__pyx_n_u_radius, __pyx_mstate->__pyx_n_u_width, __pyx_mstate->__pyx_n_u_strength, __pyx_mstate->__pyx_n_u_exponent, __pyx_mstate->__pyx_n_u_delta_time, __pyx_mstate->__pyx_n_u_shock_duration, __pyx_mstate->__pyx_n_u_budget};
-    __pyx_mstate_global->__pyx_codeobj_tab[7] = __Pyx_PyCode_New(descr, varnames, __pyx_mstate->__pyx_kp_u_sim_fastphysics_pyx, __pyx_mstate->__pyx_n_u_pulse_cloud_kicks, __pyx_mstate->__pyx_kp_b_iso88591_a_uAS_4t7_Jha_z_5EXVSYYZ, tuple_dedup_map); if (unlikely(!__pyx_mstate_global->__pyx_codeobj_tab[7])) goto bad;
+    __pyx_mstate_global->__pyx_codeobj_tab[8] = __Pyx_PyCode_New(descr, varnames, __pyx_mstate->__pyx_kp_u_sim_fastphysics_pyx, __pyx_mstate->__pyx_n_u_pulse_cloud_kicks, __pyx_mstate->__pyx_kp_b_iso88591_a_uAS_4t7_Jha_z_5EXVSYYZ, tuple_dedup_map); if (unlikely(!__pyx_mstate_global->__pyx_codeobj_tab[8])) goto bad;
   }
   {
-    const __Pyx_PyCode_New_function_description descr = {9, 0, 0, 24, (unsigned int)(CO_OPTIMIZED|CO_NEWLOCALS), 616};
+    const __Pyx_PyCode_New_function_description descr = {9, 0, 0, 24, (unsigned int)(CO_OPTIMIZED|CO_NEWLOCALS), 655};
     PyObject* const varnames[] = {__pyx_mstate->__pyx_n_u_x, __pyx_mstate->__pyx_n_u_y, __pyx_mstate->__pyx_n_u_vx, __pyx_mstate->__pyx_n_u_vy, __pyx_mstate->__pyx_n_u_shock, __pyx_mstate->__pyx_n_u_waves, __pyx_mstate->__pyx_n_u_width, __pyx_mstate->__pyx_n_u_delta_time, __pyx_mstate->__pyx_n_u_shock_duration, __pyx_mstate->__pyx_n_u_n, __pyx_mstate->__pyx_n_u_m, __pyx_mstate->__pyx_n_u_start, __pyx_mstate->__pyx_n_u_j, __pyx_mstate->__pyx_n_u_i, __pyx_mstate->__pyx_n_u_end, __pyx_mstate->__pyx_n_u_row, __pyx_mstate->__pyx_n_u_counts, __pyx_mstate->__pyx_n_u_budgets, __pyx_mstate->__pyx_n_u_hit, __pyx_mstate->__pyx_n_u_scratch, __pyx_mstate->__pyx_n_u_hits, __pyx_mstate->__pyx_n_u_blocks, __pyx_mstate->__pyx_n_u_boxes, __pyx_mstate->__pyx_n_u_box};
-    __pyx_mstate_global->__pyx_codeobj_tab[8] = __Pyx_PyCode_New(descr, varnames, __pyx_mstate->__pyx_kp_u_sim_fastphysics_pyx, __pyx_mstate->__pyx_n_u_merger_cloud_batch, __pyx_mstate->__pyx_kp_b_iso88591_q_V1A_r_q_uF_3c_7_6_b_at2V1D_VS, tuple_dedup_map); if (unlikely(!__pyx_mstate_global->__pyx_codeobj_tab[8])) goto bad;
+    __pyx_mstate_global->__pyx_codeobj_tab[9] = __Pyx_PyCode_New(descr, varnames, __pyx_mstate->__pyx_kp_u_sim_fastphysics_pyx, __pyx_mstate->__pyx_n_u_merger_cloud_batch, __pyx_mstate->__pyx_kp_b_iso88591_q_V1A_r_q_uF_3c_7_6_b_at2V1D_VS, tuple_dedup_map); if (unlikely(!__pyx_mstate_global->__pyx_codeobj_tab[9])) goto bad;
   }
   {
-    const __Pyx_PyCode_New_function_description descr = {14, 0, 0, 14, (unsigned int)(CO_OPTIMIZED|CO_NEWLOCALS), 666};
+    const __Pyx_PyCode_New_function_description descr = {14, 0, 0, 14, (unsigned int)(CO_OPTIMIZED|CO_NEWLOCALS), 705};
     PyObject* const varnames[] = {__pyx_mstate->__pyx_n_u_radii, __pyx_mstate->__pyx_n_u_cos_a, __pyx_mstate->__pyx_n_u_sin_a, __pyx_mstate->__pyx_n_u_velocity, __pyx_mstate->__pyx_n_u_flash, __pyx_mstate->__pyx_n_u_crossed, __pyx_mstate->__pyx_n_u_offset_x, __pyx_mstate->__pyx_n_u_offset_y, __pyx_mstate->__pyx_n_u_radius, __pyx_mstate->__pyx_n_u_width, __pyx_mstate->__pyx_n_u_impulse, __pyx_mstate->__pyx_n_u_limit, __pyx_mstate->__pyx_n_u_expansion, __pyx_mstate->__pyx_n_u_ripple};
-    __pyx_mstate_global->__pyx_codeobj_tab[9] = __Pyx_PyCode_New(descr, varnames, __pyx_mstate->__pyx_kp_u_sim_fastphysics_pyx, __pyx_mstate->__pyx_n_u_merger_wall, __pyx_mstate->__pyx_kp_b_iso88591_a_E_auF_1_waq_E_RuAQ_E_RuAQ_t1C, tuple_dedup_map); if (unlikely(!__pyx_mstate_global->__pyx_codeobj_tab[9])) goto bad;
+    __pyx_mstate_global->__pyx_codeobj_tab[10] = __Pyx_PyCode_New(descr, varnames, __pyx_mstate->__pyx_kp_u_sim_fastphysics_pyx, __pyx_mstate->__pyx_n_u_merger_wall, __pyx_mstate->__pyx_kp_b_iso88591_a_E_auF_1_waq_E_RuAQ_E_RuAQ_t1C, tuple_dedup_map); if (unlikely(!__pyx_mstate_global->__pyx_codeobj_tab[10])) goto bad;
   }
   {
-    const __Pyx_PyCode_New_function_description descr = {6, 0, 0, 18, (unsigned int)(CO_OPTIMIZED|CO_NEWLOCALS), 696};
+    const __Pyx_PyCode_New_function_description descr = {6, 0, 0, 18, (unsigned int)(CO_OPTIMIZED|CO_NEWLOCALS), 735};
     PyObject* const varnames[] = {__pyx_mstate->__pyx_n_u_trials, __pyx_mstate->__pyx_n_u_x, __pyx_mstate->__pyx_n_u_y, __pyx_mstate->__pyx_n_u_n, __pyx_mstate->__pyx_n_u_reach, __pyx_mstate->__pyx_n_u_shocked, __pyx_mstate->__pyx_n_u_src, __pyx_mstate->__pyx_n_u_dst, __pyx_mstate->__pyx_n_u_k, __pyx_mstate->__pyx_n_u_h, __pyx_mstate->__pyx_n_u_a, __pyx_mstate->__pyx_n_u_b, __pyx_mstate->__pyx_n_u_i, __pyx_mstate->__pyx_n_u_j, __pyx_mstate->__pyx_n_u_m, __pyx_mstate->__pyx_n_u_used, __pyx_mstate->__pyx_n_u_triangular, __pyx_mstate->__pyx_n_u_limit};
-    __pyx_mstate_global->__pyx_codeobj_tab[10] = __Pyx_PyCode_New(descr, varnames, __pyx_mstate->__pyx_kp_u_sim_fastphysics_pyx, __pyx_mstate->__pyx_n_u_nearby_trials, __pyx_mstate->__pyx_kp_b_iso88591_LM_r_q_fAT_r_r_q_fAT_r_1AQj_87, tuple_dedup_map); if (unlikely(!__pyx_mstate_global->__pyx_codeobj_tab[10])) goto bad;
+    __pyx_mstate_global->__pyx_codeobj_tab[11] = __Pyx_PyCode_New(descr, varnames, __pyx_mstate->__pyx_kp_u_sim_fastphysics_pyx, __pyx_mstate->__pyx_n_u_nearby_trials, __pyx_mstate->__pyx_kp_b_iso88591_LM_r_q_fAT_r_r_q_fAT_r_1AQj_87, tuple_dedup_map); if (unlikely(!__pyx_mstate_global->__pyx_codeobj_tab[11])) goto bad;
   }
   Py_DECREF(tuple_dedup_map);
   return 0;
@@ -33740,6 +34438,246 @@ end:
     return (__Pyx_RefNannyAPIStruct *)r;
 }
 #endif
+
+/* FastTypeChecks (used by GivenExceptionMatches) */
+#if CYTHON_COMPILING_IN_CPYTHON
+static int __Pyx_InBases(PyTypeObject *a, PyTypeObject *b) {
+    while (a) {
+        a = __Pyx_PyType_GetSlot(a, tp_base, PyTypeObject*);
+        if (a == b)
+            return 1;
+    }
+    return b == &PyBaseObject_Type;
+}
+static CYTHON_INLINE int __Pyx_IsSubtype(PyTypeObject *a, PyTypeObject *b) {
+    PyObject *mro;
+    if (a == b) return 1;
+    mro = a->tp_mro;
+    if (likely(mro)) {
+        Py_ssize_t i, n;
+        n = PyTuple_GET_SIZE(mro);
+        for (i = 0; i < n; i++) {
+            if (PyTuple_GET_ITEM(mro, i) == (PyObject *)b)
+                return 1;
+        }
+        return 0;
+    }
+    return __Pyx_InBases(a, b);
+}
+static CYTHON_INLINE int __Pyx_IsAnySubtype2(PyTypeObject *cls, PyTypeObject *a, PyTypeObject *b) {
+    PyObject *mro;
+    if (cls == a || cls == b) return 1;
+    mro = cls->tp_mro;
+    if (likely(mro)) {
+        Py_ssize_t i, n;
+        n = PyTuple_GET_SIZE(mro);
+        for (i = 0; i < n; i++) {
+            PyObject *base = PyTuple_GET_ITEM(mro, i);
+            if (base == (PyObject *)a || base == (PyObject *)b)
+                return 1;
+        }
+        return 0;
+    }
+    return __Pyx_InBases(cls, a) || __Pyx_InBases(cls, b);
+}
+#endif
+
+/* PyErrFetchRestore (used by GivenExceptionMatches) */
+#if CYTHON_FAST_THREAD_STATE
+static CYTHON_INLINE void __Pyx_ErrRestoreInState(PyThreadState *tstate, PyObject *type, PyObject *value, PyObject *tb) {
+#if PY_VERSION_HEX >= 0x030C00A6
+    PyObject *tmp_value;
+    assert(type == NULL || (value != NULL && type == (PyObject*) Py_TYPE(value)));
+    if (value) {
+        #if CYTHON_COMPILING_IN_CPYTHON
+        if (unlikely(((PyBaseExceptionObject*) value)->traceback != tb))
+        #endif
+            PyException_SetTraceback(value, tb);
+    }
+    tmp_value = tstate->current_exception;
+    tstate->current_exception = value;
+    Py_XDECREF(tmp_value);
+    Py_XDECREF(type);
+    Py_XDECREF(tb);
+#else
+    PyObject *tmp_type, *tmp_value, *tmp_tb;
+    tmp_type = tstate->curexc_type;
+    tmp_value = tstate->curexc_value;
+    tmp_tb = tstate->curexc_traceback;
+    tstate->curexc_type = type;
+    tstate->curexc_value = value;
+    tstate->curexc_traceback = tb;
+    Py_XDECREF(tmp_type);
+    Py_XDECREF(tmp_value);
+    Py_XDECREF(tmp_tb);
+#endif
+}
+static CYTHON_INLINE void __Pyx_ErrFetchInState(PyThreadState *tstate, PyObject **type, PyObject **value, PyObject **tb) {
+#if PY_VERSION_HEX >= 0x030C00A6
+    PyObject* exc_value;
+    exc_value = tstate->current_exception;
+    tstate->current_exception = 0;
+    *value = exc_value;
+    *type = NULL;
+    *tb = NULL;
+    if (exc_value) {
+        *type = (PyObject*) Py_TYPE(exc_value);
+        Py_INCREF(*type);
+        #if CYTHON_COMPILING_IN_CPYTHON
+        *tb = ((PyBaseExceptionObject*) exc_value)->traceback;
+        Py_XINCREF(*tb);
+        #else
+        *tb = PyException_GetTraceback(exc_value);
+        #endif
+    }
+#else
+    *type = tstate->curexc_type;
+    *value = tstate->curexc_value;
+    *tb = tstate->curexc_traceback;
+    tstate->curexc_type = 0;
+    tstate->curexc_value = 0;
+    tstate->curexc_traceback = 0;
+#endif
+}
+#endif
+
+/* GivenExceptionMatches (used by PyErrExceptionMatches) */
+#if CYTHON_COMPILING_IN_CPYTHON
+static CYTHON_INLINE int __Pyx_inner_PyErr_GivenExceptionMatches2(PyObject *err, PyObject* exc_type1, PyObject *exc_type2) {
+    if (exc_type1) {
+        return __Pyx_IsAnySubtype2((PyTypeObject*)err, (PyTypeObject*)exc_type1, (PyTypeObject*)exc_type2);
+    } else {
+        return __Pyx_IsSubtype((PyTypeObject*)err, (PyTypeObject*)exc_type2);
+    }
+}
+static int __Pyx_PyErr_GivenExceptionMatchesTuple(PyObject *exc_type, PyObject *tuple) {
+    Py_ssize_t i, n;
+    assert(PyExceptionClass_Check(exc_type));
+    n = PyTuple_GET_SIZE(tuple);
+    for (i=0; i<n; i++) {
+        if (exc_type == PyTuple_GET_ITEM(tuple, i)) return 1;
+    }
+    for (i=0; i<n; i++) {
+        PyObject *t = PyTuple_GET_ITEM(tuple, i);
+        if (likely(PyExceptionClass_Check(t))) {
+            if (__Pyx_inner_PyErr_GivenExceptionMatches2(exc_type, NULL, t)) return 1;
+        } else {
+        }
+    }
+    return 0;
+}
+static CYTHON_INLINE int __Pyx_PyErr_GivenExceptionMatches(PyObject *err, PyObject* exc_type) {
+    if (likely(err == exc_type)) return 1;
+    if (likely(PyExceptionClass_Check(err))) {
+        if (likely(PyExceptionClass_Check(exc_type))) {
+            return __Pyx_inner_PyErr_GivenExceptionMatches2(err, NULL, exc_type);
+        } else if (likely(PyTuple_Check(exc_type))) {
+            return __Pyx_PyErr_GivenExceptionMatchesTuple(err, exc_type);
+        } else {
+        }
+    }
+    return PyErr_GivenExceptionMatches(err, exc_type);
+}
+static CYTHON_INLINE int __Pyx_PyErr_GivenExceptionMatches2(PyObject *err, PyObject *exc_type1, PyObject *exc_type2) {
+    assert(PyExceptionClass_Check(exc_type1));
+    assert(PyExceptionClass_Check(exc_type2));
+    if (likely(err == exc_type1 || err == exc_type2)) return 1;
+    if (likely(PyExceptionClass_Check(err))) {
+        return __Pyx_inner_PyErr_GivenExceptionMatches2(err, exc_type1, exc_type2);
+    }
+    return (PyErr_GivenExceptionMatches(err, exc_type1) || PyErr_GivenExceptionMatches(err, exc_type2));
+}
+#endif
+
+/* PyErrExceptionMatches (used by PyObjectGetAttrStrNoError) */
+#if CYTHON_FAST_THREAD_STATE
+static int __Pyx_PyErr_ExceptionMatchesTuple(PyObject *exc_type, PyObject *tuple) {
+    Py_ssize_t i, n;
+    n = PyTuple_GET_SIZE(tuple);
+    for (i=0; i<n; i++) {
+        if (exc_type == PyTuple_GET_ITEM(tuple, i)) return 1;
+    }
+    for (i=0; i<n; i++) {
+        if (__Pyx_PyErr_GivenExceptionMatches(exc_type, PyTuple_GET_ITEM(tuple, i))) return 1;
+    }
+    return 0;
+}
+static CYTHON_INLINE int __Pyx_PyErr_ExceptionMatchesInState(PyThreadState* tstate, PyObject* err) {
+    int result;
+    PyObject *exc_type;
+#if PY_VERSION_HEX >= 0x030C00A6
+    PyObject *current_exception = tstate->current_exception;
+    if (unlikely(!current_exception)) return 0;
+    exc_type = (PyObject*) Py_TYPE(current_exception);
+    if (exc_type == err) return 1;
+#else
+    exc_type = tstate->curexc_type;
+    if (exc_type == err) return 1;
+    if (unlikely(!exc_type)) return 0;
+#endif
+    #if CYTHON_AVOID_BORROWED_REFS
+    Py_INCREF(exc_type);
+    #endif
+    if (unlikely(PyTuple_Check(err))) {
+        result = __Pyx_PyErr_ExceptionMatchesTuple(exc_type, err);
+    } else {
+        result = __Pyx_PyErr_GivenExceptionMatches(exc_type, err);
+    }
+    #if CYTHON_AVOID_BORROWED_REFS
+    Py_DECREF(exc_type);
+    #endif
+    return result;
+}
+#endif
+
+/* PyObjectGetAttrStr (used by PyObjectGetAttrStrNoError) */
+#if CYTHON_USE_TYPE_SLOTS
+static CYTHON_INLINE PyObject* __Pyx_PyObject_GetAttrStr(PyObject* obj, PyObject* attr_name) {
+    PyTypeObject* tp = Py_TYPE(obj);
+    if (likely(tp->tp_getattro))
+        return tp->tp_getattro(obj, attr_name);
+    return PyObject_GetAttr(obj, attr_name);
+}
+#endif
+
+/* PyObjectGetAttrStrNoError (used by GetBuiltinName) */
+#if __PYX_LIMITED_VERSION_HEX < 0x030d0000
+static void __Pyx_PyObject_GetAttrStr_ClearAttributeError(void) {
+    __Pyx_PyThreadState_declare
+    __Pyx_PyThreadState_assign
+    if (likely(__Pyx_PyErr_ExceptionMatches(PyExc_AttributeError)))
+        __Pyx_PyErr_Clear();
+}
+#endif
+static CYTHON_INLINE PyObject* __Pyx_PyObject_GetAttrStrNoError(PyObject* obj, PyObject* attr_name) {
+    PyObject *result;
+#if __PYX_LIMITED_VERSION_HEX >= 0x030d0000
+    (void) PyObject_GetOptionalAttr(obj, attr_name, &result);
+    return result;
+#else
+#if CYTHON_COMPILING_IN_CPYTHON && CYTHON_USE_TYPE_SLOTS
+    PyTypeObject* tp = Py_TYPE(obj);
+    if (likely(tp->tp_getattro == PyObject_GenericGetAttr)) {
+        return _PyObject_GenericGetAttrWithDict(obj, attr_name, NULL, 1);
+    }
+#endif
+    result = __Pyx_PyObject_GetAttrStr(obj, attr_name);
+    if (unlikely(!result)) {
+        __Pyx_PyObject_GetAttrStr_ClearAttributeError();
+    }
+    return result;
+#endif
+}
+
+/* GetBuiltinName */
+static PyObject *__Pyx_GetBuiltinName(PyObject *name) {
+    PyObject* result = __Pyx_PyObject_GetAttrStrNoError(__pyx_mstate_global->__pyx_b, name);
+    if (unlikely(!result) && !PyErr_Occurred()) {
+        PyErr_Format(PyExc_NameError,
+            "name '%U' is not defined", name);
+    }
+    return result;
+}
 
 /* CopyObjectArray (used by TupleOrListFromArrayImpl) */
 #if CYTHON_COMPILING_IN_CPYTHON
@@ -34019,59 +34957,6 @@ static CYTHON_INLINE int __Pyx_IgnoreGivenException(PyObject *given_exception, P
     }
     return 0;
 }
-
-/* FastTypeChecks (used by UnpackUnboundCMethod_impl) */
-#if CYTHON_COMPILING_IN_CPYTHON
-static int __Pyx_InBases(PyTypeObject *a, PyTypeObject *b) {
-    while (a) {
-        a = __Pyx_PyType_GetSlot(a, tp_base, PyTypeObject*);
-        if (a == b)
-            return 1;
-    }
-    return b == &PyBaseObject_Type;
-}
-static CYTHON_INLINE int __Pyx_IsSubtype(PyTypeObject *a, PyTypeObject *b) {
-    PyObject *mro;
-    if (a == b) return 1;
-    mro = a->tp_mro;
-    if (likely(mro)) {
-        Py_ssize_t i, n;
-        n = PyTuple_GET_SIZE(mro);
-        for (i = 0; i < n; i++) {
-            if (PyTuple_GET_ITEM(mro, i) == (PyObject *)b)
-                return 1;
-        }
-        return 0;
-    }
-    return __Pyx_InBases(a, b);
-}
-static CYTHON_INLINE int __Pyx_IsAnySubtype2(PyTypeObject *cls, PyTypeObject *a, PyTypeObject *b) {
-    PyObject *mro;
-    if (cls == a || cls == b) return 1;
-    mro = cls->tp_mro;
-    if (likely(mro)) {
-        Py_ssize_t i, n;
-        n = PyTuple_GET_SIZE(mro);
-        for (i = 0; i < n; i++) {
-            PyObject *base = PyTuple_GET_ITEM(mro, i);
-            if (base == (PyObject *)a || base == (PyObject *)b)
-                return 1;
-        }
-        return 0;
-    }
-    return __Pyx_InBases(cls, a) || __Pyx_InBases(cls, b);
-}
-#endif
-
-/* PyObjectGetAttrStr (used by UnpackUnboundCMethod_impl) */
-#if CYTHON_USE_TYPE_SLOTS
-static CYTHON_INLINE PyObject* __Pyx_PyObject_GetAttrStr(PyObject* obj, PyObject* attr_name) {
-    PyTypeObject* tp = Py_TYPE(obj);
-    if (likely(tp->tp_getattro))
-        return tp->tp_getattro(obj, attr_name);
-    return PyObject_GetAttr(obj, attr_name);
-}
-#endif
 
 /* UnpackUnboundCMethod_impl (used by UnpackUnboundCMethod) */
 #if CYTHON_COMPILING_IN_LIMITED_API && __PYX_LIMITED_VERSION_HEX < 0x030C0000
@@ -34790,193 +35675,6 @@ static CYTHON_INLINE int __Pyx_ArgTypeTest(PyObject *obj, PyTypeObject *type, in
         return 1;
     __Pyx_ArgTypeError(obj, type, name, exact);
     return 0;
-}
-
-/* PyErrFetchRestore (used by GivenExceptionMatches) */
-#if CYTHON_FAST_THREAD_STATE
-static CYTHON_INLINE void __Pyx_ErrRestoreInState(PyThreadState *tstate, PyObject *type, PyObject *value, PyObject *tb) {
-#if PY_VERSION_HEX >= 0x030C00A6
-    PyObject *tmp_value;
-    assert(type == NULL || (value != NULL && type == (PyObject*) Py_TYPE(value)));
-    if (value) {
-        #if CYTHON_COMPILING_IN_CPYTHON
-        if (unlikely(((PyBaseExceptionObject*) value)->traceback != tb))
-        #endif
-            PyException_SetTraceback(value, tb);
-    }
-    tmp_value = tstate->current_exception;
-    tstate->current_exception = value;
-    Py_XDECREF(tmp_value);
-    Py_XDECREF(type);
-    Py_XDECREF(tb);
-#else
-    PyObject *tmp_type, *tmp_value, *tmp_tb;
-    tmp_type = tstate->curexc_type;
-    tmp_value = tstate->curexc_value;
-    tmp_tb = tstate->curexc_traceback;
-    tstate->curexc_type = type;
-    tstate->curexc_value = value;
-    tstate->curexc_traceback = tb;
-    Py_XDECREF(tmp_type);
-    Py_XDECREF(tmp_value);
-    Py_XDECREF(tmp_tb);
-#endif
-}
-static CYTHON_INLINE void __Pyx_ErrFetchInState(PyThreadState *tstate, PyObject **type, PyObject **value, PyObject **tb) {
-#if PY_VERSION_HEX >= 0x030C00A6
-    PyObject* exc_value;
-    exc_value = tstate->current_exception;
-    tstate->current_exception = 0;
-    *value = exc_value;
-    *type = NULL;
-    *tb = NULL;
-    if (exc_value) {
-        *type = (PyObject*) Py_TYPE(exc_value);
-        Py_INCREF(*type);
-        #if CYTHON_COMPILING_IN_CPYTHON
-        *tb = ((PyBaseExceptionObject*) exc_value)->traceback;
-        Py_XINCREF(*tb);
-        #else
-        *tb = PyException_GetTraceback(exc_value);
-        #endif
-    }
-#else
-    *type = tstate->curexc_type;
-    *value = tstate->curexc_value;
-    *tb = tstate->curexc_traceback;
-    tstate->curexc_type = 0;
-    tstate->curexc_value = 0;
-    tstate->curexc_traceback = 0;
-#endif
-}
-#endif
-
-/* GivenExceptionMatches (used by PyErrExceptionMatches) */
-#if CYTHON_COMPILING_IN_CPYTHON
-static CYTHON_INLINE int __Pyx_inner_PyErr_GivenExceptionMatches2(PyObject *err, PyObject* exc_type1, PyObject *exc_type2) {
-    if (exc_type1) {
-        return __Pyx_IsAnySubtype2((PyTypeObject*)err, (PyTypeObject*)exc_type1, (PyTypeObject*)exc_type2);
-    } else {
-        return __Pyx_IsSubtype((PyTypeObject*)err, (PyTypeObject*)exc_type2);
-    }
-}
-static int __Pyx_PyErr_GivenExceptionMatchesTuple(PyObject *exc_type, PyObject *tuple) {
-    Py_ssize_t i, n;
-    assert(PyExceptionClass_Check(exc_type));
-    n = PyTuple_GET_SIZE(tuple);
-    for (i=0; i<n; i++) {
-        if (exc_type == PyTuple_GET_ITEM(tuple, i)) return 1;
-    }
-    for (i=0; i<n; i++) {
-        PyObject *t = PyTuple_GET_ITEM(tuple, i);
-        if (likely(PyExceptionClass_Check(t))) {
-            if (__Pyx_inner_PyErr_GivenExceptionMatches2(exc_type, NULL, t)) return 1;
-        } else {
-        }
-    }
-    return 0;
-}
-static CYTHON_INLINE int __Pyx_PyErr_GivenExceptionMatches(PyObject *err, PyObject* exc_type) {
-    if (likely(err == exc_type)) return 1;
-    if (likely(PyExceptionClass_Check(err))) {
-        if (likely(PyExceptionClass_Check(exc_type))) {
-            return __Pyx_inner_PyErr_GivenExceptionMatches2(err, NULL, exc_type);
-        } else if (likely(PyTuple_Check(exc_type))) {
-            return __Pyx_PyErr_GivenExceptionMatchesTuple(err, exc_type);
-        } else {
-        }
-    }
-    return PyErr_GivenExceptionMatches(err, exc_type);
-}
-static CYTHON_INLINE int __Pyx_PyErr_GivenExceptionMatches2(PyObject *err, PyObject *exc_type1, PyObject *exc_type2) {
-    assert(PyExceptionClass_Check(exc_type1));
-    assert(PyExceptionClass_Check(exc_type2));
-    if (likely(err == exc_type1 || err == exc_type2)) return 1;
-    if (likely(PyExceptionClass_Check(err))) {
-        return __Pyx_inner_PyErr_GivenExceptionMatches2(err, exc_type1, exc_type2);
-    }
-    return (PyErr_GivenExceptionMatches(err, exc_type1) || PyErr_GivenExceptionMatches(err, exc_type2));
-}
-#endif
-
-/* PyErrExceptionMatches (used by PyObjectGetAttrStrNoError) */
-#if CYTHON_FAST_THREAD_STATE
-static int __Pyx_PyErr_ExceptionMatchesTuple(PyObject *exc_type, PyObject *tuple) {
-    Py_ssize_t i, n;
-    n = PyTuple_GET_SIZE(tuple);
-    for (i=0; i<n; i++) {
-        if (exc_type == PyTuple_GET_ITEM(tuple, i)) return 1;
-    }
-    for (i=0; i<n; i++) {
-        if (__Pyx_PyErr_GivenExceptionMatches(exc_type, PyTuple_GET_ITEM(tuple, i))) return 1;
-    }
-    return 0;
-}
-static CYTHON_INLINE int __Pyx_PyErr_ExceptionMatchesInState(PyThreadState* tstate, PyObject* err) {
-    int result;
-    PyObject *exc_type;
-#if PY_VERSION_HEX >= 0x030C00A6
-    PyObject *current_exception = tstate->current_exception;
-    if (unlikely(!current_exception)) return 0;
-    exc_type = (PyObject*) Py_TYPE(current_exception);
-    if (exc_type == err) return 1;
-#else
-    exc_type = tstate->curexc_type;
-    if (exc_type == err) return 1;
-    if (unlikely(!exc_type)) return 0;
-#endif
-    #if CYTHON_AVOID_BORROWED_REFS
-    Py_INCREF(exc_type);
-    #endif
-    if (unlikely(PyTuple_Check(err))) {
-        result = __Pyx_PyErr_ExceptionMatchesTuple(exc_type, err);
-    } else {
-        result = __Pyx_PyErr_GivenExceptionMatches(exc_type, err);
-    }
-    #if CYTHON_AVOID_BORROWED_REFS
-    Py_DECREF(exc_type);
-    #endif
-    return result;
-}
-#endif
-
-/* PyObjectGetAttrStrNoError (used by GetBuiltinName) */
-#if __PYX_LIMITED_VERSION_HEX < 0x030d0000
-static void __Pyx_PyObject_GetAttrStr_ClearAttributeError(void) {
-    __Pyx_PyThreadState_declare
-    __Pyx_PyThreadState_assign
-    if (likely(__Pyx_PyErr_ExceptionMatches(PyExc_AttributeError)))
-        __Pyx_PyErr_Clear();
-}
-#endif
-static CYTHON_INLINE PyObject* __Pyx_PyObject_GetAttrStrNoError(PyObject* obj, PyObject* attr_name) {
-    PyObject *result;
-#if __PYX_LIMITED_VERSION_HEX >= 0x030d0000
-    (void) PyObject_GetOptionalAttr(obj, attr_name, &result);
-    return result;
-#else
-#if CYTHON_COMPILING_IN_CPYTHON && CYTHON_USE_TYPE_SLOTS
-    PyTypeObject* tp = Py_TYPE(obj);
-    if (likely(tp->tp_getattro == PyObject_GenericGetAttr)) {
-        return _PyObject_GenericGetAttrWithDict(obj, attr_name, NULL, 1);
-    }
-#endif
-    result = __Pyx_PyObject_GetAttrStr(obj, attr_name);
-    if (unlikely(!result)) {
-        __Pyx_PyObject_GetAttrStr_ClearAttributeError();
-    }
-    return result;
-#endif
-}
-
-/* GetBuiltinName */
-static PyObject *__Pyx_GetBuiltinName(PyObject *name) {
-    PyObject* result = __Pyx_PyObject_GetAttrStrNoError(__pyx_mstate_global->__pyx_b, name);
-    if (unlikely(!result) && !PyErr_Occurred()) {
-        PyErr_Format(PyExc_NameError,
-            "name '%U' is not defined", name);
-    }
-    return result;
 }
 
 /* PyObjectFastCallMethod */
@@ -36967,6 +37665,98 @@ static CYTHON_INLINE int __Pyx_PyObject_SetAttrStr(PyObject* obj, PyObject* attr
     if (likely(tp->tp_setattro))
         return tp->tp_setattro(obj, attr_name, value);
     return PyObject_SetAttr(obj, attr_name, value);
+}
+#endif
+
+/* PyLongBinop */
+#if !CYTHON_COMPILING_IN_PYPY
+static PyObject* __Pyx_Fallback___Pyx_PyLong_AddObjC(PyObject *op1, PyObject *op2, int inplace) {
+    return (inplace ? PyNumber_InPlaceAdd : PyNumber_Add)(op1, op2);
+}
+#if CYTHON_USE_PYLONG_INTERNALS
+static PyObject* __Pyx_Unpacked___Pyx_PyLong_AddObjC(PyObject *op1, PyObject *op2, long intval, int inplace, int zerodivision_check) {
+    CYTHON_MAYBE_UNUSED_VAR(inplace);
+    CYTHON_UNUSED_VAR(zerodivision_check);
+    const long b = intval;
+    long a;
+    const PY_LONG_LONG llb = intval;
+    PY_LONG_LONG lla;
+    if (unlikely(__Pyx_PyLong_IsZero(op1))) {
+        return __Pyx_NewRef(op2);
+    }
+    const int is_positive = __Pyx_PyLong_IsPos(op1);
+    const digit* digits = __Pyx_PyLong_Digits(op1);
+    const Py_ssize_t size = __Pyx_PyLong_DigitCount(op1);
+    if (likely(size == 1)) {
+        a = (long) digits[0];
+        if (!is_positive) a *= -1;
+    } else {
+        if (size == 2 && 8 * sizeof(long) - 1 > 2 * PyLong_SHIFT) {
+            a = (long) (((((unsigned long)digits[1]) << PyLong_SHIFT) | (unsigned long)digits[0]));
+            if (!is_positive) a *= -1;
+            goto calculate_long;
+        } else if (size == 2 && 8 * sizeof(PY_LONG_LONG) - 1 > 2 * PyLong_SHIFT) {
+            lla = (PY_LONG_LONG) (((((unsigned PY_LONG_LONG)digits[1]) << PyLong_SHIFT) | (unsigned PY_LONG_LONG)digits[0]));
+            if (!is_positive) lla *= -1;
+            goto calculate_long_long;
+        } else
+        if (size == 3 && 8 * sizeof(long) - 1 > 3 * PyLong_SHIFT) {
+            a = (long) (((((((unsigned long)digits[2]) << PyLong_SHIFT) | (unsigned long)digits[1]) << PyLong_SHIFT) | (unsigned long)digits[0]));
+            if (!is_positive) a *= -1;
+            goto calculate_long;
+        } else if (size == 3 && 8 * sizeof(PY_LONG_LONG) - 1 > 3 * PyLong_SHIFT) {
+            lla = (PY_LONG_LONG) (((((((unsigned PY_LONG_LONG)digits[2]) << PyLong_SHIFT) | (unsigned PY_LONG_LONG)digits[1]) << PyLong_SHIFT) | (unsigned PY_LONG_LONG)digits[0]));
+            if (!is_positive) lla *= -1;
+            goto calculate_long_long;
+        } else
+        if (size == 4 && 8 * sizeof(long) - 1 > 4 * PyLong_SHIFT) {
+            a = (long) (((((((((unsigned long)digits[3]) << PyLong_SHIFT) | (unsigned long)digits[2]) << PyLong_SHIFT) | (unsigned long)digits[1]) << PyLong_SHIFT) | (unsigned long)digits[0]));
+            if (!is_positive) a *= -1;
+            goto calculate_long;
+        } else if (size == 4 && 8 * sizeof(PY_LONG_LONG) - 1 > 4 * PyLong_SHIFT) {
+            lla = (PY_LONG_LONG) (((((((((unsigned PY_LONG_LONG)digits[3]) << PyLong_SHIFT) | (unsigned PY_LONG_LONG)digits[2]) << PyLong_SHIFT) | (unsigned PY_LONG_LONG)digits[1]) << PyLong_SHIFT) | (unsigned PY_LONG_LONG)digits[0]));
+            if (!is_positive) lla *= -1;
+            goto calculate_long_long;
+        } else
+        {}
+        return PyLong_Type.tp_as_number->nb_add(op1, op2);
+    }
+    calculate_long:
+        {
+            long x;
+            x = a + b;
+            return PyLong_FromLong(x);
+        }
+    calculate_long_long:
+        {
+            PY_LONG_LONG llx;
+            llx = lla + llb;
+            return PyLong_FromLongLong(llx);
+        }
+    
+}
+#endif
+static PyObject* __Pyx_Float___Pyx_PyLong_AddObjC(PyObject *float_val, long intval, int zerodivision_check) {
+    CYTHON_UNUSED_VAR(zerodivision_check);
+    const long b = intval;
+    double a = __Pyx_PyFloat_AS_DOUBLE(float_val);
+        double result;
+        
+        result = ((double)a) + (double)b;
+        return PyFloat_FromDouble(result);
+}
+static CYTHON_INLINE PyObject* __Pyx_PyLong_AddObjC(PyObject *op1, PyObject *op2, long intval, int inplace, int zerodivision_check) {
+    CYTHON_MAYBE_UNUSED_VAR(intval);
+    CYTHON_UNUSED_VAR(zerodivision_check);
+    #if CYTHON_USE_PYLONG_INTERNALS
+    if (likely(PyLong_CheckExact(op1))) {
+        return __Pyx_Unpacked___Pyx_PyLong_AddObjC(op1, op2, intval, inplace, zerodivision_check);
+    }
+    #endif
+    if (PyFloat_CheckExact(op1)) {
+        return __Pyx_Float___Pyx_PyLong_AddObjC(op1, intval, zerodivision_check);
+    }
+    return __Pyx_Fallback___Pyx_PyLong_AddObjC(op1, op2, inplace);
 }
 #endif
 
@@ -40814,6 +41604,18 @@ __pyx_fail:
 }
 
 /* MemviewDtypeToObject */
+static CYTHON_INLINE PyObject *__pyx_memview_get_int(const char *itemp) {
+    return (PyObject *) __Pyx_PyLong_From_int(*(int const *) itemp);
+}
+static CYTHON_INLINE int __pyx_memview_set_int(char *itemp, PyObject *obj) {
+    int value = __Pyx_PyLong_As_int(obj);
+    if (unlikely((value == (int)-1) && PyErr_Occurred()))
+        return 0;
+    *(int *) itemp = value;
+    return 1;
+}
+
+/* MemviewDtypeToObject */
 static CYTHON_INLINE PyObject *__pyx_memview_get_double(const char *itemp) {
     return (PyObject *) PyFloat_FromDouble(*(double const *) itemp);
 }
@@ -41300,6 +42102,85 @@ static CYTHON_INLINE PyObject* __Pyx_PyLong_From_unsigned_char(unsigned char val
     }
 }
 
+/* CIntToPy */
+static CYTHON_INLINE PyObject* __Pyx_PyLong_From_int(int value) {
+#ifdef __Pyx_HAS_GCC_DIAGNOSTIC
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wconversion"
+#endif
+    const int neg_one = (int) -1, const_zero = (int) 0;
+#ifdef __Pyx_HAS_GCC_DIAGNOSTIC
+#pragma GCC diagnostic pop
+#endif
+    const int is_unsigned = neg_one > const_zero;
+    if (is_unsigned) {
+        if (sizeof(int) < sizeof(long)) {
+            return PyLong_FromLong((long) value);
+        } else if (sizeof(int) <= sizeof(unsigned long)) {
+            return PyLong_FromUnsignedLong((unsigned long) value);
+#if !CYTHON_COMPILING_IN_PYPY
+        } else if (sizeof(int) <= sizeof(unsigned PY_LONG_LONG)) {
+            return PyLong_FromUnsignedLongLong((unsigned PY_LONG_LONG) value);
+#endif
+        }
+    } else {
+        if (sizeof(int) <= sizeof(long)) {
+            return PyLong_FromLong((long) value);
+        } else if (sizeof(int) <= sizeof(PY_LONG_LONG)) {
+            return PyLong_FromLongLong((PY_LONG_LONG) value);
+        }
+    }
+    {
+        unsigned char *bytes = (unsigned char *)&value;
+#if !CYTHON_COMPILING_IN_LIMITED_API && PY_VERSION_HEX >= 0x030d00A4
+        if (is_unsigned) {
+            return PyLong_FromUnsignedNativeBytes(bytes, sizeof(value), -1);
+        } else {
+            return PyLong_FromNativeBytes(bytes, sizeof(value), -1);
+        }
+#elif !CYTHON_COMPILING_IN_LIMITED_API && PY_VERSION_HEX < 0x030d0000
+        int one = 1; int little = (int)*(unsigned char *)&one;
+        return _PyLong_FromByteArray(bytes, sizeof(int),
+                                     little, !is_unsigned);
+#else
+        int one = 1; int little = (int)*(unsigned char *)&one;
+        PyObject *result = NULL, *kwds = NULL;
+        PyObject *py_bytes = NULL, *order_str = NULL, *from_bytes_str = NULL;;
+        py_bytes = PyBytes_FromStringAndSize((char*)bytes, sizeof(int));
+        if (!py_bytes) goto limited_bad;
+        from_bytes_str = PyUnicode_FromStringAndSize("from_bytes", 10);
+        if (!from_bytes_str) goto limited_bad;
+        order_str = PyUnicode_FromString(little ? "little" : "big");
+        if (!order_str) goto limited_bad;
+        {
+            PyObject *args[] = { (PyObject*)&PyLong_Type, py_bytes, order_str, Py_True };
+            if (!is_unsigned) {
+                PyObject *signed_str = PyUnicode_FromStringAndSize("signed", 6);
+                if (!signed_str) goto limited_bad;
+#if CYTHON_VECTORCALL
+                kwds = PyTuple_Pack(1, signed_str);
+#else
+                {
+                    PyObject *keys[] = {signed_str};
+                    PyObject *values[] = {Py_True};
+                    kwds = __Pyx_MakeKwargDict(keys, values, 1);
+                }
+#endif
+                Py_DECREF(signed_str);
+                if (unlikely(!kwds)) goto limited_bad;
+            }
+            result = __Pyx_Object_VectorcallMethodKwds(from_bytes_str, args, 3 | __Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET, kwds);
+        }
+        limited_bad:
+        Py_XDECREF(kwds);
+        Py_XDECREF(order_str);
+        Py_XDECREF(py_bytes);
+        Py_XDECREF(from_bytes_str);
+        return result;
+#endif
+    }
+}
+
 /* PyObjectCallMethod1 (used by UpdateUnpickledDict) */
 static CYTHON_INLINE PyObject* __Pyx_PyObject_CallMethod1(PyObject* obj, PyObject* method_name, PyObject* arg) {
 #if CYTHON_VECTORCALL && (__PYX_LIMITED_VERSION_HEX >= 0x030C0000 || !CYTHON_COMPILING_IN_LIMITED_API)
@@ -41692,85 +42573,6 @@ static CYTHON_INLINE long __Pyx_PyLong_As_long(PyObject *x) {
         return __Pyx_PyLong___Pyx_PyLong_As_long(x);
     } else {
         return __Pyx_NonPyLong___Pyx_PyLong_As_long(x);
-    }
-}
-
-/* CIntToPy */
-static CYTHON_INLINE PyObject* __Pyx_PyLong_From_int(int value) {
-#ifdef __Pyx_HAS_GCC_DIAGNOSTIC
-#pragma GCC diagnostic push
-#pragma GCC diagnostic ignored "-Wconversion"
-#endif
-    const int neg_one = (int) -1, const_zero = (int) 0;
-#ifdef __Pyx_HAS_GCC_DIAGNOSTIC
-#pragma GCC diagnostic pop
-#endif
-    const int is_unsigned = neg_one > const_zero;
-    if (is_unsigned) {
-        if (sizeof(int) < sizeof(long)) {
-            return PyLong_FromLong((long) value);
-        } else if (sizeof(int) <= sizeof(unsigned long)) {
-            return PyLong_FromUnsignedLong((unsigned long) value);
-#if !CYTHON_COMPILING_IN_PYPY
-        } else if (sizeof(int) <= sizeof(unsigned PY_LONG_LONG)) {
-            return PyLong_FromUnsignedLongLong((unsigned PY_LONG_LONG) value);
-#endif
-        }
-    } else {
-        if (sizeof(int) <= sizeof(long)) {
-            return PyLong_FromLong((long) value);
-        } else if (sizeof(int) <= sizeof(PY_LONG_LONG)) {
-            return PyLong_FromLongLong((PY_LONG_LONG) value);
-        }
-    }
-    {
-        unsigned char *bytes = (unsigned char *)&value;
-#if !CYTHON_COMPILING_IN_LIMITED_API && PY_VERSION_HEX >= 0x030d00A4
-        if (is_unsigned) {
-            return PyLong_FromUnsignedNativeBytes(bytes, sizeof(value), -1);
-        } else {
-            return PyLong_FromNativeBytes(bytes, sizeof(value), -1);
-        }
-#elif !CYTHON_COMPILING_IN_LIMITED_API && PY_VERSION_HEX < 0x030d0000
-        int one = 1; int little = (int)*(unsigned char *)&one;
-        return _PyLong_FromByteArray(bytes, sizeof(int),
-                                     little, !is_unsigned);
-#else
-        int one = 1; int little = (int)*(unsigned char *)&one;
-        PyObject *result = NULL, *kwds = NULL;
-        PyObject *py_bytes = NULL, *order_str = NULL, *from_bytes_str = NULL;;
-        py_bytes = PyBytes_FromStringAndSize((char*)bytes, sizeof(int));
-        if (!py_bytes) goto limited_bad;
-        from_bytes_str = PyUnicode_FromStringAndSize("from_bytes", 10);
-        if (!from_bytes_str) goto limited_bad;
-        order_str = PyUnicode_FromString(little ? "little" : "big");
-        if (!order_str) goto limited_bad;
-        {
-            PyObject *args[] = { (PyObject*)&PyLong_Type, py_bytes, order_str, Py_True };
-            if (!is_unsigned) {
-                PyObject *signed_str = PyUnicode_FromStringAndSize("signed", 6);
-                if (!signed_str) goto limited_bad;
-#if CYTHON_VECTORCALL
-                kwds = PyTuple_Pack(1, signed_str);
-#else
-                {
-                    PyObject *keys[] = {signed_str};
-                    PyObject *values[] = {Py_True};
-                    kwds = __Pyx_MakeKwargDict(keys, values, 1);
-                }
-#endif
-                Py_DECREF(signed_str);
-                if (unlikely(!kwds)) goto limited_bad;
-            }
-            result = __Pyx_Object_VectorcallMethodKwds(from_bytes_str, args, 3 | __Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET, kwds);
-        }
-        limited_bad:
-        Py_XDECREF(kwds);
-        Py_XDECREF(order_str);
-        Py_XDECREF(py_bytes);
-        Py_XDECREF(from_bytes_str);
-        return result;
-#endif
     }
 }
 

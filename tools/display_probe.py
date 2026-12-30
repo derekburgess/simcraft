@@ -1,4 +1,4 @@
-"""Measure the optional display worker through the real Pygame loop using dummy SDL."""
+"""Measure the display worker through the real Pygame loop using dummy SDL."""
 
 import argparse
 import json
@@ -14,6 +14,7 @@ import pygame
 
 from sim import gravity, physics, resources, sim
 from sim.display_worker import DisplayWorker
+from sim.accounting import Ledger
 from sim.hyperspace.evolution import Experiment
 
 
@@ -21,6 +22,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--steps', type=int, default=600)
     parser.add_argument('--seed', type=int, default=1)
+    parser.add_argument('--strict', action='store_true')
     parser.add_argument('--pause-every', type=int, default=0)
     resources.options(parser)
     args = parser.parse_args()
@@ -28,7 +30,8 @@ def main():
     np.random.seed(5001)
     gravity.GPU_GRAVITY_ENABLED = False
     state = physics.initialize_state()
-    run = Experiment('coupled', seed=5001, policy=resources.policy_from(args))
+    run = Experiment('coupled', seed=5001, policy=resources.policy_from(args),
+                     accounting=Ledger(strict=True) if args.strict else None)
     random.seed(args.seed)
     np.random.seed(args.seed)
     last = 0
@@ -46,6 +49,8 @@ def main():
         if packet:
             current = packet[0]
             last, stopped = current.experiment.ticks, current.experiment.stop_reason
+            if args.strict and (not current.ledger.strict or current.ledger.tick != last):
+                raise RuntimeError('Missing or stale strict accounting snapshot')
             transfers.append(1000 * worker.transfer)
             mass = current.total_mass()
         if pause_sent and worker.paused and worker.command is None:

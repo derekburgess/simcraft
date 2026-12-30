@@ -441,6 +441,37 @@ def compact_pairs(list bodies, Py_ssize_t first_dwarf, double gravity, double dt
     return dwarfs, neutron_stars
 
 
+def kernel_threads():
+    """Observe the runtime team size for the four-thread physics regions."""
+    cdef int[::1] workers = np.zeros(4, dtype=np.intc)
+    cdef int i
+    for i in prange(4, nogil=True, num_threads=4, schedule='static'):
+        workers[i] = threadid()
+    return max(workers) + 1
+
+
+cdef struct DiskKick:
+    double ux, uy, magnitude, target, falloff
+
+
+cdef inline DiskKick _disk_kick(double dx, double dy, double gm, double soft2,
+                                double dt, double radius, double direction,
+                                double exponent) noexcept nogil:
+    cdef double dist = max(1., sqrt(dx*dx + dy*dy))
+    cdef double soft = sqrt(dist*dist + soft2)
+    cdef double accel = gm / (soft*soft)
+    cdef DiskKick result
+    result.ux = dx / soft
+    result.uy = dy / soft
+    result.magnitude = accel * dt
+    result.target = 0.
+    result.falloff = -1.
+    if dist < radius:
+        result.target = direction * sqrt(accel*dist)
+        result.falloff = pow(1. - dist/radius, exponent)
+    return result
+
+
 cpdef tuple black_hole_cloud_kicks(double[::1] x, double[::1] y,
                                    double[::1] vx, double[::1] vy,
                                    double[::1] cloud_mass,
@@ -454,34 +485,42 @@ cpdef tuple black_hole_cloud_kicks(double[::1] x, double[::1] y,
                                    double circularization):
     """Apply uncaptured cloud gravity and disk kicks, returning hole recoil."""
     cdef Py_ssize_t i
-    cdef double dx, dy, dist, soft_dist, accel, ux, uy, kick
+    cdef double ux, uy, kick
     cdef double rec_x = 0., rec_y = 0., frame_vx, frame_vy
     cdef double tx, ty, cur_t, target_t, falloff, blend, dvt, cur_r, circ, dvr
     cdef double swirl_dir = 1. if angular_momentum >= 0. else -1.
+    cdef double gm = gravity * hole_mass, soft2 = softening * softening
+    cdef DiskKick field
+    cdef DiskKick* fields = NULL
+    cdef unsigned char[::1] scratch
+    # Precompute only position-dependent terms. Recoil, the moving frame
+    # and every update of live velocities must stay in cloud row order.
+    if n >= 4096:
+        scratch = np.empty((n, sizeof(DiskKick)), dtype=np.uint8).ravel()
+        fields = <DiskKick*>&scratch[0]
+        for i in prange(n, nogil=True, num_threads=4, schedule='static'):
+            if alive[i]:
+                fields[i] = _disk_kick(hole_x-x[i], hole_y-y[i], gm, soft2, delta_time,
+                                       swirl_radius, swirl_dir, swirl_exponent)
     with nogil:
         for i in range(n):
             if not alive[i]:
                 continue
-            dx = hole_x - x[i]
-            dy = hole_y - y[i]
-            dist = sqrt(dx * dx + dy * dy)
-            if dist < 1.:
-                dist = 1.
-            soft_dist = sqrt(dist * dist + softening * softening)
-            accel = gravity * hole_mass / (soft_dist * soft_dist)
-            ux = dx / soft_dist
-            uy = dy / soft_dist
-            kick = accel * delta_time
+            if fields != NULL:
+                field = fields[i]
+            else:
+                field = _disk_kick(hole_x-x[i], hole_y-y[i], gm, soft2, delta_time,
+                                   swirl_radius, swirl_dir, swirl_exponent)
+            ux, uy, kick = field.ux, field.uy, field.magnitude
+            falloff, target_t = field.falloff, field.target
             frame_vx = hole_vx - rec_x
             frame_vy = hole_vy - rec_y
             vx[i] += ux * kick
             vy[i] += uy * kick
-            if dist < swirl_radius:
+            if falloff >= 0.:
                 tx = -uy
                 ty = ux
                 cur_t = (vx[i] - frame_vx) * tx + (vy[i] - frame_vy) * ty
-                target_t = swirl_dir * sqrt(accel * dist)
-                falloff = pow(1. - dist / swirl_radius, swirl_exponent)
                 blend = swirl_rate * falloff * delta_time
                 if blend > 1.:
                     blend = 1.

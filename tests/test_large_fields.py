@@ -25,7 +25,7 @@ class LargeFieldTests(unittest.TestCase):
     def test_overlapping_wave_batches_match_sequential_kicks(self):
         fast = physics._fastphysics
         rng = np.random.default_rng(37)
-        x, y, vx, vy, shock = rng.normal(size=(5, 3000))
+        x, y, vx, vy, shock = rng.normal(size=(5, 8195))
         expected = vx.copy(), vy.copy(), shock.copy()
         # Include zero energy, partial exhaustion and an uneven last batch.
         waves = np.array([(i/50, 0., 1., 6., (0., .01, 50.)[i % 3]) for i in range(19)])
@@ -35,3 +35,38 @@ class LargeFieldTests(unittest.TestCase):
         actual = fast.merger_cloud_batch(x, y, vx, vy, shock, waves, .5, 1/60, 3.)
         np.testing.assert_array_equal(actual, left)
         np.testing.assert_array_equal((vx, vy, shock), expected)
+
+    def test_disk_geometry_preserves_recoil_and_order(self):
+        fast = physics._fastphysics
+        rng = np.random.default_rng(431)
+        x, y, vx, vy = rng.normal(size=(4, 4096))
+        mass = rng.uniform(1, 6, x.size)
+        alive = (rng.random(x.size) > .15).astype(np.uint8)
+        alive[-1] = 0
+        def kick(n):
+            dx, dy = vx.copy(), vy.copy()
+            recoil = fast.black_hole_cloud_kicks(
+                x, y, dx, dy, mass, alive, n, .3, .5, -.1, .9, 31., 1/60,
+                1.5, -1., 7., .25, .4, 3., 1.)
+            return (dx, dy), recoil
+        serial, old = kick(4095)
+        parallel, new = kick(4096)
+        np.testing.assert_array_equal(serial, parallel)
+        self.assertEqual(old, new)
+
+
+class FieldForceTests(unittest.TestCase):
+    def test_chunked_direct_lookup_matches_single_stencil(self):
+        from sim.hyperspace.evolution import Experiment
+        from sim.hyperspace.force import _direct
+        from sim.physics import SimulationState, Universe, Barrier
+        state = SimulationState()
+        state.universes.append(Universe(Barrier((120., 80.), (200, 200), 240)))
+        run = Experiment('coupled', seed=14)
+        run.attach(state)
+        t = state.universes[0].timeline
+        rng = np.random.default_rng(732)
+        t.depth = rng.random(t.model.grid.shape)
+        x, y = rng.uniform(-300, 300, (2, 8195))
+        expected = _direct(t, (x-120.)/t.model.radius, (y-80.)/t.model.radius)
+        np.testing.assert_array_equal(run.force.evaluate(t, x, y), expected)

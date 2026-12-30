@@ -135,6 +135,19 @@ class Ledger:
         self._global = history()
         self._local = WeakKeyDictionary()
         self._budgets = {}
+        self._opening = None
+
+    def __getstate__(self):
+        """Transfer committed histories with the worlds in the same pickle graph."""
+        if self._opening is not None or self._budgets:
+            raise RuntimeError("Cannot serialize an open accounting transaction")
+        # WeakKeyDictionary owns an unpicklable callback. Pickle memoization
+        # preserves both world identities and the shared experiment ledger.
+        return {**vars(self), '_local': list(self._local.items())}
+
+    def __setstate__(self, state):
+        self.__dict__.update(state)
+        self._local = WeakKeyDictionary(dict(self._local))
 
     def snapshot(self, *, previous=False):
         return deepcopy(self._previous if previous else self._latest)
@@ -153,6 +166,7 @@ class Ledger:
         for u in self._budgets:
             u.budget = None
         self._budgets.clear()
+        self._opening = None
 
     def _report(self, opening, closing, causes, record, *, closed=False):
         combine(record['totals'], causes)
@@ -233,5 +247,6 @@ class Ledger:
                                           potential='unavailable: no shared potential for all force laws'))
         if experiment is not None:
             self._latest['resources'] = dict(experiment.summary(), completed_ticks=self.tick)
+        self._opening = None
         if failed and self.strict:
             raise ArithmeticError(f"Mass balance failed at tick {self.tick}: {', '.join(reasons)}")

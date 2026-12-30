@@ -1,7 +1,20 @@
 """Force-only sampling controls. The timeline's clock and display grid stay fixed."""
+from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 
 from .temporal import interpolate
+
+
+# Threads start on first use. Keep the pool outside the pickled timeline.
+_FORCE_POOL = ThreadPoolExecutor(max_workers=4, thread_name_prefix="simcraft-force")
+_BLOCK = 2048
+
+
+def _direct(timeline, x, y):
+    m = timeline.model
+    stencil = m.grid.stencil(np.clip(x, -1, 1), np.clip(y, -1, 1))
+    basis = stencil.basis(m.weights, m.alpha)
+    return tuple(g / m.radius for g in basis.field(timeline.depth)[1:])
 
 
 class ForceLookup:
@@ -25,9 +38,16 @@ class ForceLookup:
         cx, cy = timeline.ring.center
         x, y = (x - cx) / m.radius, (y - cy) / m.radius
         if self.method == 'direct':
-            stencil = m.grid.stencil(np.clip(x, -1, 1), np.clip(y, -1, 1))
-            basis = stencil.basis(m.weights, m.alpha)
-            return tuple(g / m.radius for g in basis.field(timeline.depth)[1:])
+            if np.ndim(x) == 1 and x.shape == np.shape(y) and x.size >= 2 * _BLOCK:
+                # Independent read-only evaluations. Concatenate in row order
+                # before Timeline.kick performs the global recoil reduction.
+                def evaluate_block(start):
+                    rows = slice(start, start + _BLOCK)
+                    return _direct(timeline, x[rows], y[rows])
+
+                parts = _FORCE_POOL.map(evaluate_block, range(0, x.size, _BLOCK))
+                return tuple(np.concatenate(axis) for axis in zip(*parts))
+            return _direct(timeline, x, y)
 
         gradients = timeline.gradient
         if self.samples is not None and self.samples != gradients[0].shape[0]:

@@ -93,7 +93,7 @@ class BlackHole:
                     # Cosmetic: the flare glow points where the meal came from.
                     self.flare_dir_x += (-dx / distance) * black_hole.mass
                     self.flare_dir_y += (-dy / distance) * black_hole.mass
-                    universe.black_hole_pulses.append([self.x, self.y, 0, black_hole.mass])
+                    universe.launch_wave('hole_merger', self.x, self.y, black_hole.mass)
                     universe.event_log.append("BLACK HOLE MERGER — gravitational waves ripple out")
                 else:
                     soft_dist = math.sqrt(distance * distance + BLACK_HOLE_GRAVITY_SOFTENING * BLACK_HOLE_GRAVITY_SOFTENING)
@@ -584,7 +584,7 @@ class Magnetar(NeutronStar):
         # itself into negative mass.
         if (not self.latched and self.mass > MAGNETAR_FLARE_MASS_COST
                 and random.random() < MAGNETAR_FLARE_CHANCE):
-            universe.black_hole_pulses.append([self.x, self.y, 0, MAGNETAR_FLARE_ENERGY])
+            universe.launch_wave('magnetar', self.x, self.y, MAGNETAR_FLARE_ENERGY)
             self.mass -= MAGNETAR_FLARE_MASS_COST
             self.pulse_color_state = 1
             self.pulse_color_duration = NEUTRON_STAR_PULSE_COLOR_DURATION

@@ -72,6 +72,10 @@ class Universe:
         self.timeline = None  # Attached by the interactive simulation or experiment runner
         self.event_log = []     # astrophysical events this step, drained into the HUD ticker
 
+    def launch_wave(self, source, x, y, energy):
+        """Keep the four-field pulse format. Profiling can observe the source at launch."""
+        self.black_hole_pulses.append([x, y, 0, energy])
+
     def has_matter(self):
         return bool(self.clouds.n or self.black_holes or self.neutron_stars
                     or self.magnetars or self.white_dwarfs)
@@ -903,7 +907,7 @@ def step(universe, ring, delta_time, *, clocks_advanced=False, preobserved=False
         if budget:
             budget.event('type_ia', body(wd_a) + body(wd_b),
                          ejecta(spawns, len(spawns) - TYPE_IA_EJECTA_COUNT))
-        universe.black_hole_pulses.append([cx, cy, 0, wd_a.mass + wd_b.mass])
+        universe.launch_wave('type_ia', cx, cy, wd_a.mass + wd_b.mass)
         universe.metallicity = min(1.0, universe.metallicity + METALLICITY_PER_TYPE_IA)
         if stats is not None:
             stats['supernovae'] += 1
@@ -925,7 +929,7 @@ def step(universe, ring, delta_time, *, clocks_advanced=False, preobserved=False
             spawns.append((ex, ey, emass, child_elem,
                            math.cos(offset_angle) * offset_dist * 0.5,
                            math.sin(offset_angle) * offset_dist * 0.5))
-        universe.black_hole_pulses.append([cx, cy, 0, combined_mass])
+        universe.launch_wave('kilonova', cx, cy, combined_mass)
         universe.metallicity = min(1.0, universe.metallicity + METALLICITY_PER_KILONOVA)
         # The remnant depends on the combined mass (the GW170817 lesson): light pairs
         # leave a hypermassive magnetar, heavy pairs collapse straight to a black hole

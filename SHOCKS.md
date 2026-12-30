@@ -16,7 +16,8 @@ limits=(--resources compact --limit-local 32000 --limit-total 32000 --limit-hole
 simcraft "${limits[@]}"
 python -m tools.shock_probe "${limits[@]}" --timing > timing.jsonl
 python -m tools.shock_probe "${limits[@]}" > exposure.jsonl
-python -m tools.display_probe "${limits[@]}" --pause-every 10
+python -m tools.shock_probe "${limits[@]}" --impulses > impulses.jsonl
+python -m tools.display_probe "${limits[@]}" --strict --steps 60 --pause-every 10
 python -m tools.shock_cohorts
 ```
 
@@ -86,6 +87,25 @@ and origin fixed, advances the radius and ignores retirement and budget.
 A hit resets the timer to 1.5 seconds. Global dt is subtracted at tick end.
 Proper time affects the merger draw. No fixed integer expiry is assumed.
 
+### Cloud momentum by front
+
+Use `--impulses` for attribution and a separate `--timing` run for speed.
+For each front, the trace multiplies cloud mass by the observed change in
+velocity. The four entries of `px`, `py` and `absolute` correspond to 1,
+2, 3–9 and 10+ consecutive ticks hit by that front. A gap restarts the count.
+Sum the components for net momentum or sum `absolute` for total kick strength
+including opposing kicks. These measure clouds only. The histogram uses the
+same four rows, with columns for exact zero and positive magnitudes split at
+1e-12, 1e-9, 1e-6, 0.001, 0.1 and 1. Boundary values enter the higher bin.
+
+In ticks 481–570 of the seed-1 replay, all 91,847,700 cloud hits produced
+a measurable velocity change. Total absolute impulse was 4,760,308 simulation
+units, with net momentum change (+227,917, −6,609). Black-hole mergers
+contributed 3,409,031 absolute units, kilonovae 1,306,666 and pulsars 44,611.
+Repeat hits delivered **95.7%** of absolute impulse, including 60.4% from
+streaks of at least ten ticks. Treating repeats as timer refreshes alone
+would remove most of the measured kick strength in this window.
+
 ### Compaction census
 
 | Tick | Rows | Actual matches | Ignore shock | Ignore emission | Ignore both | Rows passing both-relaxed single-row rules |
@@ -146,6 +166,34 @@ No claim of a general speedup. The spatial-first random sampler is deferred.
 Wave block bounds are rebuilt for each batch and discarded before the hole
 pass. Swept capture checks use current relative velocities. Long-range
 gravity is unaffected.
+
+### Python follow-up to `83ac70e`
+
+These runs used the same CPU and package versions listed above. Each entry
+is the median of three mean physics times over 20 ticks from the same saved
+state, alternating the order of the builds. Times exclude drawing and worker
+transfer. End signatures matched for every window.
+
+| Starting tick | Original ms/tick | Updated ms/tick |
+| ---: | ---: | ---: |
+| 300 | 22.43 | 23.95 |
+| 420 | 63.44 | 54.92 |
+| 500 | 94.73 | 80.40 |
+| 570 | 137.82 | 114.22 |
+
+At 4,096 clouds and above, the compiled hole kernel calculates independent
+geometry in parallel and applies recoil in the original order. Direct
+hyperspace forces use ordered blocks of 2,048 rows at the same threshold.
+Parallel writes in the merger-wave pass slightly increased its measured
+cost, so that pass retains its existing update order and implementation.
+
+The probe includes CPU, backend, versions, thread settings, observed OpenMP
+team size and run parameters in the first and final records and at signature
+checkpoints. The nine replay signatures matched the original 600-tick run.
+They also matched when testing `OPENBLAS_NUM_THREADS=1` alone and then adding
+`OMP_NUM_THREADS=3`. The kernel explicitly requested four threads and still
+used four here. The cause of the different trajectory reported on another
+Python and NumPy installation remains open.
 
 ### Multiple universes
 

@@ -7,7 +7,7 @@ import numpy as np
 from sim import entities, gravity, merge_candidates, physics, resources
 from sim.display_worker import Owner, snapshot, reuse_sprites
 from sim.hyperspace.evolution import Experiment
-from tools.shock_probe import Trace, census, replay_signature, DT
+from tools.shock_probe import Trace, census, measure_impulse, replay_signature, DT
 from tools.shock_cohorts import Group, pack, members, emit, pulse, decay, domains
 
 
@@ -115,24 +115,45 @@ class ShockTests(unittest.TestCase):
         for x in (0.0, 1000.0, 1001.0):
             c.spawn(x, 0, 1, elem=0)
         c.SHOCK[:] = [DT, 1.0, 1.0]
-        with Trace() as probe:
+        with Trace(impulses=True) as probe:
             probe.tick = 3
             physics._update_bh_pulses(self.u, self.u.barrier, DT)
             probe.finish_fronts()
             initial = probe.record['exposure'][0]
             self.assertEqual((initial['active'], initial['lingering'], initial['expiring']), (0, 3, 1))
-            self.u.black_hole_pulses.append([990.0, 0.0, 9.0, 10.0])
+            self.u.launch_wave('kilonova', 990.0, 0.0, 10.0)
+            self.u.black_hole_pulses[-1][2] = 9.0
             for tick in (4, 5):
                 probe.tick = tick
                 probe.begin()
+                vx = c.VX.copy()
                 physics._update_bh_pulses(self.u, self.u.barrier, DT)
                 probe.finish_fronts()
                 probe.previous = probe.current
+                probe.streaks = probe.next_streaks
+                (impulse,) = probe.record['impulses']
+                self.assertEqual(impulse['source'], 'kilonova')
+                self.assertAlmostEqual(sum(impulse['px']), np.sum(c.M * (c.VX - vx)))
                 if tick == 4:
                     c.select([2, 0])
             info = probe.record['exposure'][0]
             self.assertEqual((info['merger']['repeat'], info['active']), (1, 1))
             self.assertEqual(c.SHOCK[0], physics.SHOCK_DURATION)
+            self.assertGreater(impulse['absolute'][1], 0)
+
+    def test_impulse_streaks_and_cancellation(self):
+        data = measure_impulse(
+            np.full(5, 2.0),
+            np.array([0.0, 3.0, -3.0, 0.5, 0.0]),
+            np.array([0.0, 4.0, -4.0, 0.0, 0.05]),
+            np.array([1, 2, 2, 9, 10]),
+        )
+        self.assertEqual(data['absolute'], [0.0, 20.0, 1.0, 0.1])
+        self.assertEqual(data['px'], [0.0, 0.0, 1.0, 0.0])
+        self.assertEqual(data['py'], [0.0, 0.0, 0.0, 0.1])
+        self.assertEqual(data['histogram'][0][0], 1)
+        self.assertEqual(data['histogram'][1][-1], 2)
+        self.assertEqual(data['histogram'][3][-2], 1)
 
     def test_fallback_keeps_survivor_history_and_uses_both_clocks(self):
         from tools.shock_cohorts import explicit_mergers
@@ -200,6 +221,7 @@ class ShockTests(unittest.TestCase):
         np.testing.assert_allclose(moments(groups), moments(explicit), atol=1e-10, rtol=1e-12)
 
     def test_replay_signature_matches_with_trace_and_production(self):
+        self.u.black_hole_pulses.extend([[960.0, 540.0, 0.0, 100.0] for _ in range(10)])
         baseline = pickle.dumps(
             (self.run, self.state, random.getstate(), np.random.get_state(), entities.entity_id_counter)
         )
@@ -209,7 +231,7 @@ class ShockTests(unittest.TestCase):
             random.setstate(rng)
             np.random.set_state(np_rng)
             ticker = []
-            with Trace(timing) as probe:
+            with Trace(timing, impulses=not timing) as probe:
                 for _ in range(5):
                     probe.measure(run, state, ticker)
             return replay_signature(state, ticker)
