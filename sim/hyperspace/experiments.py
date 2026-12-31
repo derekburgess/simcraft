@@ -32,7 +32,8 @@ def setup(args, preset, seed):
                                             beta=args.beta, relational_scale=args.relational_scale),
                       force_method=args.force_method, force_samples=args.force_samples,
                       sigma=args.mutation, period=args.period, emergence=args.emergence,
-                      matter_coupling=args.matter_coupling)
+                      matter_coupling=args.matter_coupling, history_window=args.history_window,
+                      history_limit=args.history_limit)
 
 
 def distribution(u):
@@ -90,6 +91,8 @@ def population(args, backend):
                 data['divergence'] = str(exc)
             if run.emergence and not data['divergence'] and data['neighborhoods'][-1]['tick'] != run.ticks:
                 data['neighborhoods'].append(dict(tick=run.ticks, worlds=[measure(u) for u in state.universes]))
+            if run.history is not None:
+                data['history'] = run.history.report(state.universes, run.ticks)
             data['resources'] = run.summary()
             data['final_mass'] = state.total_mass()
             data['completed_ticks'] = run.ticks

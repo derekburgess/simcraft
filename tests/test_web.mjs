@@ -65,10 +65,118 @@ for (const file of ["index.html", "deploy.html"]) {
       Math.random = () => .5;
       ({universe, body, matterRoot, matterLinks, advanceLifetimes, interactionDuration, collide, ledger,
         stepWorlds, processRips, getAccounting, serialize, Math, initialWorlds, enforceLimits,
-        resourceReport, resetResources, drawDue, randomState: () => randomState,
+        resourceReport, resetResources, history: magneticHistory, drawDue, randomState: () => randomState,
         evolveClouds, forceDraws: fn => { physicalRandom = fn; }})
     `, {navigator: {hardwareConcurrency: cores}, TextEncoder, params: new URLSearchParams(options)});
   }
+
+  test(file + " — committed kicks survive separation and expire without feedback", () => {
+    const options = "resources=resolved&seed=43";
+    const x = experiment(options+"&historyWindow=3"), y = experiment(options);
+    function setup(sim) {
+      const u = sim.universe(0,0);
+      u.ring.radii.fill(100);
+      u.magnetars.push(sim.body("magnetar",-50,0,20));
+      u.clouds.add(0,0,2,6);
+      u.clouds.add(5,0,2,0);
+      u.clouds.emissions.fill(10);
+      return u;
+    }
+    const a = setup(x), b = setup(y), h = x.history, id = a.clouds.matterId[0];
+    const key = [h.generation, a.resourceId, a.magnetars[0].id, id];
+    b.clouds.reserve(4096);
+    function step() {
+      x.stepWorlds([a],dt);
+      y.stepWorlds([b],dt);
+      assert.deepEqual(Buffer.from(x.serialize([a])), Buffer.from(y.serialize([b])));
+      assert.equal(x.randomState(),y.randomState());
+    }
+    step();
+    assert.equal(h.pair(...key).count, 1);
+    assert.equal(h.edges.get(a.resourceId).size, 1);
+    h.kick(...key.slice(1));
+    step();
+    assert.equal(h.pair(...key).count, 2);
+    for (const u of [a,b]) {
+      u.clouds.x[0] = 85;
+      u.magnetars[0].x = -85;
+    }
+    for (let i = 0; i < 2; i++) {
+      step();
+      assert.equal(x.resourceReport([a]).history.worlds[0].without_overlap,1);
+      assert.equal(h.pair(...key).last,2);
+    }
+    step();
+    assert.equal(h.expired,1);
+    assert.equal(h.pair(...key), undefined);
+    x.resetResources();
+    assert.notEqual(h.generation, key[0]);
+    assert.equal(h.peak,0);
+  });
+
+  test(file + " — merger, settlement, slot reuse and transfer keep identities isolated", () => {
+    const x = experiment("resources=resolved&seed=9&historyWindow=5");
+    const u = x.universe(0,0), v = x.universe(500,0), h = x.history, c = u.clouds;
+    u.ring.radii.fill(100);
+    u.magnetars.push(x.body("magnetar",-50,0,20));
+    for (const px of [0,20]) c.add(px,0,2,6);
+    c.emissions.fill(10);
+    x.stepWorlds([u],dt);
+    const [first, second] = c.matterId;
+    assert.equal(h.edges.get(0).size,2);
+    c.x[1] = c.x[0];
+    c.y[1] = c.y[0];
+    c.localTicks.fill(1);
+    x.collide(c,1,false,null,u.stats,u.resourceId);
+    u.magnetars[0].field = 0;
+    x.stepWorlds([u],dt);
+    assert.deepEqual([...h.ancestry[0]],[0,first,second]);
+    assert.equal(h.edges.get(0).size,1);
+    assert.equal(h.pair(h.generation,0,u.pulsars[0].id,first).count,2);
+    c.add(30,0,1,0);
+    assert.notEqual(c.matterId[1],second);
+    c.copyTo(0,v.clouds);
+    c.keep(i => i !== 0);
+    x.stepWorlds([u,v],dt);
+    assert.equal(h.edges.get(0).size+h.edges.get(1).size,0);
+    assert.equal(h.retired,2);
+  });
+
+  test(file + " — history, universe and total stops roll back the entire tick", () => {
+    assert.throws(() => experiment("resources=compact&historyWindow=2"),/history/);
+    assert.throws(() => experiment("historyWindow=2&historyLimit=1"),/history/);
+    for (const [resource, params] of [["history","historyLimit=1"], ["universes","limitUniverses=1"],
+        ["total","limitLocal=2&limitTotal=2"]]) {
+      const x = experiment("resources=resolved&seed=9&accounting=strict&historyWindow=2&"+params);
+      const u = x.universe(0,0), worlds = [u];
+      u.ring.radii.fill(100);
+      u.clouds.add(0,0,2,6);
+      u.clouds.add(20,0,2,6);
+      u.clouds.emissions.fill(10);
+      if (resource === "universes") {
+        const h = x.body("hole",-50,0,190);
+        u.holes.push(h);
+        u.ripping.push(h);
+      } else u.magnetars.push(x.body("magnetar",-50,0,20));
+      if (resource === "total") {
+        const v = x.universe(500,0);
+        v.clouds.add(500,0,2,0);
+        v.clouds.emissions.fill(10);
+        worlds.push(v);
+      }
+      const signature = () => JSON.stringify([Array.from(x.serialize(worlds)), x.randomState(),
+        worlds.map(w => [w.clouds.matterId, w.timeline.rate, w.timeline.depth, w.events, w.stats])]);
+      const before = signature();
+      assert.throws(() => x.stepWorlds(worlds,dt));
+      const report = x.resourceReport(worlds);
+      assert.equal(report.capacity.resource,resource);
+      assert.equal(report.capacity.attempted_tick,1);
+      assert.equal(report.completed_ticks,0);
+      assert.equal(x.history.pending.size,0);
+      assert.equal(x.history.edges.size,0);
+      assert.equal(signature(),before);
+    }
+  });
 
   test(file + " — shared-site links use live masses and follow matter through transfers", () => {
     const x = experiment("resources=resolved&seed=13");
@@ -248,6 +356,18 @@ for (const file of ["index.html", "deploy.html"]) {
     assert.equal(collapse(6).holes.length, 6);
     assert.equal(collapse(5, [.99, 0]).stats.supernovae, 1);
     assert.throws(() => collapse(5), /Black-hole ceiling/);
+
+    const x = experiment("resources=resolved&limitHoles=5&seed=1&historyWindow=3&accounting=strict");
+    const u = x.universe(0,0);
+    for (let i = 0; i < 5; i++) u.holes.push(x.body("hole",10*i,0,50));
+    u.clouds.add(80,0,48,0);
+    u.collapse = 100000;
+    const before = Buffer.from(x.serialize([u]));
+    x.forceDraws(() => .99);
+    assert.throws(() => x.stepWorlds([u],dt),/Black-hole ceiling/);
+    assert.deepEqual(Buffer.from(x.serialize([u])),before);
+    assert.equal(x.resourceReport([u]).capacity.requested,6);
+    assert.equal(x.ledger.active.size,0);
   });
 
   test(file + " — rejected observations leave grids, ages and budgets ready to retry", () => {

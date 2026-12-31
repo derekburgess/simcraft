@@ -13,8 +13,8 @@ const assert = require("node:assert/strict");
         page.on("pageerror", e => errors.push(e.message));
         if (mode === "fallback") await page.addInitScript(() => { window.Worker = undefined; });
         const params = mode === "default" ? "" : mode === "inline" ? "?worker=0" :
-          mode === "fallback" ? "" : "?worker=1&profile=1&resources=compact&seed=1&" +
-          (mode === "capacity" ? "accounting=strict" : "limitLocal=32000&limitTotal=32000&limitHoles=128");
+          mode === "fallback" ? "" : "?worker=1&profile=1&resources=resolved&historyWindow=60&seed=1&" +
+          (mode === "capacity" ? "accounting=strict&limitLocal=1" : "limitLocal=32000&limitTotal=32000&limitHoles=128");
         await page.goto(pathToFileURL("web/"+name+".html").href+params);
         const report = () => page.evaluate(() => window.simcraft.getPerformance());
         await page.waitForFunction(() => {
@@ -29,7 +29,10 @@ const assert = require("node:assert/strict");
           assert.equal(r.completed_ticks, 0);
           assert.equal(await page.evaluate(() => window.simcraft.getAccounting()), null);
         } else {
-          if (mode === "worker") assert.ok(r.profile.passes.length > 0);
+          if (mode === "worker") {
+            assert.ok(r.profile.passes.length > 0);
+            assert.equal(r.history.window, 60);
+          }
           assert.equal(await page.evaluate(() => window.simcraft.getCensus()[0].length), 4);
           await page.waitForTimeout(mode === "worker" ? Number(process.env.PROBE_MS || 5000) : 1300);
           r = await report();

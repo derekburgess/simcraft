@@ -71,6 +71,8 @@ Run `simcraft` or open [web/index.html](web/index.html) to see matter links. Two
 
 The default coupling is zero, so inspecting links leaves physics unchanged. Use `simcraft --matter-coupling 0.5` to try feedback or `simcraft --no-emergence` to start without the inspector.
 
+For headless experiments, [interaction history](EMERGENCE.md#interaction-history) records magnetic kicks after the participants separate. It is off by default. The [replay checks](PERFORMANCE.md#relational-replay-checks) cover capacity stops and rendering across Python and both browser pages.
+
 [Emergence](EMERGENCE.md) explains how the links work and how to run the separate graph experiment with `simcraft --emg-001`. The experiment found that matching states clustered together, but neighborhoods still grew much like those in random graphs.
 
 ### Resource modes

@@ -11,23 +11,18 @@ from .relations import MatterGraph, name
 
 
 def identity(u, i):
-    # Same row fingerprint as display_worker.reuse_sprites, including after transfer.
     if i < u.clouds.n:
-        return u.clouds.offsets[i].tobytes()
+        return -int(u.clouds._ids[i])
     return compact_bodies(u)[i - u.clouds.n].id
 
 
 def locate(u, key):
-    if isinstance(key, bytes):
-        offsets = u.clouds.offsets[: u.clouds.n]
-        tag = np.frombuffer(key, dtype=offsets.dtype)
-        for i in np.flatnonzero(offsets[:, 0, 0] == tag[0]):
-            if offsets[i].tobytes() == key:
-                return int(i)
-    else:
-        for i, body in enumerate(compact_bodies(u)):
-            if body.id == key:
-                return u.clouds.n + i
+    if key < 0:
+        match = np.flatnonzero(u.clouds._ids[:u.clouds.n] == -key)
+        return int(match[0]) if match.size else None
+    for i, body in enumerate(compact_bodies(u)):
+        if body.id == key:
+            return u.clouds.n + i
     return None
 
 

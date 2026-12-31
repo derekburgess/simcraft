@@ -38,9 +38,13 @@ def advance(state, ticker, year, empty):
 SLOT_BYTES = 12 * 1024 * 1024
 
 
-def _field(columns):
+def _field(columns, next_id=None, staging=None):
     c = physics.CloudField(len(columns['mass']))
     c.n = c.cap
+    c.staging = staging
+    c._next = next_id if next_id is not None else c.n
+    if next_id is None:
+        c._ids[:] = np.arange(1, c.n+1)
     for key, value in columns.items():
         setattr(c, key, value)
     return c
@@ -51,8 +55,8 @@ def _live_columns(c):
         {
             k: getattr(c, k)[: c.n]
             for k in c.__slots__
-            if k not in ('sprites', 'sprite_keys', 'n', 'staging', 'cap')
-        },
+            if k not in ('sprites', 'sprite_keys', 'n', 'staging', 'cap', '_next', '_mergers')
+        }, c._next, c.staging,
     )
 
 

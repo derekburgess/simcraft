@@ -142,7 +142,12 @@ def _step_multiverse(state, ticker, delta_time, *, experiment=None):
     for universe in state.universes:
         if universe.vacuum.escape is None:
             universe.barrier.update_deformation(universe, delta_time)
-        physics.step(universe, universe.barrier, delta_time, clocks_advanced=True)
+        try:
+            physics.step(universe, universe.barrier, delta_time, clocks_advanced=True)
+        except resources.CapacityStop as exc:
+            if exc.details['world'] is None:
+                exc.details['world'] = resources.world_id(universe)
+            raise
 
     # A sufficiently massive black hole opens a new universe (capped) outside the existing ones.
     physics.process_universe_spawns(state)
@@ -166,8 +171,14 @@ def _step_multiverse(state, ticker, delta_time, *, experiment=None):
     # pass to the ticker), freeing a slot for a future spawn.
     final_events = physics.reap_dead_universes(state)
     physics.prune_child_links(state)
+    history = experiment.history if experiment else None
+    if history is not None:
+        draft = history.prepare(state.universes, experiment.ticks+1)
     if state.ledger is not None:
         state.ledger.finish(state, delta_time, experiment=experiment)
+
+    if history is not None:
+        history.commit(draft)
 
     # Drain each universe's astrophysical events into the HUD ticker; identical
     # events landing within a beat coalesce into one line (shown without a count).

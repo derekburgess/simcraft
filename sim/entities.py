@@ -76,6 +76,8 @@ class BlackHole:
                         and check_swept_collision(black_hole, self.x, self.y, merge_distance,
                                                   delta_time, self.vx, self.vy)):
                     bh_to_remove.add(black_hole)
+                    if universe.clouds._mergers is not None:
+                        universe.clouds._mergers.append((self.id, black_hole.id, self.id))
                     if universe.budget:
                         universe.budget.retire('hole_merger_capture', black_hole)
                     # Transfer angular momentum from merger
@@ -560,6 +562,9 @@ class Magnetar(NeutronStar):
         ky = (dy / distance) * accel * delta_time
         clouds.VX -= kx
         clouds.VY -= ky
+        if universe.timeline and universe.timeline.run.history is not None:
+            history = universe.timeline.run.history
+            history.kicks(universe.timeline.record['id'], self.id, clouds._ids[:clouds.n][near & ((kx != 0) | (ky != 0))])
         # Newton's 3rd law with inertia: recoil uses the impulse (kick * cloud mass) — the
         # magnet holds its ground and reels the iron in, rather than lunging at it.
         self.vx += float((kx * clouds.M).sum()) / self.mass

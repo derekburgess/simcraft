@@ -65,6 +65,8 @@ def main():
     parser.add_argument('--features', help='override preset with comma-separated features')
     parser.add_argument('--sensitivity', type=float, default=1.)
     parser.add_argument('--coupling', type=float, default=1.)
+    parser.add_argument('--history-window', type=int, metavar='TICKS', help='Retain magnetic interactions')
+    parser.add_argument('--history-limit', type=int, metavar='EDGES', help='Resolved history budget')
     parser.add_argument('--emergence', action='store_true', help='Measure shared hyperspace sites')
     parser.add_argument('--matter-coupling', type=float, default=0., help='Matter-mediated relaxation weight')
     parser.add_argument('--beta', type=float, default=.6)

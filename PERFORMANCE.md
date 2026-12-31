@@ -84,7 +84,12 @@ carried forward. No simulated time accrues for discarded ticks. The Python
 window title and browser performance report show achieved rates. Headless
 stepping ignores this pacing entirely.
 
-In bounded runs a blocked rip stays pending while its source hole survives.
+In compact mode a blocked rip stays pending while its source hole survives.
+Legacy keeps its original birth cap. In resolved mode an eligible child that
+would exceed the universe limit rejects the entire tick. This changes the
+previous resolved behavior, which deferred the birth. A stop includes a
+`capacity` record with the resource, requested and available counts, world
+ID (null for a global limit), attempted tick and last committed tick.
 The hole ceiling applies to actual hole births. Other stellar fates remain
 available. The simulation checks cloud budgets after late ejecta and transfers
 and before ledger close. If safe capacity is unavailable, it restores the
@@ -100,7 +105,7 @@ their effects. A zero residual does not imply constant mass.
   live columns and mutable physics fields. They share immutable spline data
   and exclude rendered surfaces. The Python live column backup is roughly
   250 bytes per row including the sprite reference. Web cloud backups use
-  15 float64 columns. Allocator overhead, bodies, events and rendering are extra.
+  16 float64 columns. Allocator overhead, bodies, events and rendering are extra.
 - The exact and local NumPy paths work on 128 receivers at a time. A dense
   float64 temporary at the staging ceiling is at most 32 MiB. Several such
   arrays can coexist. The accelerated tree, GPU dispatch, explicit local
@@ -127,6 +132,17 @@ their effects. A zero residual does not imply constant mass.
   changes. Mass and momentum are checked locally. No heat or spin is added.
   Processed mass can count the same matter more than once. Trim amounts are
   mass removed. Skipped candidates are opportunities, not confirmed births.
+
+Allocation size can exceed the final population budget during a tick.
+Cloud columns grow together by doubling up to the bounded staging ceiling.
+A rollback may retain unused allocation. Live order, identifiers and random
+streams return to the last commit. The compiled tree reserves
+`8*n + 4*max_depth + 64` nodes, with a separate depth-bounded traversal stack
+per thread and an exact fallback on pool overflow. Those bounds did not
+change. Python sends oversized snapshots through its pipe when the 12 MiB
+shared slot cannot hold them. Browser workers grow the transferable buffer
+to fit all live columns. Neither transport truncates matter. Host allocation
+failures outside the configured budgets remain operating-system limits.
 
 ## Measurements
 
@@ -257,4 +273,144 @@ for n in 80 100
 do
   python -m tools.resource_probe --scene spent --strict --resources compact --limit-local "$n" --steps 120 --repeat 1 --seeds {1..10}
 done
+```
+
+## Relational replay checks
+
+The reference was a clean checkout at `7f79859254058ce36be8e2cecdfca5ffbd7c298d`.
+The table compares that build, the updated build with history off and the
+updated build with a 60-tick window. All nine strict CPU tree replay
+signatures matched across builds, including RNG state, ticker, lineage,
+accounting and physical arrays. Mass and elemental counts matched too.
+The eight resolved headless reports agreed after excluding elapsed wall time
+and the new diagnostics.
+
+| Check | Reference | Updated |
+| --- | --- | --- |
+| Python legacy, seed 13001 | 120 committed | Same signature, history on or off |
+| Resolved, four 120-tick trials | Four complete | Four complete |
+| Resolved, four 360-tick trials | Two complete, two local stops | Same stopping ticks and populations |
+| Full universe budget | Deferred eligible rip in resolved mode | Resolved rolls back, compact still defers |
+| Sixth eligible hole | Legacy skips at five | Legacy unchanged, resolved allows six or rejects at five |
+| Interaction after separation | Only current overlap measured | Optional kick history survives until expiry or endpoint loss |
+| Python, index, deploy | Three, three and one reference frames | All seven frame hashes identical with history off and on |
+
+### Populations and capacity
+
+The first row uses legacy. All others use 16,000 local rows, 32,000 total
+and 128 holes. Stars are live at the last commit. Births and physical mass
+clipping are cumulative. Peak rows count clouds including stellar stages.
+Edge columns come from the enabled run. Residual is the largest absolute
+global mass residual over committed ticks.
+
+| Seed | Weight | Committed / asked | Peak rows | Stars | Births | Clipped mass | Residual | Peak / final edges |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 13001 legacy | 0 | 120/120 | 1800 | 53 | 66 | 21.71 | 2.1e-12 | 0/0 |
+| 13001 | 0 | 120/120 | 8660 | 37 | 1360 | 22105.65 | 2.0e-11 | 152/148 |
+| 13002 | 0 | 120/120 | 6435 | 22 | 817 | 23323.49 | 1.4e-11 | 0/0 |
+| 13001 | 0.5 | 120/120 | 8895 | 22 | 1395 | 30869.19 | 2.3e-11 | 15/0 |
+| 13002 | 0.5 | 120/120 | 7364 | 26 | 990 | 13635.95 | 1.4e-11 | 7/5 |
+| 13001 | 0 | 360/360 | 8660 | 439 | 5875 | 130585.09 | 2.0e-11 | 3631/2413 |
+| 13002 | 0 | 148/360 | 15660 | 18 | 834 | 23550.04 | 1.4e-11 | 0/0 |
+| 13001 | 0.5 | 146/360 | 15854 | 13 | 1418 | 31419.77 | 2.3e-11 | 15/0 |
+| 13002 | 0.5 | 360/360 | 9779 | 213 | 3518 | 80483.70 | 1.4e-11 | 884/662 |
+
+No run skipped a candidate or trimmed globally. Legacy trimmed 25,134.36
+mass locally. All resolved trims were zero. World 0 requested 16,831 rows
+at tick 149 for 13002 at weight 0 and 16,987 at tick 147 for 13001 at
+weight 0.5. Both stopped incomplete with 16,000 available. Neither seed has
+a complete 360-tick pair. At 120 ticks the paired changes in live stars
+(weight 0.5 minus 0) were −15 and +4. Two seeds cannot establish an effect.
+
+### Physics cost
+
+Each cell gives milliseconds per committed physics tick and process peak
+RSS in MiB. Each trial ran once in its own Linux process with strict
+accounting. Time includes an unsuccessful final attempt where applicable
+and excludes rendering, startup and the final history report. Timing noise
+and host load limit comparisons. These measurements are not display FPS.
+
+| Seed | Weight | Asked | Reference | Updated | Updated with history |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 13001 legacy | 0 | 120 | 4.78 / 58.3 | 4.61 / 58.2 | 4.96 / 58.2 |
+| 13001 | 0 | 120 | 15.59 / 74.9 | 15.51 / 76.2 | 16.82 / 76.2 |
+| 13002 | 0 | 120 | 11.34 / 71.2 | 11.17 / 71.7 | 12.11 / 71.6 |
+| 13001 | 0.5 | 120 | 16.35 / 75.9 | 15.94 / 76.5 | 18.41 / 76.4 |
+| 13002 | 0.5 | 120 | 14.00 / 72.2 | 13.46 / 72.5 | 13.73 / 72.8 |
+| 13001 | 0 | 360 | 26.63 / 76.0 | 27.24 / 76.0 | 27.53 / 76.5 |
+| 13002 | 0 | 360 | 12.75 / 86.3 | 12.91 / 87.1 | 13.16 / 86.4 |
+| 13001 | 0.5 | 360 | 17.44 / 85.9 | 17.58 / 86.5 | 18.06 / 86.9 |
+| 13002 | 0.5 | 360 | 15.97 / 77.1 | 17.02 / 78.1 | 16.28 / 75.9 |
+
+### Presentation and worker checks
+
+The 1280×720 fixtures used a dense seeded world, a magnetar, a second world,
+a black hole and a merger pulse. Python and index also covered selection,
+clock grids and a zoomed view with links off. Deploy kept the grid and largest
+links on. Python hashed RGB pixels with SDL dummy and a fixed animation time.
+Headless Chromium hashed the canvas PNG at device scale 1. The first twelve
+SHA-256 digits in frame order were as follows.
+
+| Frontend | Default | Selection and clocks | Zoomed, links off |
+| --- | --- | --- | --- |
+| Python | 67b505bf4b56 | dd54a43c5ff8 | a4ca399c3011 |
+| Index | 3a68673408e3 | aaf6bb11a86d | ee62f7ce58b1 |
+| Deploy | 79c21ed5054c | — | — |
+
+A test-only 64-unit translation changed all seven images and moved the pick
+target in Python and index. Serialized physics and random streams agreed.
+Worker and direct execution agreed with live history on all three paths.
+The Python display probe completed 60 ticks with five pauses. Chromium
+exercised worker startup, inline fallback and capacity stops on both pages,
+plus pause, reset, selection and overlay toggles on index. Deploy has no
+interactive overlay controls. Frame hashing covers the simulation surface,
+excluding browser DOM chrome. No GPU, mobile or cross-browser parity claim
+is implied. Compare exact hashes only within the same environment.
+
+### Reproduce the relational checks
+
+Run in the built Python environment with Node, playwright-core and its
+Chromium available. The reference uses the same unchanged native extension.
+
+```bash
+export PYTHONPATH=. SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
+ref=$(mktemp -d)
+git archive 7f79859254058ce36be8e2cecdfca5ffbd7c298d | tar -x -C "$ref"
+cp sim/fastphysics*.so "$ref/sim/"
+python -m unittest discover -s tests
+node tests/test_web.mjs
+python -m tools.display_probe --strict --steps 60 --pause-every 10
+PYTHONPATH="$ref" python tools/relations_frames.py
+python tools/relations_frames.py
+python tools/relations_frames.py --history
+python tools/relations_frames.py --translate
+node tools/relations_browser.cjs "$ref"
+PROBE_MS=1200 node tools/browser_worker_probe.cjs
+
+for t in 120 360; do
+  for w in 0 0.5; do
+    args=(--backend tree --runs 2 --seed 13001 --steps "$t" --emergence
+          --matter-coupling "$w" --resources resolved --limit-local 16000
+          --limit-total 32000 --limit-holes 128)
+    (cd "$ref" && python -m sim.hyperspace "${args[@]}")
+    python -m sim.hyperspace "${args[@]}"
+    python -m sim.hyperspace "${args[@]}" --history-window 60
+    for seed in 13001 13002; do
+      PYTHONPATH="$ref" python tools/relations_probe.py "$seed" "$w" "$t"
+      python tools/relations_probe.py "$seed" "$w" "$t"
+      python tools/relations_probe.py "$seed" "$w" "$t" --history-window 60
+    done
+  done
+done
+PYTHONPATH="$ref" python tools/relations_probe.py 13001 0 120 --legacy
+python tools/relations_probe.py 13001 0 120 --legacy
+python tools/relations_probe.py 13001 0 120 --legacy --history-window 60
+
+# Exercise the NumPy fallback without moving the installed extension.
+fallback=$(mktemp -d)
+cp -a sim tools tests web *.md experiments "$fallback/"
+packages=$(python -c 'import sysconfig; print(sysconfig.get_path("purelib"))')
+(cd "$fallback" && mkdir compiled && mv sim/*.so compiled/ &&
+  PYTHONPATH=".:$packages" python -S -m unittest discover -s tests)
 ```

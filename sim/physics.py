@@ -231,6 +231,8 @@ def _triggered_mergers(universe):
                 vy[surv] = (mass[surv] * vy[surv] + mass[cons] * vy[cons]) / merged
             mass[surv] = min(merged, MOLECULAR_CLOUD_MAX_MASS)
             size[surv] = _spawn_size(mass[surv])
+            if clouds._mergers is not None:
+                clouds._mergers.append((int(clouds._ids[surv]), int(clouds._ids[cons])))
             removed[cons] = True
             if universe.budget:
                 universe.budget.event("shock_merge", before, rows(clouds, surv))
@@ -332,7 +334,7 @@ def update_entities(universe, delta_time):
                     universe.event_log.append(f"CORE COLLAPSE — {star_class_name(mass[k], elem[k])} collapses; a pulsar is born")
             else:
                 if bounded and len(universe.black_holes) >= policy.holes:
-                    raise resources.CapacityStop('Black-hole ceiling at core collapse')
+                    raise resources.CapacityStop('Black-hole ceiling at core collapse', 'holes', len(universe.black_holes)+1, policy.holes)
                 if stats is not None:
                     stats['holes_born'] += 1
                 remnant = BlackHole(clouds.x[k], clouds.y[k], mass[k])
@@ -857,6 +859,8 @@ def step(universe, ring, delta_time, *, clocks_advanced=False, preobserved=False
             settled = NeutronStar(magnetar.x, magnetar.y, magnetar.mass)
             settled.vx, settled.vy = magnetar.vx, magnetar.vy
             universe.neutron_stars.append(settled)
+            if universe.timeline and universe.timeline.run.history is not None:
+                universe.timeline.run.history.settled[magnetar.id] = settled.id
             if budget:
                 budget.event('magnetar_settlement', body(magnetar), body(settled))
 
@@ -948,7 +952,7 @@ def step(universe, ring, delta_time, *, clocks_advanced=False, preobserved=False
             universe.event_log.append("KILONOVA — neutron stars merge; gold forged, magnetar left")
         else:
             if bounded and len(universe.black_holes)-len(bh_to_remove) >= policy.holes:
-                raise resources.CapacityStop('Black-hole ceiling at kilonova')
+                raise resources.CapacityStop('Black-hole ceiling at kilonova', 'holes', len(universe.black_holes)-len(bh_to_remove)+1, policy.holes)
             if stats is not None:
                 stats['holes_born'] += 1
                 stats['clipped_mass'] += max(0., float(combined_mass - BLACK_HOLE_MAX_MASS))
@@ -960,6 +964,8 @@ def step(universe, ring, delta_time, *, clocks_advanced=False, preobserved=False
                 universe.timeline.formation(new_bh)
             universe.event_log.append("KILONOVA — neutron stars merge; gold forged, black hole left")
 
+        if universe.clouds._mergers is not None:
+            universe.clouds._mergers.append((remnant.id, ns_a.id, ns_b.id))
         if budget:
             debris = ejecta(spawns, len(spawns) - KILONOVA_EJECTA_COUNT)
             budget.event('kilonova', body(ns_a) + body(ns_b), body(remnant) + debris,
@@ -977,7 +983,11 @@ def step(universe, ring, delta_time, *, clocks_advanced=False, preobserved=False
         for _, (dst, indices) in by_dst.items():
             if budget:
                 budget.transfer('stream', dst.budget, rows(clouds, indices))
-            clouds.copy_rows(dst.clouds, indices)
+            try:
+                clouds.copy_rows(dst.clouds, indices)
+            except resources.CapacityStop as exc:
+                exc.details['world'] = resources.world_id(dst)
+                raise
     if not alive.all():
         if budget:
             captured = ~alive
@@ -1160,6 +1170,9 @@ def process_universe_spawns(state):
             policy = src.timeline.run.policy if src.timeline else None
             stats = resources.metrics(src)
             if len(state.universes) >= (policy.universes if policy and policy.bounded else UNIVERSE_MAX_COUNT):
+                if policy and policy.mode == 'resolved':
+                    raise resources.CapacityStop('Universe capacity exhausted', 'universes',
+                                                 len(state.universes)+1, policy.universes, resources.world_id(src))
                 if stats is not None:
                     stats['blocked_births'] += 1
                 if policy and policy.bounded:

@@ -821,7 +821,130 @@ let ledger = null;
 
 // Resource settings belong to a run. Physics never reads display timing.
 const STAGING = 32768;
-class CapacityStop extends Error {}
+class CapacityStop extends Error {
+  constructor(message, resource, requested, available, world = null) {
+    super(message);
+    this.details = {resource, requested, available, world};
+  }
+}
+
+// Observational only. Keep full edge maps on the physics owner.
+let magneticHistory = null;
+class MagneticHistory {
+  static configure(params) {
+    if (!params.has("historyWindow") && !params.has("historyLimit")) return null;
+    const window = Number(params.get("historyWindow"));
+    const limit = params.has("historyLimit") ? Number(params.get("historyLimit")) : null;
+    if (policy.mode === "compact" || !Number.isSafeInteger(window) || window < 1 ||
+        (limit !== null && (policy.mode !== "resolved" || !Number.isSafeInteger(limit) || limit < 1)))
+      throw new RangeError("Invalid history window, limit or resource mode");
+    return new MagneticHistory(window, limit);
+  }
+  constructor(window, limit) {
+    this.window = window;
+    this.limit = limit;
+    this.generation = 0;
+  }
+  reset() {
+    this.generation++;
+    this.edges = new Map();
+    this.ancestry = [];
+    this.expired = this.retired = this.peak = this.merges = 0;
+    this.clearPending();
+  }
+  clearPending() {
+    this.pending = new Map();
+    this.settled = new Map();
+    this.mergers = [];
+  }
+  kick(world, body, cloud) {
+    if (!this.pending.has(world)) this.pending.set(world, new Map());
+    this.pending.get(world).set(body + ":" + cloud, {body, cloud});
+  }
+  pair(generation, world, body, cloud) {
+    if (generation === this.generation) return this.edges.get(world)?.get(body + ":" + cloud);
+  }
+  // The same star continues under the ID assigned by the existing settlement path.
+  continuations(edges) {
+    if (!edges || !this.settled.size) return edges;
+    const result = new Map();
+    for (const e of edges.values()) {
+      const body = this.settled.get(e.body) ?? e.body;
+      result.set(body + ":" + e.cloud, {...e, body});
+    }
+    return result;
+  }
+  prepare(worlds, tick) {
+    const edges = new Map(), reports = [];
+    let count = 0, expired = 0, retired = 0;
+    for (const u of worlds) {
+      const world = u.resourceId;
+      const old = this.continuations(this.edges.get(world)), hits = this.continuations(this.pending.get(world));
+      const live = new Map(), c = u.clouds;
+      edges.set(world, live);
+      const report = {world, retained: 0, active: 0, without_overlap: 0, oldest_ticks: 0};
+      reports.push(report);
+      if (!old?.size && !hits?.size) continue;
+      const bodies = new Map(), rows = new Map(), gone = new Set();
+      for (const group of groups) for (const b of u[group]) bodies.set(b.id, b);
+      for (let i = 0; i < c.n; i++) rows.set(c.matterId[i], i);
+      for (const [key, e] of old ?? []) {
+        if (!bodies.has(e.body)) gone.add(e.body);
+        if (!rows.has(e.cloud)) gone.add(e.cloud);
+        if (!bodies.has(e.body) || !rows.has(e.cloud)) continue;
+        if (tick - e.last >= this.window && !hits?.has(key)) expired++;
+        else live.set(key, e);
+      }
+      retired += gone.size;
+      for (const [key, pair] of hits ?? []) {
+        if (!bodies.has(pair.body) || !rows.has(pair.cloud)) continue;
+        const prev = live.get(key);
+        live.set(key, {...pair, kind: "magnetic_kick", first: prev?.first ?? tick,
+          last: tick, count: (prev?.count ?? 0) + 1});
+      }
+      report.retained = live.size;
+      count += live.size;
+      if (this.limit !== null && count > this.limit)
+        throw new CapacityStop("History capacity exhausted", "history", count, this.limit, world);
+      // Test only recorded pairs against the same four weights as matterLinks.
+      const r = u.ring, radius = u.timeline.radius || r.max;
+      function support(x, y) {
+        const p = [];
+        footprint((x-r.x)/radius, (y-r.y)/radius, p);
+        const [k,a,b] = p, result = [];
+        if (a < 1 && b < 1) result.push(k);
+        if (a > 0 && b < 1) result.push(k+1);
+        if (a < 1 && b > 0) result.push(k+GRID);
+        if (a > 0 && b > 0) result.push(k+GRID+1);
+        return result;
+      }
+      for (const e of live.values()) {
+        const b = bodies.get(e.body), i = rows.get(e.cloud), sites = support(b.x,b.y);
+        if (!support(c.x[i], c.y[i]).some(k => sites.includes(k))) report.without_overlap++;
+        if (e.last === tick) report.active++;
+        report.oldest_ticks = Math.max(report.oldest_ticks, tick-e.first);
+      }
+    }
+    for (const [world, old] of this.edges) if (!edges.has(world)) {
+      const gone = new Set();
+      for (const e of old.values()) gone.add(e.body).add(e.cloud);
+      retired += gone.size;
+    }
+    return {edges, reports, count, expired, retired};
+  }
+  commit(draft) {
+    this.edges = draft.edges;
+    this.ancestry = this.mergers;
+    this.merges += this.ancestry.length;
+    this.expired += draft.expired;
+    this.retired += draft.retired;
+    this.peak = Math.max(this.peak, draft.count);
+    runStats.history = {window: this.window, limit: this.limit, generation: this.generation,
+      expired: this.expired, retired_endpoints: this.retired, peak_edges: this.peak,
+      mergers: this.merges, worlds: draft.reports};
+    this.clearPending();
+  }
+}
 
 function resourcePolicy(params) {
   const mode = params.get("resources") ?? "legacy";
@@ -858,6 +981,7 @@ let policy = Object.freeze({mode: "legacy", bounded: false, universes: universeL
 const pulseRows = new WeakMap();
 let runStats, randomState, profiling = false, lastProfile = null;
 function resetResources() {
+  magneticHistory?.reset();
   lastProfile = null;
   randomState = policy.seed;
   runStats = {nextId: 0, nextCloud: 0, completed_ticks: 0, stop_reason: null, capacity_stops: 0, peak_rows: 0, retired: counters()};
@@ -888,18 +1012,22 @@ function resourceReport(worlds) {
   totals.compact_objects = sum(reports.map(r => r.compact_objects));
   return {policy, backend: "tree", completed_ticks: runStats.completed_ticks, totals, worlds: reports,
     status: runStats.stop_reason ? "incomplete" : "running", stop_reason: runStats.stop_reason,
-    capacity_stops: runStats.capacity_stops};
+    capacity_stops: runStats.capacity_stops,
+    ...(runStats.capacity && {capacity: runStats.capacity}),
+    ...(runStats.history && {history: runStats.history})};
 }
 
 function reserveBody(u) {
   if (policy.bounded && population(u)-u.clouds.n >= 8192)
-    throw new CapacityStop("Compact-object staging exhausted");
+    throw new CapacityStop("Compact-object staging exhausted", "body_staging", population(u)-u.clouds.n+1, 8192, u.resourceId);
 }
 
 function checkStage(u) {
-  if (u.clouds.n > STAGING || population(u) - u.clouds.n > 4096)
-    throw new CapacityStop("Cloud or compact-object staging exhausted");
-  if (u.holes.length > policy.holes) throw new CapacityStop("Black-hole ceiling reached");
+  if (u.clouds.n > STAGING)
+    throw new CapacityStop("Cloud staging exhausted", "cloud_staging", u.clouds.n, STAGING, u.resourceId);
+  if (population(u) - u.clouds.n > 4096)
+    throw new CapacityStop("Cloud or compact-object staging exhausted", "bodies", population(u)-u.clouds.n, 4096, u.resourceId);
+  if (u.holes.length > policy.holes) throw new CapacityStop("Black-hole ceiling reached", "holes", u.holes.length, policy.holes, u.resourceId);
 }
 
 // Save live rows and mutable physics fields only. The clock's existing double
@@ -1050,7 +1178,9 @@ function enforceLimits(worlds) {
   }
   const peak = Math.max(0, ...worlds.map(u => u.clouds.n)), total = sum(worlds.map(u => u.clouds.n));
   if (peak > policy.local || total > policy.total)
-    throw new CapacityStop("Cloud capacity: local " + peak + "/" + policy.local + ", total " + total + "/" + policy.total);
+    throw new CapacityStop("Cloud capacity: local " + peak + "/" + policy.local + ", total " + total + "/" + policy.total,
+      ...(peak > policy.local ? ["local", peak, policy.local, worlds.find(u => u.clouds.n === peak).resourceId]
+        : ["total", total, policy.total]));
 }
 
 
@@ -1059,6 +1189,7 @@ function configurePhysics(params) {
   if (!(matterCoupling >= 0 && matterCoupling <= 1)) throw new RangeError("Expected matterCoupling in [0, 1]");
   profiling = params.get("profile") === "1";
   policy = resourcePolicy(params);
+  magneticHistory = MagneticHistory.configure(params);
   resetResources();
   const rule = params.get("interactionRule") ?? "arithmetic";
   if (!interactionRules.has(rule)) throw new RangeError("Unknown interaction rule: " + rule);
@@ -1326,9 +1457,10 @@ class Clouds {
   }
 
   reserve(count) {
-    if (policy.bounded && count > STAGING) throw new CapacityStop("Cloud staging exhausted");
+    if (policy.bounded && count > STAGING) throw new CapacityStop("Cloud staging exhausted", "cloud_staging", count, STAGING);
     if (count <= this.capacity) return;
-    while (count > this.capacity) this.capacity *= 2;
+    while (count > this.capacity) this.capacity = Math.max(1, this.capacity * 2);
+    if (policy.bounded) this.capacity = Math.min(this.capacity, STAGING);
     for (const key of cloudColumns) {
       const grown = new Float64Array(this.capacity);
       grown.set(this[key]);
@@ -1651,7 +1783,7 @@ function gravity(c, multiplier, dt) {
   }
 }
 
-function collide(c, chance, shocked, budget, stats) {
+function collide(c, chance, shocked, budget, stats, world) {
   if (chance <= 0 || c.n < 2) return;
   const {x, y, mass, size, vx, vy, element, shock} = c;
   const rows = shocked ? new Uint32Array(c.n) : null;
@@ -1710,6 +1842,7 @@ function collide(c, chance, shocked, budget, stats) {
     if (budget) budget.event(shocked ? "shock_merge" : "cloud_merge", inputs, row(c, survivor));
     size[survivor] = cloudSize(mass[survivor]);
     if (trace) trace.mergers++;
+    magneticHistory?.mergers.push([world, c.matterId[survivor], c.matterId[consumed]]);
     removed[consumed] = 1;
     changed = true;
   }
@@ -1736,7 +1869,7 @@ function body(type, x, y, mass, vx = 0, vy = 0) {
 }
 
 function eject(spawns, x, y, count, minDist, spread, minMass, maxMass, abundance, speed) {
-  if (policy.bounded && spawns.length+count > STAGING) throw new CapacityStop("Ejecta staging exhausted");
+  if (policy.bounded && spawns.length+count > STAGING) throw new CapacityStop("Ejecta staging exhausted", "ejecta", spawns.length+count, STAGING);
   for (let i = 0; i < count; i++) {
     const angle = uniform(0, TAU);
     const distance = uniform(minDist, spread);
@@ -1754,8 +1887,8 @@ function evolveClouds(u, dt) {
   const c = u.clouds;
   const fusion = u.fusion * u.vacuum.well.fusion * (1 - u.z) ** STAR_FORMATION_QUENCH_EXPONENT;
   for (let i = 0; i < c.n; i++) if (c.giant[i] > 0) c.size[i] = -1e9;
-  collide(c, MOLECULAR_CLOUD_MERGE_CHANCE * fusion, false, u.budget, u.stats);
-  collide(c, SHOCK_MERGE_CHANCE * fusion, true, u.budget, u.stats);
+  collide(c, MOLECULAR_CLOUD_MERGE_CHANCE * fusion, false, u.budget, u.stats, u.resourceId);
+  collide(c, SHOCK_MERGE_CHANCE * fusion, true, u.budget, u.stats, u.resourceId);
   c.refresh(u.budget, u.stats);
   const remove = new Uint8Array(c.n);
   const heavy = new Uint8Array(c.n);
@@ -1784,7 +1917,7 @@ function evolveClouds(u, dt) {
         product = remnant;
         u.events.push(`CORE COLLAPSE — ${name} collapses; a ${magnetar ? "magnetar" : "pulsar"} is born`);
       } else {
-        if (policy.bounded && u.holes.length >= policy.holes) throw new CapacityStop("Black-hole ceiling at core collapse");
+        if (policy.bounded && u.holes.length >= policy.holes) throw new CapacityStop("Black-hole ceiling at core collapse", "holes", u.holes.length+1, policy.holes, u.resourceId);
         u.stats.holes_born++;
         u.holes.push(body("hole", c.x[i], c.y[i], mass, c.vx[i], c.vy[i]));
         product = u.holes.at(-1);
@@ -1856,7 +1989,7 @@ function evolveClouds(u, dt) {
     u.stats.emitted_mass += mass;
     const angle = uniform(0, TAU), distance = uniform(2, MOLECULAR_CLOUD_EMISSION_SPREAD);
     const ux = Math.cos(angle), uy = Math.sin(angle);
-    if (policy.bounded && spawns.length >= STAGING) throw new CapacityStop("Emission staging exhausted");
+    if (policy.bounded && spawns.length >= STAGING) throw new CapacityStop("Emission staging exhausted", "ejecta", spawns.length+1, STAGING);
     spawns.push([c.x[i] + ux * distance, c.y[i] + uy * distance, mass, c.element[i],
       c.vx[i] + ux * MOLECULAR_CLOUD_EMISSION_VELOCITY, c.vy[i] + uy * MOLECULAR_CLOUD_EMISSION_VELOCITY]);
     c.emissions[i]++;
@@ -1930,6 +2063,7 @@ function updateHole(u, hole, dt, captured, streams, spawns) {
     if ((hole.mass > b.mass || (hole.mass === b.mass && hole.id > b.id)) &&
         swept(dx, dy, b.vx - hole.vx, b.vy - hole.vy, horizon + captureRadius(b), dt)) {
       b.removed = true;
+      magneticHistory?.mergers.push([u.resourceId, hole.id, b.id, hole.id]);
       if (u.budget) b.retirement = "hole_merger_capture";
       feed(hole, b.mass, b.vx, b.vy, dx, dy, d, b.angular, b.accretion);
       u.pulses.push([hole.x, hole.y, 0, b.mass]);
@@ -2045,7 +2179,7 @@ function updateHole(u, hole, dt, captured, streams, spawns) {
   }
 }
 
-function compactCloudGravity(c, b, dt, magnetic = false) {
+function compactCloudGravity(c, b, dt, magnetic = false, world) {
   const cell = SPATIAL_HASH_CELL_SIZE;
   const cx = Math.floor(b.x / cell), cy = Math.floor(b.y / cell);
   const left = (cx - 1) * cell, right = (cx + 2) * cell;
@@ -2062,6 +2196,7 @@ function compactCloudGravity(c, b, dt, magnetic = false) {
     if (d2 < 1 || (magnetic && d2 >= MAGNETAR_FIELD_RADIUS ** 2)) continue;
     const kick = G * b.mass * dt / (magnetic ? d2 : d2 * Math.sqrt(d2));
     const kx = dx * kick, ky = dy * kick;
+    if (magnetic && magneticHistory && (kx || ky)) magneticHistory.kick(world, b.id, c.matterId[i]);
     c.vx[i] -= kx;
     c.vy[i] -= ky;
     recoilX += kx * c.mass[i];
@@ -2254,7 +2389,7 @@ function updateMagnetar(u, b, dt) {
     u.budget.impulse("compact_gravity", before, after);
     before = after;
   }
-  compactCloudGravity(u.clouds, b, dt, true);
+  compactCloudGravity(u.clouds, b, dt, true, u.resourceId);
   if (u.budget) {
     u.budget.impulse("magnetism", before, inventory(u));
     before = compactBody(b);
@@ -2278,6 +2413,7 @@ function updateMagnetar(u, b, dt) {
     b.removed = true;
     reserveBody(u);
     u.pulsars.push(body("pulsar", b.x, b.y, b.mass, b.vx, b.vy));
+    magneticHistory?.settled.set(b.id, u.pulsars.at(-1).id);
     if (u.budget) u.budget.event("magnetar_settlement", compactBody(b), compactBody(u.pulsars.at(-1)));
   }
 }
@@ -2315,7 +2451,7 @@ function compactMergers(u, bodies, typeIa, spawns) {
           u.events.push("KILONOVA — neutron stars merge; gold forged, magnetar left");
         } else {
           if (policy.bounded && u.holes.filter(h => !h.removed).length >= policy.holes)
-            throw new CapacityStop("Black-hole ceiling at kilonova");
+            throw new CapacityStop("Black-hole ceiling at kilonova", "holes", u.holes.filter(h => !h.removed).length+1, policy.holes, u.resourceId);
           u.stats.holes_born++;
           u.stats.clipped_mass += Math.max(0, mass-BLACK_HOLE_MAX_MASS);
           u.holes.push(body("hole", x, y, mass, vx, vy));
@@ -2323,6 +2459,7 @@ function compactMergers(u, bodies, typeIa, spawns) {
           u.events.push("KILONOVA — neutron stars merge; gold forged, black hole left");
         }
       }
+      if (product) magneticHistory?.mergers.push([u.resourceId, product.id, a.id, b.id]);
       if (u.budget) u.budget.event(typeIa ? "type_ia" : "kilonova", compactBody(a, compactBody(b)),
         ejecta(spawns, start, product ? compactBody(product) : zero()));
       break;
@@ -2544,7 +2681,13 @@ function stepUniverse(u, dt, yearStep = 0, clocksAdvanced = false) {
       if (captured[i] && !sent.has(i)) u.budget.event("cloud_capture", row(c, i));
     }
   }
-  for (const [i, destination] of streams) c.copyTo(i, destination.clouds);
+  for (const [i, destination] of streams) {
+    try { c.copyTo(i, destination.clouds); }
+    catch (error) {
+      if (error instanceof CapacityStop) error.details.world = destination.resourceId;
+      throw error;
+    }
+  }
   if (captured.includes(1)) c.keep(i => !captured[i]);
   for (const group of ["holes", "pulsars", "magnetars", "dwarfs"]) {
     if (u[group].some(b => b.removed)) u[group] = u[group].filter(b => !b.removed);
@@ -2575,10 +2718,11 @@ function stepWorlds(worlds, dt, yearStep = 0, finalEvents = []) {
   const committedProfile = lastProfile;
   if (profiling) lastProfile = {passes: [], exposure: [], waves: {merger: 0, pulsar: 0}};
   if (runStats.stop_reason) throw new CapacityStop(runStats.stop_reason);
-  let undo;
+  let undo, live, draft, current = null;
+  const eventCount = finalEvents.length;
   try {
     if (policy.bounded) {
-      if (worlds.length > policy.universes) throw new CapacityStop("Initial universe limit exceeded");
+      if (worlds.length > policy.universes) throw new CapacityStop("Initial universe limit exceeded", "universes", worlds.length, policy.universes);
       undo = checkpoint(worlds);
     }
     advanceLifetimes(worlds, dt, yearStep);
@@ -2587,26 +2731,34 @@ function stepWorlds(worlds, dt, yearStep = 0, finalEvents = []) {
     for (const u of worlds) {
       u.stats.peak_rows = Math.max(u.stats.peak_rows, u.clouds.n);
       if (u.holes.length >= policy.holes) u.stats.hole_limit_ticks++;
+      current = u.resourceId;
       stepUniverse(u, dt, yearStep, true);
+      current = null;
     }
     processRips(worlds);
     runStats.peak_rows = Math.max(runStats.peak_rows, sum(worlds.map(u => u.clouds.n)));
     for (const u of worlds) u.stats.peak_rows = Math.max(u.stats.peak_rows, u.clouds.n);
     if (policy.bounded) enforceLimits(worlds);
     else capClouds(worlds);
+    darkFlow(worlds, dt);
+    resolveOverlaps(worlds, dt);
+    live = reap(worlds, finalEvents);
+    draft = magneticHistory?.prepare(live, runStats.completed_ticks+1);
   } catch (error) {
     if (error instanceof CapacityStop) {
       undo?.();
+      finalEvents.length = eventCount;
+      magneticHistory?.clearPending();
+      runStats.capacity = {...error.details, world: error.details.world ?? current,
+        attempted_tick: runStats.completed_ticks+1, committed_tick: runStats.completed_ticks};
       lastProfile = committedProfile;
       runStats.stop_reason = error.message;
       runStats.capacity_stops++;
     }
     throw error;
   }
-  darkFlow(worlds, dt);
-  resolveOverlaps(worlds, dt);
-  const live = reap(worlds, finalEvents);
   ledger?.finish(live, dt);
+  magneticHistory?.commit(draft);
   for (const u of worlds) if (!live.includes(u)) accumulate(runStats.retired, u.stats);
   runStats.completed_ticks++;
   if (ledger) ledger.latest.resources = resourceReport(live);
@@ -2696,6 +2848,8 @@ function processRips(universes) {
     for (const hole of u.ripping) {
       if (hole.rip || (policy.bounded && hole.removed)) continue;
       if (universes.length >= policy.universes) {
+        if (policy.mode === "resolved")
+          throw new CapacityStop("Universe ceiling reached", "universes", universes.length+1, policy.universes, u.resourceId);
         u.stats.blocked_births++;
         if (!policy.bounded) break;
         pending.push(hole);
@@ -3173,6 +3327,12 @@ function getPerformance() {
 
 
 const canvas = document.querySelector("#space");
+// Display-only translation. The inverse camera origin also drives culling and picking.
+const displayProjection = Object.freeze({x:0, y:0});
+function displayOrigin(x, y) {
+  return {x:x-displayProjection.x, y:y-displayProjection.y};
+}
+
 const initialTitle = document.title;
 const launchParams = new URLSearchParams(location.search);
 const useWorker = launchParams.get("worker") !== "0";
@@ -3496,12 +3656,13 @@ function selectMatter(event) {
   if (!flags.matter) return;
   selectedMatter = null;
   if (event.button === 2) return;
-  const point = {x:view.x + (event.clientX-width/2)/view.zoom, y:view.y + (event.clientY-height/2)/view.zoom};
+  const origin = displayOrigin(view.x, view.y);
+  const point = {x:origin.x + (event.clientX-width/2)/view.zoom, y:origin.y + (event.clientY-height/2)/view.zoom};
   let closest = Infinity;
   for (const u of universes) {
     const reach = u.ring.max + UNIVERSE_CULL_MARGIN;
-    if (Math.abs(u.ring.x-view.x) > width/(2*view.zoom)+reach ||
-        Math.abs(u.ring.y-view.y) > height/(2*view.zoom)+reach) continue;
+    if (Math.abs(u.ring.x-origin.x) > width/(2*view.zoom)+reach ||
+        Math.abs(u.ring.y-origin.y) > height/(2*view.zoom)+reach) continue;
     const root = matterRoot(u, null, point);
     if (!root) continue;
     const d = (root.x-point.x)**2 + (root.y-point.y)**2;
@@ -3526,8 +3687,9 @@ function showMatter(markers) {
 
 function placeProbe(event) {
   if (!flags.clocks || !universes.length) return;
-  const x = view.x + (event.clientX - width / 2) / view.zoom;
-  const y = view.y + (event.clientY - height / 2) / view.zoom;
+  const origin = displayOrigin(view.x, view.y);
+  const x = origin.x + (event.clientX - width / 2) / view.zoom;
+  const y = origin.y + (event.clientY - height / 2) / view.zoom;
   const distance = u => (u.ring.x - x) ** 2 + (u.ring.y - y) ** 2;
   clockTarget = universes.reduce((a, b) => distance(a) <= distance(b) ? a : b);
   const {ring: r, timeline: t} = clockTarget;
@@ -3616,9 +3778,10 @@ function render(now) {
   ctx.fillRect(0, 0, width, height);
   ctx.translate(width / 2, height / 2);
   ctx.scale(view.zoom, view.zoom);
-  ctx.translate(-view.x, -view.y);
+  const origin = displayOrigin(view.x, view.y);
+  ctx.translate(-origin.x, -origin.y);
   const a = width / (2 * view.zoom), b = height / (2 * view.zoom);
-  const bounds = [view.x - a, view.y - b, view.x + a, view.y + b];
+  const bounds = [origin.x - a, origin.y - b, origin.x + a, origin.y + b];
   if (flags.clocks) drawGrids(bounds);
   const markers = flags.matter ? drawMatterLinks(bounds, selectedMatter) : [];
   for (const u of universes) {
@@ -3791,6 +3954,7 @@ function workerMain() {
       const params = new URLSearchParams(data.params);
       configurePhysics(params);
       policy = data.policy;
+      if (magneticHistory) magneticHistory.generation = data.historyGeneration;
       if (params.has("force") || params.has("forceSamples")) {
         try {
           activeForce = forceLookup(params.get("force") ?? "sampled",
@@ -3880,6 +4044,7 @@ function startOwner() {
       }
     };
     owner.postMessage({init: true, params: launchParams.toString(), policy, universes,
+      historyGeneration: magneticHistory?.generation,
       age: typeof age === "undefined" ? 0 : age, ticker: typeof ticker === "undefined" ? [] : ticker,
       emptyTime, runStats, nextBodyId, randomState});
   } catch (error) {

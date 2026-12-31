@@ -107,6 +107,8 @@ def merge(clouds, removed, chance, shocked=None, accept=None, *, budget=None, tr
                                  MOLECULAR_CLOUD_START_SIZE - int((mass[survivor]
                                  - MOLECULAR_CLOUD_START_MASS) * MOLECULAR_CLOUD_GROWTH_RATE))
             removed[consumed] = 1
+            if clouds._mergers is not None:
+                clouds._mergers.append((int(clouds._ids[survivor]), int(clouds._ids[consumed])))
             if trace is not None:
                 trace['mergers'] += 1
             if budget:

@@ -47,11 +47,14 @@ class CloudField:
     by doubling. Compaction (`keep`) preserves order, matching the list-filter semantics the
     object version had."""
 
-    __slots__ = ('staging', 'n', 'cap', 'x', 'y', 'vx', 'vy', 'mass', 'tau', 'elem', 'emission_count',
+    __slots__ = ('staging', '_next', '_ids', '_mergers', 'n', 'cap', 'x', 'y', 'vx', 'vy', 'mass', 'tau', 'elem', 'emission_count',
                  'is_star', 'has_civ', 'size', 'shock', 'giant', 'offsets', 'sprites', 'sprite_keys')
 
     def __init__(self, cap=256):
         self.staging = None
+        self._next = 0
+        self._ids = np.zeros(cap, dtype=np.int64)
+        self._mergers = None
         self.n = 0
         self.cap = cap
         self.x = np.zeros(cap)
@@ -72,6 +75,22 @@ class CloudField:
         # Visual cache key per row: (size, r, g, b, opacity) as int64, -1 = stale/no sprite.
         # An array (not a list of tuples) so the renderer can diff all rows in one vector op.
         self.sprite_keys = np.full((cap, 5), -1, dtype=np.int64)
+
+    def __setstate__(self, state):
+        # Upgrade pre-identity cloud snapshots in their original row order.
+        for key, value in state[1].items():
+            setattr(self, key, value)
+        if not hasattr(self, '_ids'):
+            self._ids = np.arange(1, self.cap+1, dtype=np.int64)
+            self._next = self.n
+            self._mergers = None
+
+    def begin_generation(self, world, *, transferred=False):
+        # Disjoint 40-bit birth counters per origin. Child rows retain origin IDs.
+        self._next = (world+1) << 40
+        if not transferred:
+            self._ids[:self.n] = self._next + np.arange(1, self.n+1)
+            self._next += self.n
 
     # ── views over the alive rows (setters allow `field.VX += ...` on the view) ──
     @property
@@ -115,13 +134,15 @@ class CloudField:
         need = self.n + extra
         if self.staging is not None and need > self.staging:
             from sim.resources import CapacityStop
-            raise CapacityStop('Cloud staging exhausted')
+            raise CapacityStop('Cloud staging exhausted', 'cloud_staging', need, self.staging)
         if need <= self.cap:
             return
-        new_cap = self.cap
+        new_cap = max(1, self.cap)
         while new_cap < need:
             new_cap *= 2
-        for name in ('x', 'y', 'vx', 'vy', 'mass', 'tau', 'elem', 'emission_count', 'is_star', 'has_civ', 'size', 'shock', 'giant'):
+        if self.staging is not None:
+            new_cap = min(new_cap, self.staging)
+        for name in ('_ids', 'x', 'y', 'vx', 'vy', 'mass', 'tau', 'elem', 'emission_count', 'is_star', 'has_civ', 'size', 'shock', 'giant'):
             old = getattr(self, name)
             grown = np.zeros(new_cap, dtype=old.dtype)
             grown[:self.n] = old[:self.n]
@@ -146,6 +167,8 @@ class CloudField:
         self._ensure(1)
         k = self.n
         self.n += 1
+        self._next += 1
+        self._ids[k] = self._next
         if offsets is None:
             offs = _random_offsets()
             drawn = pick_element(abundance)
@@ -185,6 +208,8 @@ class CloudField:
         k0 = self.n
         k1 = k0 + m
         self.n = k1
+        self._ids[k0:k1] = self._next + np.arange(1, m+1)
+        self._next += m
         xs, ys, ms, els, vxs, vys = (np.asarray(col, dtype=float) for col in zip(*items))
         self.x[k0:k1] = xs
         self.y[k0:k1] = ys
@@ -277,7 +302,7 @@ class CloudField:
         n = self.n
         idx = np.asarray(idx, dtype=np.int64)
         m = len(idx)
-        for name in ('x', 'y', 'vx', 'vy', 'mass', 'tau', 'elem', 'emission_count', 'is_star', 'has_civ', 'size', 'shock', 'giant'):
+        for name in ('_ids', 'x', 'y', 'vx', 'vy', 'mass', 'tau', 'elem', 'emission_count', 'is_star', 'has_civ', 'size', 'shock', 'giant'):
             arr = getattr(self, name)
             arr[:m] = arr[:n][idx]
         self.offsets[:m] = self.offsets[:n].take(idx, axis=0)
@@ -309,6 +334,7 @@ class CloudField:
         for r in rows:
             k = dst.n
             dst.n += 1
+            dst._ids[k] = self._ids[r]
             dst.x[k] = self.x[r]
             dst.y[k] = self.y[r]
             dst.vx[k] = self.vx[r]

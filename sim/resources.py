@@ -20,6 +20,13 @@ PASSES = 4
 
 class CapacityStop(RuntimeError):
     """The attempted tick was discarded. Reset before continuing."""
+    def __init__(self, message, resource=None, requested=None, available=None, world=None):
+        super().__init__(message)
+        self.details = dict(resource=resource, requested=requested, available=available, world=world)
+
+
+def world_id(u):
+    return u.timeline.record['id'] if u.timeline else None
 
 
 @dataclass(frozen=True)
@@ -67,7 +74,7 @@ def policy_from(args):
 class Burst(list):
     def append(self, item):
         if len(self) >= STAGING:
-            raise CapacityStop('Ejecta staging exhausted')
+            raise CapacityStop('Ejecta staging exhausted', 'ejecta', len(self)+1, STAGING)
         super().append(item)
 
 
@@ -87,7 +94,7 @@ def summary(run, worlds):
     totals['peak_rows'] = run.peak_rows
     totals['compact_objects'] = sum(len(compacts(u)) for u in worlds)
     totals['holes'] = sum(len(u.black_holes) for u in worlds)
-    return dict(policy=asdict(run.policy), completed_ticks=run.ticks, backend=backend_name(),
+    return dict(**({'capacity': run.capacity} if run.capacity else {}), policy=asdict(run.policy), completed_ticks=run.ticks, backend=backend_name(),
                 status='incomplete' if run.stop_reason else 'running', stop_reason=run.stop_reason,
                 capacity_stops=int(bool(run.stop_reason)), totals=totals,
                 worlds=[dict(id=u.timeline.record['id'], rows=u.clouds.n, holes=len(u.black_holes),
@@ -103,14 +110,16 @@ def reserve_body(u):
     # compaction removes the retired parents. Final population is checked too.
     if (len(u.black_holes) + len(u.neutron_stars) +
             len(u.magnetars) + len(u.white_dwarfs)) >= 2*BODY_LIMIT:
-        raise CapacityStop('Compact-object staging exhausted')
+        raise CapacityStop('Compact-object staging exhausted', 'body_staging', len(compacts(u))+1, 2*BODY_LIMIT, world_id(u))
 
 
 def check_stage(u):
-    if u.clouds.n > STAGING or len(compacts(u)) > BODY_LIMIT:
-        raise CapacityStop('Cloud or compact-object staging exhausted')
+    if u.clouds.n > STAGING:
+        raise CapacityStop('Cloud staging exhausted', 'cloud_staging', u.clouds.n, STAGING, world_id(u))
+    if len(compacts(u)) > BODY_LIMIT:
+        raise CapacityStop('Compact-object staging exhausted', 'bodies', len(compacts(u)), BODY_LIMIT, world_id(u))
     if len(u.black_holes) > u.timeline.run.policy.holes:
-        raise CapacityStop('Black-hole ceiling reached')
+        raise CapacityStop('Black-hole ceiling reached', 'holes', len(u.black_holes), u.timeline.run.policy.holes, world_id(u))
 
 
 def candidates(u, *, census=None, ignore_shock=False, ignore_emission=False):
@@ -233,7 +242,11 @@ def enforce(worlds, policy):
     peak = max((u.clouds.n for u in worlds), default=0)
     total = sum(u.clouds.n for u in worlds)
     if peak > policy.local or total > policy.total:
-        raise CapacityStop(f'Cloud capacity: local {peak}/{policy.local}, total {total}/{policy.total}')
+        local = peak > policy.local
+        world = world_id(max(worlds, key=lambda u: u.clouds.n)) if local else None
+        raise CapacityStop(f'Cloud capacity: local {peak}/{policy.local}, total {total}/{policy.total}',
+                           'local' if local else 'total', peak if local else total,
+                           policy.local if local else policy.total, world)
 
 
 class Checkpoint:
@@ -260,7 +273,7 @@ class Checkpoint:
         for u in self.worlds:
             check_stage(u)
             c = u.clouds
-            self.fields.append((c, c.n, c.sprites[:c.n], {k: getattr(c, k)[:c.n].copy()
+            self.fields.append((c, c.n, c._next, c.sprites[:c.n], {k: getattr(c, k)[:c.n].copy()
                                         for k in c.__slots__ if isinstance(getattr(c, k), np.ndarray)}))
             self.objects.append((u.timeline, vars(u.timeline).copy()))
             for obj in (u, u.barrier, u.vacuum, *compacts(u)):
@@ -291,8 +304,8 @@ class Checkpoint:
         for record, saved in self.records:
             record.clear()
             record.update(saved)
-        for c, n, sprites, columns in self.fields:
-            c.n = n
+        for c, n, next_id, sprites, columns in self.fields:
+            c.n, c._next = n, next_id
             for key, values in columns.items():
                 getattr(c, key)[:n] = values
             c.sprites[:n] = sprites

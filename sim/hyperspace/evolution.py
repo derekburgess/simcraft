@@ -102,6 +102,7 @@ class Timeline:
                 ancestor['descendants'] += 1
                 key = ancestor['parent']
                 ancestor = experiment.records[key] if key is not None else None
+        u.clouds.begin_generation(self.record['id'], transferred=parent is not None)
         experiment.records.append(self.record)
         self.observe(u, 0.)
 
@@ -197,11 +198,17 @@ class Timeline:
 
 
 class Experiment:
+    history = capacity = None  # Snapshots from before optional diagnostics.
+
     def __init__(self, preset='local', *, flags=None, n=19, grading=1., mode='sqrt2',
                  parameters=Parameters(), seed=None, sigma=.03, clock=local_rate, period=1/30,
                  force_method=None, force_samples=None, interaction_rule='arithmetic',
-                 accounting=None, policy=None, matter_coupling=0., emergence=False):
+                 accounting=None, policy=None, matter_coupling=0., emergence=False,
+                 history_window=None, history_limit=None):
         self.policy = policy or resources.Policy()
+        from .history import History
+        self.history = History.configure(self.policy.mode, history_window, history_limit)
+        self.capacity = None
         self.accounting = accounting
         if interaction_rule not in PAIR_RULES:
             raise ValueError(f'Unknown interaction rule: {interaction_rule}')
@@ -232,6 +239,9 @@ class Experiment:
         """Start a run on this state, invalidating any previous attachment."""
         self._active_state = None
         self.ticks = self.peak_rows = 0
+        self.capacity = None
+        if self.history is not None:
+            self.history.reset()
         self.stop_reason = None
         self.pacing = None
         self.records.clear()
@@ -260,16 +270,22 @@ class Experiment:
         try:
             if self.policy.bounded:
                 if len(old) > self.policy.universes:
-                    raise resources.CapacityStop('Initial universe limit exceeded')
+                    raise resources.CapacityStop('Initial universe limit exceeded', 'universes', len(old), self.policy.universes)
                 checkpoint = resources.Checkpoint(state, self)
+            if self.history is not None:
+                self.history.begin(old)
             _step_multiverse(state, ticker, dt, experiment=self)
         except resources.CapacityStop as exc:
             if self.accounting:
                 self.accounting.abort()
             if checkpoint:
                 checkpoint.restore(state, self)
+            self.capacity = dict(exc.details, attempted_tick=self.ticks+1, committed_tick=self.ticks)
             self.stop_reason = str(exc)
             raise
+        finally:
+            if self.history is not None:
+                self.history.clear_pending(old)
         self.ticks += 1
         for u in old:
             if u.timeline and u not in state.universes:

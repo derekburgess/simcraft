@@ -31,7 +31,13 @@ class WorkerAccountingTests(unittest.TestCase):
         np.random.seed(5001)
         state = physics.initialize_state()
         ledger = None if strict is None else Ledger(strict=strict)
-        Experiment('coupled', seed=5001, policy=resources.Policy(mode), accounting=ledger).attach(state)
+        history = mode == 'resolved' and strict is True
+        if history:
+            u = state.universes[0]
+            x, y = u.barrier.center
+            u.magnetars.append(entities.Magnetar(x, y, 20))
+            u.clouds.spawn(x+20, y, 2, elem=6)
+        Experiment('coupled', seed=5001, history_window=10 if history else None, policy=resources.Policy(mode), accounting=ledger).attach(state)
         return state
 
     def test_open_transaction_is_never_published(self):
@@ -55,6 +61,15 @@ class WorkerAccountingTests(unittest.TestCase):
         self.assertEqual((count, year, ticker), (reference[1], inline.year, inline.ticker))
         self.assertEqual(state.experiment.ticks, expected.experiment.ticks)
         self.assertEqual(state.experiment.records, expected.experiment.records)
+        for u, v in zip(state.universes, expected.universes):
+            self.assertEqual(u.clouds.staging, v.clouds.staging)
+            self.assertEqual(u.clouds._next, v.clouds._next)
+            np.testing.assert_array_equal(u.clouds._ids[:u.clouds.n], v.clouds._ids[:v.clouds.n])
+        if expected.experiment.history:
+            self.assertEqual(state.experiment.history.edges, expected.experiment.history.edges)
+            self.assertEqual(state.experiment.history.generation, expected.experiment.history.generation)
+            if not reset and state.experiment.history.generation == 1:
+                self.assertTrue(state.experiment.history.peak)
         self.assertEqual(state.experiment.rng.getstate(), expected.experiment.rng.getstate())
         self.assertEqual(worker.pool.submit(random_streams).result(timeout=30), random_streams())
         self.assertEqual(serialize_state(state), serialize_state(expected))

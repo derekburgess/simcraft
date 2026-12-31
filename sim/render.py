@@ -7,6 +7,7 @@ to the full extent of the multiverse, and universes fully outside the view are c
 import math
 import time
 from functools import lru_cache
+from typing import NamedTuple
 
 import numpy as np
 import pygame
@@ -512,8 +513,18 @@ def draw_universe(screen, universe, offset_x=0, offset_y=0, show_barrier=True, s
 
 # ── World renderer (bounded surface + culling + visible-rect blit) ──────────────────────────
 
+class DisplayProjection(NamedTuple):
+    """World-unit translation, composed once with the camera for drawing and picking."""
+    x: int = 0
+    y: int = 0
+
+    def offset(self, x, y):
+        return x + self.x, y + self.y
+
+
 class WorldRenderer:
-    def __init__(self):
+    def __init__(self, projection=DisplayProjection()):
+        self.projection = projection
         self.world_surface = None
         self.w = 0
         self.h = 0
@@ -562,6 +573,7 @@ class WorldRenderer:
             target.set_clip(visible_rect.inflate(_LAYER_MARGIN, _LAYER_MARGIN))
         target.fill(BACKGROUND_COLOR, visible_rect)
         if scene is None:
+            wox, woy = self.projection.offset(wox, woy)
             self._draw_universes(target, state, zoom, visible_rect, wox, woy, screen.get_size(),
                                  show_barrier, show_gravity_waves, overlay)
         else:

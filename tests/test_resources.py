@@ -27,10 +27,11 @@ def gas(u, x, m=2, elem=0, vy=0, age=0):
     c.tau[i] = age
 
 
-def start(worlds, mode='compact', **limits):
+def start(worlds, mode='compact', history_window=None, history_limit=None, **limits):
     state = physics.SimulationState()
     state.universes = worlds
     run = Experiment('coupled', accounting=Ledger(strict=True), seed=5001,
+                     history_window=history_window, history_limit=history_limit,
                      policy=resources.Policy(mode, **limits))
     run.attach(state)
     return state, run
@@ -43,7 +44,9 @@ def signature(s, run):
     return pickle.dumps((serialize_state(s), run.elapsed, run.ticks, run.records,
                          report, random.getstate(), np.random.get_state(),
                          run.rng.getstate(), entities.entity_id_counter,
-                         [(u.timeline.age, u.timeline.depth, u.clouds.TAU, u.clouds.GIANT,
+                         run.history.edges if run.history else None,
+                         [(u.clouds._ids[:u.clouds.n], u.clouds._next, u.event_log, u.black_hole_pulses,
+                           [h.id for h in u.pending_rip_bhs], u.timeline.age, u.timeline.depth, u.clouds.TAU, u.clouds.GIANT,
                            u.clouds.SHOCK, u.clouds.emission_count[:u.clouds.n]) for u in s.universes]))
 
 
@@ -156,6 +159,12 @@ class ResourcesTests(unittest.TestCase):
         for x in range(4):
             gas(u, x)
         s, run = start([u], 'resolved', universes=1)
+        prior = signature(s, run)
+        with self.assertRaisesRegex(resources.CapacityStop, 'Universe'):
+            run.step(s, [], DT)
+        self.assertEqual(prior, signature(s, run))
+        self.assertEqual(run.capacity['resource'], 'universes')
+        s, run = start([u], 'compact', universes=1)
         physics.process_universe_spawns(s)
         self.assertEqual(u.pending_rip_bhs, [h])
         self.assertIsNone(h.child_universe)
@@ -216,6 +225,125 @@ class ResourcesTests(unittest.TestCase):
             self.assertEqual(stats['skipped_candidates'], int(mode == 'legacy'))
             self.assertEqual(stats['supernovae'], int(limit == 5))
 
+    def test_history_observes_kicks_and_expires_by_commit(self):
+        u = world()
+        u.magnetars.append(m := entities.Magnetar(-50, 0, 20))
+        gas(u, 0, elem=6)
+        gas(u, 5)
+        s, run = start([u], 'resolved', history_window=3)
+        h, c = run.history, u.clouds
+        a, unrelated = map(int, c._ids[:2])
+        key = (h.generation, 0, m.id, a)
+        run.step(s, [], DT)
+        self.assertEqual(h.pair(*key)[:3], (1, 1, 1))
+        self.assertIsNone(h.pair(h.generation, 0, m.id, unrelated))
+        c.select([1, 0])
+        h.kicks(0, m.id, [a, a])
+        run.step(s, [], DT)
+        self.assertEqual(h.pair(*key)[:3], (1, 2, 2))
+        c.x[1], m.x = 85, -85
+        for tick in (3, 4):
+            run.step(s, [], DT)
+            report = h.report([u], tick)['worlds'][0]
+            self.assertEqual((report['active'], report['without_overlap']), (0, 1))
+            self.assertEqual(h.pair(*key).last, 2)
+        run.step(s, [], DT)
+        self.assertEqual(h.expired, 1)
+        self.assertIsNone(h.pair(*key))
+        run.attach(s)
+        self.assertFalse(h.edges)
+        self.assertNotEqual(key[0], h.generation)
+
+    def test_history_identity_and_transfer(self):
+        u, v = world(), world(500)
+        u.magnetars.append(m := entities.Magnetar(-50, 0, 20))
+        for x in (0, 20):
+            gas(u, x, elem=6)
+        gas(v, 500)
+        s, run = start([u, v], 'resolved', history_window=10)
+        h, c = run.history, u.clouds
+        first, second = map(int, c._ids[:2])
+        run.step(s, [], DT)
+        self.assertEqual(len(h.edges[0]), 2)
+        c.select([1])
+        gas(u, 30)
+        self.assertNotIn(c._ids[1], (first, second))
+        m.field_time = 0
+        run.step(s, [], DT)
+        star = u.neutron_stars[0]
+        self.assertEqual(h.pair(h.generation, 0, star.id, second).first, 1)
+        self.assertEqual(h.retired, 1)
+        c.move_rows(v.clouds, [0])
+        self.assertEqual(v.clouds._ids[1], second)
+        run.step(s, [], DT)
+        self.assertFalse(any(h.edges.values()))
+        self.assertEqual(h.retired, 2)
+
+    def test_history_merger_keeps_only_survivor(self):
+        u = world()
+        u.magnetars.append(m := entities.Magnetar(-50, 0, 20))
+        gas(u, 0, elem=6)
+        gas(u, 20, elem=6)
+        s, run = start([u], 'resolved', history_window=3)
+        run.step(s, [], DT)
+        c, h = u.clouds, run.history
+        first, second = map(int, c._ids[:2])
+        c.x[1], c.y[1] = c.x[0], c.y[0]
+        with patch.object(physics.merge_candidates, '_successful_trials', return_value=[np.array([1])]), \
+                patch.object(u.timeline, 'collisions', return_value=(1., None)):
+            run.step(s, [], DT)
+        self.assertEqual(h.ancestry[0], ((first, second),))
+        self.assertEqual(h.pair(h.generation, 0, m.id, first).count, 2)
+        self.assertIsNone(h.pair(h.generation, 0, m.id, second))
+
+    def test_history_atomic_limit(self):
+        for args in [dict(history_window=0), dict(history_limit=2), dict(history_window=2, history_limit=1)]:
+            with self.assertRaises(ValueError):
+                Experiment(**args)
+        with self.assertRaises(ValueError):
+            Experiment(policy=resources.Policy('compact'), history_window=2)
+        u = world()
+        u.magnetars.append(entities.Magnetar(-50, 0, 20))
+        gas(u, 0, elem=6)
+        s, run = start([u], 'resolved', history_window=2, history_limit=1)
+        run.step(s, [], DT)
+        gas(u, 20, elem=6)
+        before = signature(s, run)
+        with self.assertRaises(resources.CapacityStop):
+            run.step(s, [], DT)
+        self.assertEqual(before, signature(s, run))
+        self.assertEqual(run.capacity, dict(resource='history', requested=2, available=1,
+                                           world=0, attempted_tick=2, committed_tick=1))
+        self.assertFalse(run.history.pending)
+
+    def test_collapse_rejected_after_clock_advance(self):
+        u = world()
+        u.black_holes = [physics.BlackHole(10*i, 0, 50) for i in range(5)]
+        gas(u, 90, m=48)
+        s, run = start([u], 'resolved', holes=5, history_window=3)
+        before = signature(s, run)
+        with (patch.object(physics, 'BLACK_HOLE_CHANCE', 1.),
+              patch.object(random, 'random', return_value=.99),
+              self.assertRaises(resources.CapacityStop)):
+            run.step(s, [], DT)
+        self.assertEqual(before, signature(s, run))
+        self.assertEqual(run.capacity, dict(resource='holes', requested=6, available=5,
+                                           world=0, attempted_tick=1, committed_tick=0))
+
+    def test_total_and_holes_atomic(self):
+        for kind in ('total', 'holes'):
+            u, v = world(), world(500)
+            gas(u, 0)
+            gas(v, 500)
+            if kind == 'holes':
+                u.black_holes = [physics.BlackHole(x, 0, 50) for x in (-80, 80)]
+            s, run = start([u, v], 'resolved', local=1, total=1, holes=1, history_window=2)
+            before = signature(s, run)
+            with self.assertRaises(resources.CapacityStop):
+                run.step(s, [], DT)
+            self.assertEqual(before, signature(s, run))
+            self.assertEqual(run.capacity['resource'], kind)
+
     def test_pacing_and_replay(self):
         def replay(mode, cores, busy):
             random.seed(101)
@@ -224,7 +352,9 @@ class ResourcesTests(unittest.TestCase):
             for i in range(20):
                 gas(u, i*3)
             with patch.object(physics, 'UNIVERSE_MAX_COUNT', cores):
-                s, run = start([u], mode)
+                if busy:
+                    u.clouds._ensure(4000)
+                s, run = start([u], mode, local=2048 if busy else 4096)
                 pacing = resources.Pacing(60)
                 for i in range(60):
                     run.step(s, [], DT)

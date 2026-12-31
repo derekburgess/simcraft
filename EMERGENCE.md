@@ -8,6 +8,68 @@ Run `simcraft` and press **E** to toggle the links. The [controls](README.md#eme
 
 By default, the links are observational. Run `simcraft --matter-coupling 0.5` to let matter influence how hyperspace depth spreads between sites. The weight ranges from 0 to 1. Hiding the links leaves the selected weight in effect. See [matter-mediated relaxation](HYPERSPACE.md#matter-mediated-relaxation) for the equations and paired runs.
 
+## Interaction history
+
+Use an observation window in committed ticks to ask whether two entities
+interacted previously, even when they no longer share any control sites.
+
+```bash
+python -m sim.hyperspace --runs 1 --seed 13001 --steps 120 --backend tree \
+  --emergence --resources resolved --limit-local 16000 --limit-total 32000 \
+  --limit-holes 128 --history-window 60 --history-limit 5000
+```
+
+The equivalent options on either page are
+`?resources=resolved&limitLocal=16000&limitTotal=32000&limitHoles=128&seed=13001&historyWindow=60&historyLimit=5000`.
+Read the optional `history` object in headless JSON or
+`window.simcraft.getPerformance()`. The pages keep their existing controls.
+The Python API accepts `Experiment(..., history_window=60, history_limit=5000)`.
+Read `run.history.report(state.universes, run.ticks)` after attachment.
+An explicit edge budget requires resolved mode. Legacy can observe without a
+budget. Compact mode rejects history because its reductions combine identities.
+
+- A nonzero magnetar kick to a ferromagnetic cloud or star records an
+  undirected pair if both participants survive in that universe. The compact
+  endpoint identifies the source and the cloud endpoint the recipient.
+  Several kicks in one committed tick add one encounter. Each record stores
+  kind, first tick, last tick and count. Proximity alone creates no record.
+- A window of N retains the current tick and N−1 previous ticks. A final
+  kick at tick 10 with N=3 expires at tick 13 without another kick. Repeated
+  kicks keep the original first tick until the entry expires. Pausing adds
+  no age. Reset clears the store and changes its generation.
+- Python tracks cloud births in a private int64 column with a per-origin
+  counter. Browser builds reuse their existing matter IDs. Reordering and
+  stellar evolution preserve identity, including the ID change when a
+  magnetar settles. Destruction or transfer closes incident edges in the
+  source. Only a merger survivor keeps its own history. A new remnant starts
+  fresh. The separate ancestry list covers the last committed tick and the
+  merger counter is cumulative.
+- `active` counts pairs kicked this tick. `retained` includes active pairs.
+  `without_overlap` counts retained pairs with no common positive-weight site,
+  including kicks that already span separate sites. `oldest_ticks` measures
+  age since first encounter. Expirations and retired endpoints are cumulative.
+  Tests can inspect `run.history.pair(generation, world, body_id, cloud_id)`.
+- Each step stages sparse hits and checks surviving endpoints by ID. Only
+  recorded pairs need an overlap test. The budget limits committed edges
+  across all worlds. Temporary hit maps, the previous store and its draft
+  can coexist during a tick. An overflow rejects that tick without eviction.
+
+The inspector and matter coupling still use current spline weights. No force,
+clock, relaxation or drawing reads the history. Coordinates still determine
+the kick. Persistent records alone provide no evidence of emergent geometry.
+A transport experiment would need a separate control for self-retention.
+
+## Display coordinates
+
+Physical arrays flow through the existing worker snapshots. Python composes
+`DisplayProjection` with the world offset once before drawing. The browser
+pages use the inverse camera origin for canvas translation, bounds and input.
+The production projection is the identity. A translation in world units is
+the only alternative exercised by tests. This boundary does not implement a
+nonlinear geometry. Entity offsets, the camera and zoom retain their existing
+order. Picking returns a stable identity. The isolated EMG-001 scene keeps
+its own renderer path.
+
 ## Can local interactions generate stable spatial geometry?
 
 The reference experiment **EMG-001** starts with a network that has no coordinates. It asks whether local exchanges and changes in connectivity produce a stable pattern of neighborhood growth. The findings below apply to that isolated network.
