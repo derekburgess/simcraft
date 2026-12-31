@@ -11,7 +11,7 @@
             "-fopenmp"
         ],
         "include_dirs": [
-            "/tmp/pip-build-env-1dq90ov0/overlay/lib/python3.12/site-packages/numpy/_core/include"
+            "/tmp/pip-build-env-qpn5c2rg/overlay/lib/python3.12/site-packages/numpy/_core/include"
         ],
         "name": "sim.fastphysics",
         "sources": [

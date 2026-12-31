@@ -31,7 +31,8 @@ def setup(args, preset, seed):
                                             sensitivity=args.sensitivity, gravity=args.coupling,
                                             beta=args.beta, relational_scale=args.relational_scale),
                       force_method=args.force_method, force_samples=args.force_samples,
-                      sigma=args.mutation, period=args.period)
+                      sigma=args.mutation, period=args.period, emergence=args.emergence,
+                      matter_coupling=args.matter_coupling)
 
 
 def distribution(u):
@@ -66,6 +67,10 @@ def population(args, backend):
                         mode=args.mode, grading=args.grading, mutation=args.mutation, period=args.period,
                         initial_flux=root.vacuum.well.flux, initial_bodies=state.entity_count(),
                         initial_mass=state.total_mass(), divergence=None)
+            if run.emergence:
+                from .relations import measure
+                data.update(matter_coupling=run.matter_coupling,
+                            neighborhoods=[dict(tick=0, worlds=[measure(u) for u in state.universes])])
             ticker = []
             start = perf_counter()
             try:
@@ -74,6 +79,8 @@ def population(args, backend):
                         if not state.universes:
                             break
                         run.step(state, ticker, args.dt)
+                        if run.emergence and run.ticks % 60 == 0:
+                            data['neighborhoods'].append(dict(tick=run.ticks, worlds=[measure(u) for u in state.universes]))
                     data.update(stars=sum(int(u.clouds.IS_STAR.sum()) for u in state.universes),
                                 dimensions=[distribution(u) for u in state.universes],
                                 clustering=[float(u.timeline.model.density.std()) for u in state.universes])
@@ -81,6 +88,8 @@ def population(args, backend):
                 pass
             except (FloatingPointError, OverflowError) as exc:
                 data['divergence'] = str(exc)
+            if run.emergence and not data['divergence'] and data['neighborhoods'][-1]['tick'] != run.ticks:
+                data['neighborhoods'].append(dict(tick=run.ticks, worlds=[measure(u) for u in state.universes]))
             data['resources'] = run.summary()
             data['final_mass'] = state.total_mass()
             data['completed_ticks'] = run.ticks

@@ -63,12 +63,67 @@ for (const file of ["index.html", "deploy.html"]) {
       let nextRender;
       configurePhysics(params);
       Math.random = () => .5;
-      ({universe, body, advanceLifetimes, interactionDuration, collide, ledger,
+      ({universe, body, matterRoot, matterLinks, advanceLifetimes, interactionDuration, collide, ledger,
         stepWorlds, processRips, getAccounting, serialize, Math, initialWorlds, enforceLimits,
         resourceReport, resetResources, drawDue, randomState: () => randomState,
         evolveClouds, forceDraws: fn => { physicalRandom = fn; }})
     `, {navigator: {hardwareConcurrency: cores}, TextEncoder, params: new URLSearchParams(options)});
   }
+
+  test(file + " — shared-site links use live masses and follow matter through transfers", () => {
+    const x = experiment("resources=resolved&seed=13");
+    const u = x.universe(0,0), child = x.universe(0,0);
+    assert.equal(x.matterRoot(u), null);
+    u.ring.radii.fill(100);
+    for (const px of [0,1,75]) u.clouds.add(px,0,1,0);
+    const tag = u.clouds.matterId[1];
+    u.holes.push(x.body("hole",4,2,200));
+    u.magnetars.push(x.body("magnetar",2,0,45));
+    u.timeline.observe(u,0);
+    const root = x.matterRoot(u);
+    assert.equal(root.kind, "Black hole");
+    const hits = [];
+    const links = x.matterLinks(u,root,(px,py,w) => hits.push([px,py,w]));
+    assert.equal(links.count,3);
+    assert.equal(links.mass,47);
+    assert.ok(hits.every(([px,py,w]) => px < 75 && w > 0 && w <= 1));
+    assert.equal(x.matterRoot(u,null,{x:1,y:0}).id,tag);
+    u.clouds.select([2,0,1]);
+    assert.equal(x.matterRoot(u,tag).x,1);
+    u.clouds.copyTo(2,child.clouds);
+    u.clouds.select([0,1]);
+    assert.equal(x.matterRoot(child,tag).id,tag);
+    assert.equal(x.matterRoot(u,tag).id,root.id);
+    u.holes[0].mass = 10;
+    assert.equal(x.matterRoot(u).kind,"Magnetar");
+    const preview = x.initialWorlds(new URLSearchParams("preview=cosmology"));
+    assert.equal(new Set(preview.map(world => x.matterRoot(world).id)).size,4);
+  });
+
+  test(file + " — matter feedback is opt-in, bounded and uses the previous field", () => {
+    for (const value of ["NaN","-1","1.1"]) assert.throws(() => experiment("matterCoupling="+value));
+    function field(query) {
+      const x = experiment("resources=resolved&seed=13"+query);
+      const u = x.universe(0,0);
+      u.ring.radii.fill(100);
+      u.clouds.add(1,1,40,0);
+      u.clouds.add(6,8,2,0);
+      u.timeline.observe(u,0);
+      u.timeline.observe(u,dt);
+      return u.timeline;
+    }
+    const base = field(""), zero = field("&matterCoupling=0");
+    const half = field("&matterCoupling=0.5"), full = field("&matterCoupling=1");
+    assert.deepEqual([...base.depth],[...zero.depth]);
+    assert.notDeepEqual([...base.rate],[...full.rate]);
+    let weighted = 0;
+    for (let i=0; i<base.depth.length; i++) {
+      assert.ok(Math.abs(half.depth[i]-(base.depth[i]+full.depth[i])/2)<1e-14);
+      if (!base.rho[i]) assert.equal(base.depth[i],full.depth[i]);
+      weighted += full.rho[i];
+    }
+    assert.ok(Math.abs(weighted-42)<1e-12);
+  });
 
   test(file + " — resource settings reject impossible limits and ignore hardware in bounded modes", () => {
     for (const invalid of ["resources=oops", "limitHoles=7", "resources=resolved&limitLocal=NaN",
@@ -491,7 +546,10 @@ for (const file of ["index.html", "deploy.html"]) {
     assert.doesNotMatch(html, /id="(vacuum|inspector)"|inspectVacuum|toggle\("vacuum"\)|V inspect vacuum/);
     const render = source.slice(source.indexOf("function render(now)"));
     assert.match(render, /drawGrids\(bounds\);[\s\S]*drawClouds\(u.clouds/);
+    assert.match(render, /drawMatterLinks\(bounds[\s\S]*drawClouds\(u.clouds[\s\S]*drawMatterMarkers\(markers/);
     if (file === "deploy.html") {
+      assert.match(render, /const markers = drawMatterLinks\(bounds\);/);
+      assert.doesNotMatch(html, /matter-panel|addEventListener\("keydown"/);
       assert.match(render, /^  drawGrids\(bounds\);/m);
       assert.doesNotMatch(html, /id="(inspector|clock-panel|legend)"|drawClocks\(/);
     } else {

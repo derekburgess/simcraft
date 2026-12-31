@@ -519,7 +519,7 @@ class WorldRenderer:
         self.h = 0
 
     def render(self, screen, state, zoom, view_center_x, view_center_y, show_barrier=True,
-               show_gravity_waves=True, overlay=None):
+               show_gravity_waves=True, overlay=None, *, scene=None):
         screen_w, screen_h = screen.get_size()
         view_w = int(screen_w / zoom)
         view_h = int(screen_h / zoom)
@@ -539,6 +539,9 @@ class WorldRenderer:
 
         wox = (self.w - screen_w) // 2
         woy = (self.h - screen_h) // 2
+        if scene is not None:
+            # Non-universe scenes are anchored at the initial camera center even on resize.
+            wox, woy = (self.w - SCREEN_WIDTH) // 2, (self.h - SCREEN_HEIGHT) // 2
         ws_cx = wox + view_center_x
         ws_cy = woy + view_center_y
         view_left = max(0, min(self.w - view_w, int(ws_cx - view_w / 2)))
@@ -558,6 +561,29 @@ class WorldRenderer:
             target = self.world_surface
             target.set_clip(visible_rect.inflate(_LAYER_MARGIN, _LAYER_MARGIN))
         target.fill(BACKGROUND_COLOR, visible_rect)
+        if scene is None:
+            self._draw_universes(target, state, zoom, visible_rect, wox, woy, screen.get_size(),
+                                 show_barrier, show_gravity_waves, overlay)
+        else:
+            scene.draw_world(target, (wox, woy), visible_rect, screen.get_size())
+
+        if target is self.world_surface:
+            visible_area = target.subsurface(visible_rect)
+            if zoom == 1.0:
+                screen.blit(visible_area, (0, 0))
+            elif target.get_masks() == screen.get_masks():
+                pygame.transform.scale(visible_area, (screen_w, screen_h), screen)
+            else:
+                screen.blit(pygame.transform.scale(visible_area, (screen_w, screen_h)), (0, 0))
+
+        if overlay is not None:
+            overlay.draw(screen, state, (wox-visible_rect.left, woy-visible_rect.top),
+                         (screen_w/view_w, screen_h/view_h))
+
+
+    @staticmethod
+    def _draw_universes(target, state, zoom, visible_rect, wox, woy, size,
+                        show_barrier, show_gravity_waves, overlay):
         # LOD: below this zoom a 2px ring line downscales to under a pixel, so wave rings are
         # invisible noise that still costs full-size clipping and polygons on the world
         # surface. Skip them; everything else still draws.
@@ -575,22 +601,12 @@ class WorldRenderer:
             if overlay is not None and overlay.visible and universe.timeline is not None:
                 overlay.draw_grid(target, universe.timeline, (bcx, bcy))
 
+        if hasattr(overlay, 'draw_links'):
+            overlay.draw_links(target, visible, (wox, woy), visible_rect, size)
+
         # Finish every grid first so overlapping rings cannot paint over entities.
         for universe in visible:
             draw_universe(target, universe, wox, woy, show_barrier, draw_waves)
-
-        if target is self.world_surface:
-            visible_area = target.subsurface(visible_rect)
-            if zoom == 1.0:
-                screen.blit(visible_area, (0, 0))
-            elif target.get_masks() == screen.get_masks():
-                pygame.transform.scale(visible_area, (screen_w, screen_h), screen)
-            else:
-                screen.blit(pygame.transform.scale(visible_area, (screen_w, screen_h)), (0, 0))
-
-        if overlay is not None:
-            overlay.draw(screen, state, (wox-visible_rect.left, woy-visible_rect.top),
-                         (screen_w/view_w, screen_h/view_h))
 
 
 # ── HUD ─────────────────────────────────────────────────────────────────────────────────────
@@ -645,8 +661,6 @@ def draw_stats(screen, fps, current_year, universe_count, entity_count, rng_numb
     the stat cells so the columns don't jitter as values change. METALLICITY (Z) is
     how chemically aged the multiverse is (0 = pristine Big-Bang gas).
     `rng_flash` (1→0) flashes the RNG cell white as copied-to-clipboard feedback."""
-    global RNG_CELL_RECT
-    font, rng_font = _get_stats_fonts()
     stat_cells = [
         f"FPS: {fps:.0f}",
         f"TIME: {format_years(current_year)}",
@@ -654,16 +668,27 @@ def draw_stats(screen, fps, current_year, universe_count, entity_count, rng_numb
         f"ENTITIES: {entity_count}",
         f"METALLICITY (Z): {metallicity:.3f}",
     ]
-    rng_text = f"{rng_number}" if rng_number is not None else "..."
+    draw_stat_row(screen, stat_cells, str(rng_number) if rng_number is not None else "...", rng_flash)
+
+
+def draw_stat_row(screen, stat_cells, rng_text, rng_flash=0.0, *, compact=False):
+    """A single row with a highlighted, clickable final cell."""
+    global RNG_CELL_RECT
+    font, rng_font = _get_stats_fonts()
 
     row_h = rng_font.get_height() + 2 * UI_STATS_CELL_PAD_Y
     row_top = screen.get_height() - UI_STATS_BOTTOM_MARGIN - row_h
     row_bottom = row_top + row_h
     table_left, table_w, stat_w = _stats_columns(screen)
 
+    if compact:
+        number_w = rng_font.size(rng_text)[0] + 2 * UI_STATS_CELL_PAD_X
+        stat_w = max(1, (table_w - number_w) // len(stat_cells))
     x = table_left
     for text in stat_cells:
         surf = font.render(text, True, UI_STATS_COLOR)
+        if compact and surf.get_width() > stat_w - 2 * UI_STATS_CELL_PAD_X:
+            surf = pygame.transform.smoothscale(surf, (max(1, stat_w - 2 * UI_STATS_CELL_PAD_X), surf.get_height()))
         screen.blit(surf, (x + UI_STATS_CELL_PAD_X,
                            row_top + (row_h - surf.get_height()) // 2))
         x += stat_w
@@ -913,20 +938,20 @@ def hotkeys_alpha(age):
     return 1.0 - fade_t / UI_HOTKEYS_FADE_SECONDS
 
 
-def draw_hotkeys(screen, alpha):
+def draw_hotkeys(screen, alpha, *, rows=_HOTKEY_ROWS, entities=_ENTITY_KEY_ROWS, mini=_draw_entity_mini):
     """Hotkey cheat sheet plus entity key, one translucent panel in the top-right corner.
     `alpha` (1 → 0) fades the background, text, and swatches uniformly as the panel ages
     out."""
     if alpha <= 0:
         return
     font = _get_hotkeys_font()
-    key_surfs = [font.render(f"[{key}]", True, UI_HOTKEYS_KEY_COLOR) for key, _ in _HOTKEY_ROWS]
-    label_surfs = [font.render(label, True, UI_HOTKEYS_TEXT_COLOR) for _, label in _HOTKEY_ROWS]
+    key_surfs = [font.render(f"[{key}]", True, UI_HOTKEYS_KEY_COLOR) for key, _ in rows]
+    label_surfs = [font.render(label, True, UI_HOTKEYS_TEXT_COLOR) for _, label in rows]
     key_w = max(s.get_width() for s in key_surfs)
     row_h = font.get_height() + UI_HOTKEYS_ROW_SPACING
 
     entity_labels = [font.render(label, True, UI_HOTKEYS_TEXT_COLOR)
-                     for _t, label in _ENTITY_KEY_ROWS]
+                     for _t, label in entities]
     # Mini column: as wide as the key column but at least wide enough for the star ladder;
     # entity rows are a touch taller than text rows so the larger minis (Wolf-Rayet shell,
     # red giant) don't collide.
@@ -937,7 +962,7 @@ def draw_hotkeys(screen, alpha):
     row_w = max(key_w + UI_HOTKEYS_KEY_GAP + max(s.get_width() for s in label_surfs),
                 entity_row_w)
     panel_w = row_w + 2 * UI_HOTKEYS_PAD
-    panel_h = (len(_HOTKEY_ROWS) * row_h + len(_ENTITY_KEY_ROWS) * entity_row_h
+    panel_h = (len(rows) * row_h + len(entities) * entity_row_h
                + row_h // 2 + 2 * UI_HOTKEYS_PAD)  # half-row divider gap between sections
     panel = pygame.Surface((panel_w, panel_h), pygame.SRCALPHA)
     panel.fill((*UI_HOTKEYS_BG[:3], int(UI_HOTKEYS_BG[3] * alpha)))
@@ -956,8 +981,8 @@ def draw_hotkeys(screen, alpha):
         y += row_h
 
     y += row_h // 2
-    for (tag, _label), label_surf in zip(_ENTITY_KEY_ROWS, entity_labels):
-        _draw_entity_mini(panel, tag, UI_HOTKEYS_PAD + mini_w // 2,
+    for (tag, _label), label_surf in zip(entities, entity_labels):
+        mini(panel, tag, UI_HOTKEYS_PAD + mini_w // 2,
                           y + entity_row_h // 2 - 1, swatch_alpha)
         label_surf.fill(fade_mult, special_flags=pygame.BLEND_RGBA_MULT)
         panel.blit(label_surf, (UI_HOTKEYS_PAD + mini_w + UI_HOTKEYS_KEY_GAP,

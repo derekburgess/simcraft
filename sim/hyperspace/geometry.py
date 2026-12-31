@@ -10,28 +10,39 @@ MODES = {'polynomial': 1., 'rational': 1., '99/70': 99/70, 'sqrt2': math.sqrt(2)
          'variable': None}
 
 
+def compact_bodies(u):
+    """Body order after cloud and star rows in the hyperspace projection."""
+    return [*u.black_holes, *u.neutron_stars, *u.magnetars, *u.white_dwarfs]
+
+
 def matter(u):
     """Positions relative to the barrier and raw masses, including compact objects."""
     c = u.clouds
-    bodies = [*u.black_holes, *u.neutron_stars, *u.magnetars, *u.white_dwarfs]
+    bodies = compact_bodies(u)
     x, y = u.barrier.center
     return (np.concatenate((c.X, [b.x for b in bodies])) - x,
             np.concatenate((c.Y, [b.y for b in bodies])) - y,
             np.concatenate((c.M, [b.mass for b in bodies])))
 
 
-def deposit(grid, x, y, mass):
-    """Split mass bilinearly among four surrounding Greville sites."""
+def footprint(grid, x, y):
+    """Bilinear support shared by density deposition and matter relations."""
     def split(sites, p):
         i = np.clip(np.searchsorted(sites, p) - 1, 0, len(sites) - 2)
         return i, np.clip((p - sites[i]) / (sites[i + 1] - sites[i]), 0, 1)
 
     i, a = split(grid.x, x)
     j, b = split(grid.y, y)
-    rho = np.zeros(grid.shape)
     for col, wx in ((i, 1-a), (i+1, a)):
         for row, wy in ((j, 1-b), (j+1, b)):
-            np.add.at(rho, (row, col), mass * wx * wy)
+            yield row, col, wx, wy
+
+
+def deposit(grid, x, y, mass):
+    """Split mass bilinearly among four surrounding Greville sites."""
+    rho = np.zeros(grid.shape)
+    for row, col, wx, wy in footprint(grid, x, y):
+        np.add.at(rho, (row, col), mass * wx * wy)
     return rho
 
 

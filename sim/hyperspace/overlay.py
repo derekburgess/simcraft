@@ -70,7 +70,6 @@ class Overlay:
         self.probes.read(t, years=True)
         center = (np.asarray(t.ring.center) + offset)*scale
         radius = t.model.radius * np.asarray(scale)
-        font = _get_hotkeys_font()
         a, b = self.probes.ages
         lines = []
         for i, color in enumerate((CYAN, GOLD)):
@@ -83,16 +82,23 @@ class Overlay:
         gap = f'{magnitude:.2f}' if 0 < magnitude < 1 else format_years(magnitude)
         lines.append((f'Difference (A - B)    {sign}{gap} years', TEXT))
         lines.append((f'Mean    {format_years(t.years.mean())} years', TEXT))
-        x = y = UI_HOTKEYS_MARGIN
-        h = font.get_linesize()+1
-        w = max(font.size(line)[0] for line, _ in lines)+20
-        pygame.draw.rect(screen, BACKGROUND_COLOR, (x, y, w, h*len(lines)+42))
-        for i, (line, color) in enumerate(lines):
-            screen.blit(font.render(line, True, color), (x+10, y+6+i*h))
-        history = self.probes.history
-        if len(history) > 1:
-            delta = np.array([d for _, d in history])
-            mid = y+h*len(lines)+23
-            pygame.draw.line(screen, MUTED, (x+10, mid), (x+w-10, mid))
-            values = mid - delta*12/max(1e-12, abs(delta).max())
-            pygame.draw.aalines(screen, GOLD, False, list(zip(np.linspace(x+10, x+w-10, len(delta)), values)))
+        return draw_readout(screen, lines, [d for _, d in self.probes.history])
+
+
+def draw_readout(screen, lines, history, *, top=UI_HOTKEYS_MARGIN):
+    """Draw a readout and return its bounds so the next panel can stack below it."""
+    font = _get_hotkeys_font()
+    x, y = UI_HOTKEYS_MARGIN, top
+    h = font.get_linesize()+1
+    w = max(font.size(line)[0] for line, _ in lines)+20
+    bounds = pygame.Rect(x, y, w, h*len(lines) + (42 if history is not None else 12))
+    pygame.draw.rect(screen, BACKGROUND_COLOR, bounds)
+    for i, (line, color) in enumerate(lines):
+        screen.blit(font.render(line, True, color), (x+10, y+6+i*h))
+    if history is not None and len(history) > 1:
+        delta = np.asarray(history)
+        mid = y+h*len(lines)+23
+        pygame.draw.line(screen, MUTED, (x+10, mid), (x+w-10, mid))
+        values = mid - delta*12/max(1e-12, abs(delta).max())
+        pygame.draw.aalines(screen, GOLD, False, list(zip(np.linspace(x+10, x+w-10, len(delta)), values)))
+    return bounds

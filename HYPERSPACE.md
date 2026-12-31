@@ -234,3 +234,65 @@ The [94 trial summaries](experiments/hyperspace.csv) use the compiled tree backe
 Scale 2.5 is a useful starting point for matching elapsed time on this grid. The default 0.25 nearly stops both change-based clocks. Raising the scale changes the matter feeding the next update, so age need not increase linearly with scale. Repeat at other resolutions and event periods before treating the match as robust.
 
 In the 70-second runs (seeds 100–102), roots averaged 6.33 descendants with mutation and 4.33 without. Three pairs can demonstrate multigeneration inheritance but cannot establish a selection advantage. Compare larger populations at matched parent ages and account for differences in local formation time before drawing that conclusion.
+
+## Matter-mediated relaxation
+
+This experiment asks how an existing universe changes when matter helps
+determine which parts of its hyperspace field exchange information. It
+uses the spatial spline lattice, so the network inherits spatial locality.
+The [coordinate-free reference experiment](EMERGENCE.md#can-local-interactions-generate-stable-spatial-geometry) remains a separate test.
+
+Let W[i,s] be the fraction of entity i's mass deposited on site s. Simcraft
+already computes these bilinear weights at up to four surrounding Greville
+sites. Clouds and stars use their current rows, compact bodies use their
+current positions and mass, and each universe uses its own moving chart.
+At a fixed field step, an entity samples the site depths D. Sites then
+average those samples in proportion to the mass each entity deposited.
+
+```text
+sample[i] = sum_s W[i,s] D[s]
+rho[s]    = sum_i mass[i] W[i,s]
+linked[s] = sum_i mass[i] W[i,s] sample[i] / rho[s]
+near[s]   = (1 - weight) ordinary[s] + weight linked[s]
+```
+
+Empty sites retain the ordinary reflecting four-neighbor mean. Weight zero
+bypasses the graph calculation in physics. Positive weights change the
+neighbor input to the existing synchronous relaxation step. Its output
+already drives local clock rates and the centered force in the coupled
+preset. There is no extra pair force or change to mass-transfer rules.
+The linked average alone preserves a constant field and the sum of depth
+times deposited mass on a fixed graph. This identity is not a conservation
+claim for the full simulation. The asynchronous preset does not support
+nonzero matter coupling.
+
+### Reproduce paired measurements
+
+From the checkout, use the existing headless runner with the same backend,
+settings and seeds. The example weight is an experimental choice.
+
+```bash
+python -m sim.hyperspace --runs 2 --seed 13001 --steps 360 --emergence > control.jsonl
+python -m sim.hyperspace --runs 2 --seed 13001 --steps 360 --emergence --matter-coupling 0.5 > linked.jsonl
+```
+
+Each line includes the standard simulation results plus `matter_coupling`
+and `neighborhoods` at initialization, every 60 committed ticks and the
+final committed tick. Each sampled world reports its lineage ID, live
+population, mass and occupied site count. The most massive entity at
+each sample is the root, with ties resolved by projection order.
+Its index is local to that snapshot. The root can change between samples.
+The record includes its type, mass and local clock rate plus the total
+mass of distinct direct neighbors. The `ball` array counts reachable
+entities within zero, one, two and subsequent hops through shared sites.
+It ends when the component stops growing. No dense entity-pair matrix
+is needed. The inspector uses the same relation on the displayed state.
+Cloud selection follows the visual offsets carried with live rows, and
+compact objects use their existing IDs. Once an entity disappears, the
+inspector falls back to the most massive entity in the first visible universe.
+
+In a CPU tree smoke check at seeds 13001 and 13002, the zero-weight runs
+matched the ordinary run records after excluding timing and the added
+diagnostics. At weight 0.5 the final star counts changed from 92 to 95
+and 105 to 140 respectively. These two paired trajectories verify a
+behavioral effect. They do not establish a trend or an optimal weight.

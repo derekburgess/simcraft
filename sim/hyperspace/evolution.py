@@ -149,7 +149,13 @@ class Timeline:
             # No look-ahead. Events between samples read the last measured source.
             self.events.advance(self.time + dt, self.depth, self.source, p)
         else:
-            self.depth = relax(self.depth, neighbors(self.depth), source, p, dt)
+            near = neighbors(self.depth)
+            if self.run.matter_coupling:
+                from .relations import MatterGraph
+                graph = MatterGraph(u, m)
+                linked = graph.mix(self.depth, near)
+                near = near + self.run.matter_coupling * (linked - near)
+            self.depth = relax(self.depth, near, source, p, dt)
         self.source = source
         depth, gx, gy = m.basis.field(self.depth)
         self.gradient = gx/m.radius, gy/m.radius
@@ -194,7 +200,7 @@ class Experiment:
     def __init__(self, preset='local', *, flags=None, n=19, grading=1., mode='sqrt2',
                  parameters=Parameters(), seed=None, sigma=.03, clock=local_rate, period=1/30,
                  force_method=None, force_samples=None, interaction_rule='arithmetic',
-                 accounting=None, policy=None):
+                 accounting=None, policy=None, matter_coupling=0., emergence=False):
         self.policy = policy or resources.Policy()
         self.accounting = accounting
         if interaction_rule not in PAIR_RULES:
@@ -210,6 +216,11 @@ class Experiment:
             raise ValueError('Asynchronous geometry requires dynamic fields')
         if not math.isfinite(period) or period <= 0 or not math.isfinite(sigma) or sigma < 0:
             raise ValueError('Invalid event period or mutation scale')
+        if not 0 <= matter_coupling <= 1 or (matter_coupling and
+                ('dynamic' not in self.flags or 'async' in self.flags)):
+            raise ValueError('Matter coupling requires synchronous dynamic fields and a weight in [0, 1]')
+        self.matter_coupling = matter_coupling
+        self.emergence = emergence or bool(matter_coupling)
         self.parameters, self.sigma, self.clock = parameters, sigma, clock
         self.n, self.grading, self.mode, self.period = n, grading, mode, period
         self.rng = random.Random(seed)

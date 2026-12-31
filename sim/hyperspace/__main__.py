@@ -65,6 +65,8 @@ def main():
     parser.add_argument('--features', help='override preset with comma-separated features')
     parser.add_argument('--sensitivity', type=float, default=1.)
     parser.add_argument('--coupling', type=float, default=1.)
+    parser.add_argument('--emergence', action='store_true', help='Measure shared hyperspace sites')
+    parser.add_argument('--matter-coupling', type=float, default=0., help='Matter-mediated relaxation weight')
     parser.add_argument('--beta', type=float, default=.6)
     parser.add_argument('--mutation', type=float, default=.03)
     parser.add_argument('--runs', type=int, help='headless population size per preset')
@@ -74,6 +76,10 @@ def main():
     parser.add_argument('--backend', choices=['auto', 'tree', 'numpy', 'local'])
     parser.add_argument('--flux', type=int)
     args = parser.parse_args()
+    if args.matter_coupling and not args.emergence:
+        parser.error('--matter-coupling requires --emergence')
+    if args.emergence and (args.lab or args.benchmark):
+        parser.error('use --emergence with --runs or the interactive simulator')
     if not (args.lab or args.runs or args.benchmark) and args.dt != 1/60:
         parser.error('use --lab or --runs for nonstandard timesteps')
     if args.compare and (not args.runs or args.features):

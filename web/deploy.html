@@ -472,17 +472,86 @@ const stencil = (() => {
     weights: Float64Array.from(weights), dx: Float64Array.from(dx), dy: Float64Array.from(dy)};
 })();
 
-function depositMass(rho, x, y, mass) {
+// The inspector and the optional relaxation pass use the actual deposition stencil.
+let matterCoupling = 0;
+function footprint(x, y, out) {
   let i = 0, j = 0;
   while (i < GRID - 2 && sites[i + 1] < x) i++;
   while (j < GRID - 2 && sites[j + 1] < y) j++;
   const a = clamp((x - sites[i]) / (sites[i + 1] - sites[i]), 0, 1);
   const b = clamp((y - sites[j]) / (sites[j + 1] - sites[j]), 0, 1);
-  const k = j * GRID + i;
+  out[0] = j * GRID + i;
+  out[1] = a;
+  out[2] = b;
+}
+
+const depositPoint = new Float64Array(3);
+function depositMass(rho, x, y, mass, linked, depth) {
+  footprint(x, y, depositPoint);
+  const k = depositPoint[0], a = depositPoint[1], b = depositPoint[2];
+  if (linked) {
+    const local = (1-b) * ((1-a)*depth[k] + a*depth[k+1]) +
+      b * ((1-a)*depth[k+GRID] + a*depth[k+GRID+1]);
+    const weighted = mass * local;
+    linked[k] += weighted * (1-a) * (1-b);
+    linked[k+1] += weighted * a * (1-b);
+    linked[k+GRID] += weighted * (1-a) * b;
+    linked[k+GRID+1] += weighted * a * b;
+  }
   rho[k] += mass * (1 - a) * (1 - b);
   rho[k + 1] += mass * a * (1 - b);
   rho[k + GRID] += mass * (1 - a) * b;
   rho[k + GRID + 1] += mass * a * b;
+}
+
+// One shared-site neighborhood per universe. Never materialize the full pair graph.
+const matterTypes = {holes: "Black hole", pulsars: "Neutron star", magnetars: "Magnetar", dwarfs: "White dwarf"};
+function matterRoot(u, selected = null, point = null) {
+  const c = u.clouds;
+  let score = -Infinity, best = -1, group = null;
+  function consider(x, y, mass, id, index, kind) {
+    const value = point ? -((x-point.x)**2 + (y-point.y)**2) : id === selected ? Infinity : mass;
+    if (value > score) { score = value; best = index; group = kind; }
+  }
+  for (let i = 0; i < c.n; i++) consider(c.x[i], c.y[i], c.mass[i], c.matterId[i], i, null);
+  for (const key of groups) {
+    for (let i = 0; i < u[key].length; i++) {
+      const b = u[key][i];
+      consider(b.x, b.y, b.mass, b.id, i, key);
+    }
+  }
+  if (best < 0) return null;
+  if (group) {
+    const b = u[group][best];
+    return {x:b.x, y:b.y, mass:b.mass, id:b.id, kind:matterTypes[group]};
+  }
+  return {x:c.x[best], y:c.y[best], mass:c.mass[best], id:c.matterId[best],
+    kind: !c.star[best] ? "Molecular cloud" : c.giant[best] > 0 ? "Red giant" : "Star"};
+}
+
+function matterLinks(u, root, visit) {
+  const c = u.clouds, r = u.ring, t = u.timeline, radius = t.radius || r.max;
+  const weights = fieldArray(), p = new Float64Array(3);
+  const x = (root.x-r.x)/radius, y = (root.y-r.y)/radius;
+  footprint(x, y, p);
+  const k = p[0], a = p[1], b = p[2];
+  weights[k] = (1-a)*(1-b); weights[k+1] = a*(1-b);
+  weights[k+GRID] = (1-a)*b; weights[k+GRID+1] = a*b;
+  let count = 0, mass = 0;
+  function neighbor(px, py, m, id) {
+    if (id === root.id) return;
+    footprint((px-r.x)/radius, (py-r.y)/radius, p);
+    const j = p[0], f = p[1], g = p[2];
+    const overlap = (1-g)*((1-f)*weights[j] + f*weights[j+1]) +
+      g*((1-f)*weights[j+GRID] + f*weights[j+GRID+1]);
+    if (overlap <= 0) return;
+    count++;
+    mass += m;
+    visit(px, py, overlap);
+  }
+  for (let i = 0; i < c.n; i++) neighbor(c.x[i], c.y[i], c.mass[i], c.matterId[i]);
+  for (const key of groups) for (const item of u[key]) neighbor(item.x, item.y, item.mass, item.id);
+  return {count, mass, rate: sampleField(t.rate, x, y)};
 }
 
 function sampleField(field, x, y, n = GRID) {
@@ -547,12 +616,13 @@ class Timeline {
     let radius = 1e-12;
     for (let k = 0; k < r.radii.length; k++) radius = Math.max(radius, r.radii[k]);
     this.radius = radius;
+    const linked = matterCoupling && !initial ? fieldArray() : null;
     rho.fill(0);
     for (let i = 0; i < c.n; i++) {
-      depositMass(rho, (c.x[i] - r.x) / radius, (c.y[i] - r.y) / radius, c.mass[i]);
+      depositMass(rho, (c.x[i] - r.x) / radius, (c.y[i] - r.y) / radius, c.mass[i], linked, depth);
     }
     for (const group of [u.holes, u.pulsars, u.magnetars, u.dwarfs]) {
-      for (const b of group) depositMass(rho, (b.x - r.x) / radius, (b.y - r.y) / radius, b.mass);
+      for (const b of group) depositMass(rho, (b.x - r.x) / radius, (b.y - r.y) / radius, b.mass, linked, depth);
     }
 
     // Twelve zero-exterior graph sweeps, then relaxation with reflecting edges.
@@ -572,8 +642,9 @@ class Timeline {
       const well = v.front && frontContains(v.front, r.x + sites[col] * radius,
         r.y + sites[Math.floor(k / GRID)] * radius) ? v.front.target : v.well;
       const source = Math.log1p(phi[k] / 100) * Math.exp(.1 * well.energy / 1e-34);
-      const near = .25 * ((col ? depth[k - 1] : depth[k]) + (col < GRID - 1 ? depth[k + 1] : depth[k]) +
+      let near = .25 * ((col ? depth[k - 1] : depth[k]) + (col < GRID - 1 ? depth[k + 1] : depth[k]) +
         (k >= GRID ? depth[k - GRID] : depth[k]) + (k < CELLS - GRID ? depth[k + GRID] : depth[k]));
+      if (linked && rho[k] > 0) near += matterCoupling * (linked[k] / rho[k] - near);
       next[k] = initial ? source : depth[k] + response * (.8 * source + .05 * near - depth[k]);
       phi[k] = 1 + Math.log1p(rho[k]); // reuse for rational spline weights
     }
@@ -694,7 +765,7 @@ let runStats, randomState, profiling = false, lastProfile = null;
 function resetResources() {
   lastProfile = null;
   randomState = policy.seed;
-  runStats = {nextId: 0, completed_ticks: 0, stop_reason: null, capacity_stops: 0, peak_rows: 0, retired: counters()};
+  runStats = {nextId: 0, nextCloud: 0, completed_ticks: 0, stop_reason: null, capacity_stops: 0, peak_rows: 0, retired: counters()};
 }
 resetResources();
 
@@ -740,7 +811,7 @@ function checkStage(u) {
 // buffer already holds the pre-tick grids. Keep links to the original worlds.
 function checkpoint(worlds) {
   const state = randomState, next = nextBodyId, peak = runStats.peak_rows;
-  const ledgerId = ledger?.nextId, resourceId = runStats.nextId;
+  const ledgerId = ledger?.nextId, resourceId = runStats.nextId, nextCloud = runStats.nextCloud;
   const undo = [];
   function save(obj, data) { undo.push(() => Object.assign(obj, data)); }
   for (const u of worlds) {
@@ -782,6 +853,7 @@ function checkpoint(worlds) {
     nextBodyId = next;
     runStats.peak_rows = peak;
     runStats.nextId = resourceId;
+    runStats.nextCloud = nextCloud;
     if (ledger) {
       ledger.active.clear();
       ledger.nextId = ledgerId;
@@ -888,6 +960,8 @@ function enforceLimits(worlds) {
 
 
 function configurePhysics(params) {
+  matterCoupling = Number(params.get("matterCoupling") ?? 0);
+  if (!(matterCoupling >= 0 && matterCoupling <= 1)) throw new RangeError("Expected matterCoupling in [0, 1]");
   profiling = params.get("profile") === "1";
   policy = resourcePolicy(params);
   resetResources();
@@ -1147,7 +1221,7 @@ function getAccounting(previous = false) {
 }
 
 
-const cloudColumns = ["x", "y", "vx", "vy", "mass", "element", "emissions", "star", "civ", "size", "shock", "giant", "pattern", "localTicks", "tau"];
+const cloudColumns = ["x", "y", "vx", "vy", "mass", "element", "emissions", "star", "civ", "size", "shock", "giant", "pattern", "localTicks", "tau", "matterId"];
 
 class Clouds {
   constructor(capacity = 256) {
@@ -1170,6 +1244,7 @@ class Clouds {
   add(x, y, mass, element, vx = 0, vy = 0) {
     this.reserve(this.n + 1);
     const i = this.n++;
+    this.matterId[i] = --runStats.nextCloud; // Separate from positive compact-body IDs.
     this.localTicks[i] = 1;
     this.tau[i] = 0;
     this.x[i] = x;
@@ -3310,6 +3385,41 @@ function drawEscape(r, progress) {
   }
 }
 
+function drawMatterLinks(bounds, selected = null) {
+  const markers = [];
+  ctx.save();
+  ctx.lineWidth = 1;
+  for (const u of universes) {
+    const r = u.ring, reach = r.max + UNIVERSE_CULL_MARGIN;
+    if (r.x + reach < bounds[0] || r.y + reach < bounds[1] ||
+        r.x - reach > bounds[2] || r.y - reach > bounds[3]) continue;
+    const root = matterRoot(u, selected);
+    if (!root) continue;
+    const links = matterLinks(u, root, (x,y,w) => {
+      ctx.strokeStyle = rgb(lerpColor([17,41,56], [64,152,170], w));
+      ctx.beginPath();
+      ctx.moveTo(root.x, root.y);
+      ctx.lineTo(x, y);
+      ctx.stroke();
+    });
+    markers.push({root, links, world:u.resourceId, pinned:root.id === selected});
+  }
+  ctx.restore();
+  return markers;
+}
+
+function drawMatterMarkers(markers, zoom) {
+  ctx.save();
+  ctx.lineWidth = 1 / zoom;
+  for (const {root, pinned} of markers) {
+    ctx.strokeStyle = pinned ? "#ffc565" : "#5ce0e7";
+    ctx.beginPath();
+    ctx.arc(root.x, root.y, 13 / zoom, 0, TAU);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 function render(now) {
   const w = canvas.clientWidth, h = canvas.clientHeight, ratio = window.devicePixelRatio || 1;
   if (w !== width || h !== height || ratio !== pixelRatio) {
@@ -3327,6 +3437,7 @@ function render(now) {
   const a = width / (2 * zoom), b = height / (2 * zoom);
   const bounds = [worldX - a, worldY - b, worldX + a, worldY + b];
   drawGrids(bounds);
+  const markers = drawMatterLinks(bounds);
   for (const u of universes) {
     const r = u.ring, reach = r.max + UNIVERSE_CULL_MARGIN;
     if (r.x + reach < bounds[0] || r.y + reach < bounds[1] ||
@@ -3354,6 +3465,7 @@ function render(now) {
       drawEscape(r, u.vacuum.escape);
     } else if (u.vacuum.front) drawBarrier(u);
   }
+  drawMatterMarkers(markers, zoom);
 }
 
 function step(dt) {

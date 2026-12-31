@@ -58,6 +58,21 @@ Run `python -m pip install .` then `simcraft`. From the repository root, `python
 
 For development, activate the environment you use to run `simcraft` and install with `python -m pip install -e .` from the repository root. The command will then load Python edits from this checkout on restart. After changing `sim/fastphysics.pyx`, rebuild the compiled extension with `python setup_fastphysics.py build_ext --inplace`.
 
+### Emergence and matter links
+
+Run `simcraft` or open [web/index.html](web/index.html) to see matter links. Two entities are neighbors when they contribute mass to the same hyperspace control site. Each visible universe marks its most massive entity in cyan. The readout shows the selected entity’s type, mass and clock rate, along with its neighbor count and their combined mass.
+
+| Control | Action |
+|---|---|
+| E | Toggle matter links and the readout |
+| Left-click with clocks hidden | Follow the nearest entity, marked in gold |
+| Right-click with clocks hidden | Return to the most massive entity |
+| T | Show or hide the grid and A/B clocks above the matter readout |
+
+The default coupling is zero, so inspecting links leaves physics unchanged. Use `simcraft --matter-coupling 0.5` to try feedback or `simcraft --no-emergence` to start without the inspector.
+
+[Emergence](EMERGENCE.md) explains how the links work and how to run the separate graph experiment with `simcraft --emg-001`. The experiment found that matching states clustered together, but neighborhoods still grew much like those in random graphs.
+
 ### Resource modes
 
 Plain `simcraft` runs physics in a separate process so the window can respond
@@ -84,7 +99,11 @@ See [resource settings and measured tradeoffs](PERFORMANCE.md) before choosing a
 
 ### Browser simulation
 
-Open [web/index.html](web/index.html) for the interactive simulation. Press **T** or select **Clocks** to toggle the grids and clocks. [web/deploy.html](web/deploy.html) always shows the grids behind the entities and has no overlays or controls. Both files work offline.
+Both pages work offline. On [web/index.html](web/index.html), press **E** or select **Matter** to toggle links. **T** or **Clocks** stacks the clock panel above the matter readout and gives the mouse buttons to the A/B probes. With clocks hidden, click to follow an entity or right-click to restore automatic selection.
+
+[web/deploy.html](web/deploy.html) automatically shows the most massive entity and its links in each visible universe. The grid and links stay behind the entities. There are no panels, buttons or hotkeys.
+
+Both pages start with observational links. Append `?matterCoupling=0.5` to try experimental feedback. Use `?preview=cosmology&matterCoupling=0.5` to try it across four universes.
 
 Append `?preview=cosmology` to either page URL for the four-universe preview. On the interactive page, use `?flux=80200` to start in the shallowest well. Resets return to the usual neutral Big Bang.
 

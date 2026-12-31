@@ -46,8 +46,23 @@ const assert = require("node:assert/strict");
               const next = window.simcraft.getPerformance();
               return next.generation > gen && next.completed_ticks > 0 && !next.paused;
             }, r.generation);
+            const matter = page.locator("#matter-panel");
+            await matter.waitFor({state:"visible"});
+            assert.doesNotMatch(await matter.innerText(), /Following|Largest mass|Shared sites/);
+            await page.keyboard.press("e");
+            await matter.waitFor({state:"hidden"});
+            await page.keyboard.press("e");
+            await matter.waitFor({state:"visible"});
+            await page.mouse.click(640,360);
+            assert.ok(await page.evaluate(() => selectedMatter !== null));
+            await page.mouse.click(640,360,{button:"right"});
+            assert.equal(await page.evaluate(() => selectedMatter), null);
             await page.keyboard.press("t");
             await page.locator("#clock-panel").waitFor({state:"visible"});
+            const clock = await page.locator("#clock-panel").boundingBox();
+            assert.ok((await matter.boundingBox()).y >= clock.y + clock.height);
+            await page.mouse.click(640,360);
+            assert.equal(await page.evaluate(() => selectedMatter), null);
           }
           if (name === "deploy") assert.match(await page.evaluate(() => window.simcraft.getRandomNumber()), /^\d{42}$/);
         }

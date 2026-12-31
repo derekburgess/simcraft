@@ -187,17 +187,24 @@ def _step_multiverse(state, ticker, delta_time, *, experiment=None):
     ticker[:] = [e for e in ticker if e[1] < UI_TICKER_LIFETIME]
 
 
-def run_simulation(screen, state, experiment=None, *, worker=False):
+def run_simulation(screen, state, experiment=None, *, worker=False, graph=None):
     from sim.display_worker import DisplayWorker, advance, reuse_sprites
     owner = None
     try:
         from sim.hyperspace.evolution import Experiment
         from sim.hyperspace.overlay import Overlay
-        if experiment is None:
-            experiment = Experiment('coupled')
-        overlay = Overlay()
-        experiment.attach(state)
-        if worker:
+        if graph is None:
+            if experiment is None:
+                experiment = Experiment('coupled')
+            if experiment.emergence:
+                from sim.hyperspace.matter_overlay import MatterOverlay
+                overlay = MatterOverlay()
+            else:
+                overlay = Overlay()
+            experiment.attach(state)
+        else:
+            overlay = graph
+        if worker and graph is None:
             try:
                 owner = DisplayWorker(state)
                 overlay.pause = owner.pause
@@ -216,9 +223,11 @@ def run_simulation(screen, state, experiment=None, *, worker=False):
         target_center_x = view_center_x
         target_center_y = view_center_y
         renderer = WorldRenderer()
-        pacing = experiment.pacing = resources.Pacing(TARGET_FPS)
+        pacing = resources.Pacing(TARGET_FPS)
+        if graph is None:
+            experiment.pacing = pacing
         title = pygame.display.get_caption()[0]
-        if experiment.policy.bounded:
+        if graph is None and experiment.policy.bounded:
             p = experiment.policy
             title = f'Simcraft | rows {p.local}/{p.total} worlds {p.universes} holes {p.holes}'
         warning = None
@@ -275,7 +284,12 @@ def run_simulation(screen, state, experiment=None, *, worker=False):
             started = perf_counter()
             ticks, tick_remainder = physics_ticks(elapsed_ms, tick_remainder)
             reset_reason = None
-            if owner:
+            if graph is not None:
+                if reset_requested:
+                    graph.reset()
+                graph.advance(delta_time)
+                computed = due = int(not graph.paused)
+            elif owner:
                 if reset_requested:
                     reset_reason = ("Manual reset", b'manual-reset')
                 packet = owner.poll(0 if reset_requested else due,
@@ -310,16 +324,19 @@ def run_simulation(screen, state, experiment=None, *, worker=False):
                     if reset_reason:
                         break
 
-            if experiment.stop_reason or reset_reason:
+            if graph is None and (experiment.stop_reason or reset_reason):
                 due = computed
             if not owner:
                 cost = perf_counter() - started
-            state.entropy_pool.fold_frame(state, current_time, clock.get_rawtime())
+            if graph is None:
+                state.entropy_pool.fold_frame(state, current_time, clock.get_rawtime())
             if reset_reason:
                 reason, fold_tag = reset_reason
                 print(f"{reason} at year {current_year}")
                 entropy_pool = state.entropy_pool
                 entropy_pool.fold(fold_tag)
+                if experiment.emergence:
+                    overlay.pick = overlay.follow = None
                 if owner:
                     owner.restart()
                     overlay.target = None
@@ -330,6 +347,7 @@ def run_simulation(screen, state, experiment=None, *, worker=False):
                 pacing = experiment.pacing = resources.Pacing(TARGET_FPS)
                 warning = None
                 state.entropy_pool = entropy_pool  # the pool remembers past universes
+            if reset_reason or (graph is not None and reset_requested):
                 tick_remainder = 0
                 current_year = 0.0
                 zoom = target_zoom = 1.0
@@ -344,21 +362,22 @@ def run_simulation(screen, state, experiment=None, *, worker=False):
                 clock.tick(TARGET_FPS)
                 continue
             renderer.render(screen, state, zoom, view_center_x, view_center_y, show_barrier,
-                            show_gravity_waves, overlay=overlay)
-
-            # Fresh RNG output every frame, drawn from the running entropy pool
-            # (which folds the live state continuously — no full re-serialize here).
-            try:
-                rng_number = generate(state.entropy_pool, RNG_MIN, RNG_MAX)['random_number']
-            except Exception as rng_err:
-                print(f"HUD RNG failed: {rng_err}")
-                rng_number = None
-
-            if show_ticker:
-                draw_ticker(screen, ticker)
-            draw_stats(screen, pacing.report.get("fps", clock.get_fps()), current_year, len(state.universes),
-                       state.entity_count(), rng_number,
-                       state.mean_metallicity(), rng_flash)
+                            show_gravity_waves, overlay=overlay, scene=graph)
+            fps = pacing.report.get("fps", clock.get_fps())
+            if graph is not None:
+                rng_number = graph.seed
+                graph.draw_stats(screen, fps, rng_flash)
+            else:
+                # Fresh RNG output every frame, drawn from the running entropy pool.
+                try:
+                    rng_number = generate(state.entropy_pool, RNG_MIN, RNG_MAX)['random_number']
+                except Exception as rng_err:
+                    print(f"HUD RNG failed: {rng_err}")
+                    rng_number = None
+                if show_ticker:
+                    draw_ticker(screen, ticker)
+                draw_stats(screen, fps, current_year, len(state.universes), state.entity_count(),
+                           rng_number, state.mean_metallicity(), rng_flash)
 
             # Help overlay: hotkeys + entity key (top right) and the element inventory row
             # (above the stats table) show and fade together.
@@ -366,18 +385,23 @@ def run_simulation(screen, state, experiment=None, *, worker=False):
                 alpha = hotkeys_alpha(hotkeys_age)
                 if alpha <= 0:
                     show_hotkeys = False
+                elif graph is not None:
+                    graph.draw_help(screen, alpha)
                 else:
-                    draw_hotkeys(screen, alpha)
+                    if experiment.emergence:
+                        draw_hotkeys(screen, alpha, rows=overlay.keys)
+                    else:
+                        draw_hotkeys(screen, alpha)
                     draw_elements(screen, state.present_elements(), alpha)
 
-            if owner and owner.paused:
+            if (owner and owner.paused) or (graph is not None and graph.paused):
                 screen.blit(render._get_hotkeys_font().render("Paused", True, (255, 216, 156)), (10, 10))
             if warning is not None:
                 screen.blit(warning, (10, screen.get_height()//2))
             pygame.display.flip()
             previous = pacing.report
             pacing.sample(elapsed_ms/1000, cost, computed, perf_counter()-now, due-computed)
-            if pacing.report is not previous:
+            if pacing.report is not previous and graph is None:
                 m = pacing.report
                 backend = owner.backend if owner else physics.gravity.backend_name()
                 detail = ''
@@ -391,6 +415,8 @@ def run_simulation(screen, state, experiment=None, *, worker=False):
             clock.tick(TARGET_FPS)
 
         print("Exited simulation")
+        if graph is not None:
+            return
 
         try:
             state.entropy_pool.fold_state(state)
@@ -411,26 +437,42 @@ def run_simulation(screen, state, experiment=None, *, worker=False):
 
 def main(initial_state=None, experiment=None):
     worker = False
+    graph = None
     if initial_state is None and experiment is None:
         import argparse
         from sim.hyperspace.evolution import Experiment
         parser = argparse.ArgumentParser(description='Simcraft')
+        modes = parser.add_mutually_exclusive_group()
+        modes.add_argument('--emergence', action=argparse.BooleanOptionalAction, default=True,
+                           help='Show matter links and measurements (default)')
+        modes.add_argument('--emg-001', action='store_true', help='Open the isolated EMG-001 reference graph')
+        parser.add_argument('--matter-coupling', type=float, default=0., metavar='WEIGHT',
+                            help='Blend matter-mediated field relaxation into --emergence (0 to 1)')
         resources.options(parser)
         parser.add_argument('--worker', action=argparse.BooleanOptionalAction, default=True,
                             help='Run physics separately (default). Space pauses the worker.')
         args = parser.parse_args()
-        worker = args.worker
-        try:
-            experiment = Experiment('coupled', policy=resources.policy_from(args))
-        except ValueError as exc:
-            parser.error(str(exc))
+        if args.matter_coupling and (args.emg_001 or not args.emergence):
+            parser.error('--matter-coupling requires --emergence')
+        if args.emg_001:
+            from sim.emergence_ui import Session
+            graph = Session()
+        else:
+            worker = args.worker
+            try:
+                experiment = Experiment('coupled', policy=resources.policy_from(args),
+                                        emergence=args.emergence, matter_coupling=args.matter_coupling)
+            except ValueError as exc:
+                parser.error(str(exc))
     pygame.init()
-    pygame.display.set_caption("A long time ago in a universe far, far away...")
+    pygame.display.set_caption("Simcraft | EMG-001" if graph else "A long time ago in a universe far, far away...")
     # RESIZABLE puts the maximize button in the title bar. Rendering happens at the window's
     # actual size (the display surface auto-resizes with the window), so maximizing or
     # fullscreening any aspect ratio fills the window edge-to-edge — no letterbox bars.
     # SCREEN_WIDTH x SCREEN_HEIGHT is only the initial window size.
     screen = pygame.display.set_mode((SCREEN_WIDTH, SCREEN_HEIGHT), pygame.RESIZABLE)
+    if graph is not None:
+        return run_simulation(screen, None, graph=graph)
     print("Populating space with molecular clouds")
     state = initial_state if initial_state is not None else physics.initialize_state()
 

@@ -32,12 +32,18 @@ aside p { margin: 0 0 .5rem; }
   nav { justify-content: start; }
   button { font-size: .8rem; padding: .3rem .45rem; }
   .ticker { bottom: 7rem; }
+  aside { max-height: calc(100dvh - var(--panel-top, 4rem) - 10rem); }
+  body:has(#legend:not([hidden])) #readouts { visibility: hidden; }
 }
-aside, #clock-panel { top: var(--panel-top, 4rem); }
-#clock-panel { position: fixed; left: 1rem; pointer-events: none;
+aside, #readouts { top: var(--panel-top, 4rem); }
+#readouts { position: fixed; left: 1rem; pointer-events: none; display: grid; gap: .4rem; }
+#matter-panel div:nth-child(2) { color: #ffc565; }
+#matter-panel div:nth-child(3) { color: #5ce0e7; }
+#matter-panel div:last-child { color: #92aec2; }
+#clock-panel, #matter-panel {
   width: fit-content; background: #000a14ed; color: #dcebff;
   padding: .6rem .85rem; font: .82rem/1.55 system-ui, sans-serif; font-variant-numeric: tabular-nums; }
-#clock-panel div { white-space: pre; }
+#clock-panel div, #matter-panel div { white-space: pre; }
 #clock-panel div:first-child { color: #5ce0e7; }
 #clock-panel div:nth-child(2) { color: #ffc565; }
 #clock-panel svg { display: block; margin-top: .3rem; }
@@ -45,12 +51,15 @@ aside, #clock-panel { top: var(--panel-top, 4rem); }
 </head>
 <body>
 <canvas id="space" aria-label="Animated SimCraft multiverse"></canvas>
+<div id="readouts">
 <div id="clock-panel" aria-label="Local clocks" hidden>
   <div></div><div></div><div></div><div></div>
   <svg width="220" height="28" aria-label="Clock difference history">
     <path stroke="#92aec2" d="M0 14H220"/>
     <polyline id="clock-line" fill="none" stroke="#ffc565"/>
   </svg>
+</div>
+<div id="matter-panel" aria-label="Matter links" hidden><div></div><div></div><div></div><div></div></div>
 </div>
 <header>
   <h1>SimCraft</h1>
@@ -60,6 +69,7 @@ aside, #clock-panel { top: var(--panel-top, 4rem); }
     <button id="barriers" type="button" aria-pressed="true" title="B">Barriers</button>
     <button id="waves" type="button" aria-pressed="true" title="G">Waves</button>
     <button id="clocks" type="button" aria-pressed="false" title="T">Clocks</button>
+    <button id="matter" type="button" aria-pressed="true" title="E">Matter</button>
     <button id="events" type="button" aria-pressed="false" title="L">Events</button>
     <button id="help" type="button" aria-pressed="true" title="H">Help</button>
     <button id="reset" type="button" title="R">Reset</button>
@@ -67,8 +77,9 @@ aside, #clock-panel { top: var(--panel-top, 4rem); }
   </nav>
 </header>
 <aside id="legend" aria-label="Controls and entity legend">
-  <p>Scroll or pinch to zoom. Drag to pan.</p>
   <p>B barriers · G waves · T grids and clocks · L events · H help · R reset · Q end</p>
+  <p>E matter links · LMB select matter · RMB largest mass</p>
+  <p>Scroll or pinch to zoom. Drag to pan. Click the number to copy.</p>
   <p>Vacuum energy<br>
     <span style="color:#f26e41">●</span> Negative · <span style="color:#476aff">●</span> Neutral<br>
     <span style="color:#34b6dd">●</span> Positive · <span style="color:#b279ff">●</span> Strongly positive<br>
@@ -556,17 +567,86 @@ const stencil = (() => {
     weights: Float64Array.from(weights), dx: Float64Array.from(dx), dy: Float64Array.from(dy)};
 })();
 
-function depositMass(rho, x, y, mass) {
+// The inspector and the optional relaxation pass use the actual deposition stencil.
+let matterCoupling = 0;
+function footprint(x, y, out) {
   let i = 0, j = 0;
   while (i < GRID - 2 && sites[i + 1] < x) i++;
   while (j < GRID - 2 && sites[j + 1] < y) j++;
   const a = clamp((x - sites[i]) / (sites[i + 1] - sites[i]), 0, 1);
   const b = clamp((y - sites[j]) / (sites[j + 1] - sites[j]), 0, 1);
-  const k = j * GRID + i;
+  out[0] = j * GRID + i;
+  out[1] = a;
+  out[2] = b;
+}
+
+const depositPoint = new Float64Array(3);
+function depositMass(rho, x, y, mass, linked, depth) {
+  footprint(x, y, depositPoint);
+  const k = depositPoint[0], a = depositPoint[1], b = depositPoint[2];
+  if (linked) {
+    const local = (1-b) * ((1-a)*depth[k] + a*depth[k+1]) +
+      b * ((1-a)*depth[k+GRID] + a*depth[k+GRID+1]);
+    const weighted = mass * local;
+    linked[k] += weighted * (1-a) * (1-b);
+    linked[k+1] += weighted * a * (1-b);
+    linked[k+GRID] += weighted * (1-a) * b;
+    linked[k+GRID+1] += weighted * a * b;
+  }
   rho[k] += mass * (1 - a) * (1 - b);
   rho[k + 1] += mass * a * (1 - b);
   rho[k + GRID] += mass * (1 - a) * b;
   rho[k + GRID + 1] += mass * a * b;
+}
+
+// One shared-site neighborhood per universe. Never materialize the full pair graph.
+const matterTypes = {holes: "Black hole", pulsars: "Neutron star", magnetars: "Magnetar", dwarfs: "White dwarf"};
+function matterRoot(u, selected = null, point = null) {
+  const c = u.clouds;
+  let score = -Infinity, best = -1, group = null;
+  function consider(x, y, mass, id, index, kind) {
+    const value = point ? -((x-point.x)**2 + (y-point.y)**2) : id === selected ? Infinity : mass;
+    if (value > score) { score = value; best = index; group = kind; }
+  }
+  for (let i = 0; i < c.n; i++) consider(c.x[i], c.y[i], c.mass[i], c.matterId[i], i, null);
+  for (const key of groups) {
+    for (let i = 0; i < u[key].length; i++) {
+      const b = u[key][i];
+      consider(b.x, b.y, b.mass, b.id, i, key);
+    }
+  }
+  if (best < 0) return null;
+  if (group) {
+    const b = u[group][best];
+    return {x:b.x, y:b.y, mass:b.mass, id:b.id, kind:matterTypes[group]};
+  }
+  return {x:c.x[best], y:c.y[best], mass:c.mass[best], id:c.matterId[best],
+    kind: !c.star[best] ? "Molecular cloud" : c.giant[best] > 0 ? "Red giant" : "Star"};
+}
+
+function matterLinks(u, root, visit) {
+  const c = u.clouds, r = u.ring, t = u.timeline, radius = t.radius || r.max;
+  const weights = fieldArray(), p = new Float64Array(3);
+  const x = (root.x-r.x)/radius, y = (root.y-r.y)/radius;
+  footprint(x, y, p);
+  const k = p[0], a = p[1], b = p[2];
+  weights[k] = (1-a)*(1-b); weights[k+1] = a*(1-b);
+  weights[k+GRID] = (1-a)*b; weights[k+GRID+1] = a*b;
+  let count = 0, mass = 0;
+  function neighbor(px, py, m, id) {
+    if (id === root.id) return;
+    footprint((px-r.x)/radius, (py-r.y)/radius, p);
+    const j = p[0], f = p[1], g = p[2];
+    const overlap = (1-g)*((1-f)*weights[j] + f*weights[j+1]) +
+      g*((1-f)*weights[j+GRID] + f*weights[j+GRID+1]);
+    if (overlap <= 0) return;
+    count++;
+    mass += m;
+    visit(px, py, overlap);
+  }
+  for (let i = 0; i < c.n; i++) neighbor(c.x[i], c.y[i], c.mass[i], c.matterId[i]);
+  for (const key of groups) for (const item of u[key]) neighbor(item.x, item.y, item.mass, item.id);
+  return {count, mass, rate: sampleField(t.rate, x, y)};
 }
 
 function sampleField(field, x, y, n = GRID) {
@@ -631,12 +711,13 @@ class Timeline {
     let radius = 1e-12;
     for (let k = 0; k < r.radii.length; k++) radius = Math.max(radius, r.radii[k]);
     this.radius = radius;
+    const linked = matterCoupling && !initial ? fieldArray() : null;
     rho.fill(0);
     for (let i = 0; i < c.n; i++) {
-      depositMass(rho, (c.x[i] - r.x) / radius, (c.y[i] - r.y) / radius, c.mass[i]);
+      depositMass(rho, (c.x[i] - r.x) / radius, (c.y[i] - r.y) / radius, c.mass[i], linked, depth);
     }
     for (const group of [u.holes, u.pulsars, u.magnetars, u.dwarfs]) {
-      for (const b of group) depositMass(rho, (b.x - r.x) / radius, (b.y - r.y) / radius, b.mass);
+      for (const b of group) depositMass(rho, (b.x - r.x) / radius, (b.y - r.y) / radius, b.mass, linked, depth);
     }
 
     // Twelve zero-exterior graph sweeps, then relaxation with reflecting edges.
@@ -656,8 +737,9 @@ class Timeline {
       const well = v.front && frontContains(v.front, r.x + sites[col] * radius,
         r.y + sites[Math.floor(k / GRID)] * radius) ? v.front.target : v.well;
       const source = Math.log1p(phi[k] / 100) * Math.exp(.1 * well.energy / 1e-34);
-      const near = .25 * ((col ? depth[k - 1] : depth[k]) + (col < GRID - 1 ? depth[k + 1] : depth[k]) +
+      let near = .25 * ((col ? depth[k - 1] : depth[k]) + (col < GRID - 1 ? depth[k + 1] : depth[k]) +
         (k >= GRID ? depth[k - GRID] : depth[k]) + (k < CELLS - GRID ? depth[k + GRID] : depth[k]));
+      if (linked && rho[k] > 0) near += matterCoupling * (linked[k] / rho[k] - near);
       next[k] = initial ? source : depth[k] + response * (.8 * source + .05 * near - depth[k]);
       phi[k] = 1 + Math.log1p(rho[k]); // reuse for rational spline weights
     }
@@ -778,7 +860,7 @@ let runStats, randomState, profiling = false, lastProfile = null;
 function resetResources() {
   lastProfile = null;
   randomState = policy.seed;
-  runStats = {nextId: 0, completed_ticks: 0, stop_reason: null, capacity_stops: 0, peak_rows: 0, retired: counters()};
+  runStats = {nextId: 0, nextCloud: 0, completed_ticks: 0, stop_reason: null, capacity_stops: 0, peak_rows: 0, retired: counters()};
 }
 resetResources();
 
@@ -824,7 +906,7 @@ function checkStage(u) {
 // buffer already holds the pre-tick grids. Keep links to the original worlds.
 function checkpoint(worlds) {
   const state = randomState, next = nextBodyId, peak = runStats.peak_rows;
-  const ledgerId = ledger?.nextId, resourceId = runStats.nextId;
+  const ledgerId = ledger?.nextId, resourceId = runStats.nextId, nextCloud = runStats.nextCloud;
   const undo = [];
   function save(obj, data) { undo.push(() => Object.assign(obj, data)); }
   for (const u of worlds) {
@@ -866,6 +948,7 @@ function checkpoint(worlds) {
     nextBodyId = next;
     runStats.peak_rows = peak;
     runStats.nextId = resourceId;
+    runStats.nextCloud = nextCloud;
     if (ledger) {
       ledger.active.clear();
       ledger.nextId = ledgerId;
@@ -972,6 +1055,8 @@ function enforceLimits(worlds) {
 
 
 function configurePhysics(params) {
+  matterCoupling = Number(params.get("matterCoupling") ?? 0);
+  if (!(matterCoupling >= 0 && matterCoupling <= 1)) throw new RangeError("Expected matterCoupling in [0, 1]");
   profiling = params.get("profile") === "1";
   policy = resourcePolicy(params);
   resetResources();
@@ -1231,7 +1316,7 @@ function getAccounting(previous = false) {
 }
 
 
-const cloudColumns = ["x", "y", "vx", "vy", "mass", "element", "emissions", "star", "civ", "size", "shock", "giant", "pattern", "localTicks", "tau"];
+const cloudColumns = ["x", "y", "vx", "vy", "mass", "element", "emissions", "star", "civ", "size", "shock", "giant", "pattern", "localTicks", "tau", "matterId"];
 
 class Clouds {
   constructor(capacity = 256) {
@@ -1254,6 +1339,7 @@ class Clouds {
   add(x, y, mass, element, vx = 0, vy = 0) {
     this.reserve(this.n + 1);
     const i = this.n++;
+    this.matterId[i] = --runStats.nextCloud; // Separate from positive compact-body IDs.
     this.localTicks[i] = 1;
     this.tau[i] = 0;
     this.x[i] = x;
@@ -3103,7 +3189,7 @@ if (launchParams.has("force") || launchParams.has("forceSamples")) {
 const preview = launchParams.get("preview") === "cosmology";
 const ctx = canvas.getContext("2d", {alpha: false});
 const byId = id => document.getElementById(id);
-const controls = Object.fromEntries(["barriers", "waves", "clocks", "events", "help", "reset", "end"].map(id => [id, byId(id)]));
+const controls = Object.fromEntries(["barriers", "waves", "clocks", "matter", "events", "help", "reset", "end"].map(id => [id, byId(id)]));
 const tickerNode = byId("ticker");
 const legendNode = byId("legend");
 const elementNode = byId("elements");
@@ -3112,7 +3198,7 @@ const numberNode = byId("number");
 const statusNode = byId("status");
 const worldX = SCREEN_WIDTH / 2, worldY = SCREEN_HEIGHT / 2;
 const view = {x: worldX, y: worldY, zoom: 1, tx: worldX, ty: worldY, tz: 1};
-const flags = {barriers: true, waves: true, clocks: false, events: false, help: true};
+const flags = {barriers: true, waves: true, clocks: false, matter: true, events: false, help: true};
 const header = document.querySelector("header");
 new ResizeObserver(() => {
   document.body.style.setProperty("--panel-top", header.getBoundingClientRect().bottom + 12 + "px");
@@ -3403,7 +3489,40 @@ function drawEscape(r, progress) {
 const probes = [[-.5, 0], [.5, 0]];
 const clockPanel = byId("clock-panel");
 const clockHistory = [];
-let clockTarget = null;
+let clockTarget = null, selectedMatter = null;
+const matterPanel = byId("matter-panel");
+
+function selectMatter(event) {
+  if (!flags.matter) return;
+  selectedMatter = null;
+  if (event.button === 2) return;
+  const point = {x:view.x + (event.clientX-width/2)/view.zoom, y:view.y + (event.clientY-height/2)/view.zoom};
+  let closest = Infinity;
+  for (const u of universes) {
+    const reach = u.ring.max + UNIVERSE_CULL_MARGIN;
+    if (Math.abs(u.ring.x-view.x) > width/(2*view.zoom)+reach ||
+        Math.abs(u.ring.y-view.y) > height/(2*view.zoom)+reach) continue;
+    const root = matterRoot(u, null, point);
+    if (!root) continue;
+    const d = (root.x-point.x)**2 + (root.y-point.y)**2;
+    if (d < closest) { closest = d; selectedMatter = root.id; }
+  }
+}
+
+function showMatter(markers) {
+  const focus = markers.find(item => item.pinned) || markers[0];
+  matterPanel.hidden = !focus;
+  if (!focus) return;
+  const {root, links, world} = focus;
+  const rows = ["Universe " + world + "    " + root.kind,
+    "Mass " + root.mass.toFixed(2) + "    Clock " + links.rate.toFixed(3) + "x",
+    links.count + (links.count === 1 ? " neighbor" : " neighbors") + "    mass " + links.mass.toFixed(2),
+    "Matter coupling    " + matterCoupling];
+  rows.forEach((text,i) => {
+    const row = matterPanel.children[i];
+    if (row.textContent !== text) row.textContent = text;
+  });
+}
 
 function placeProbe(event) {
   if (!flags.clocks || !universes.length) return;
@@ -3450,6 +3569,41 @@ function drawClocks() {
     [i * 220 / Math.max(1, clockHistory.length - 1), 14 - 12 * item.gap / peak].join(",")).join(" "));
 }
 
+function drawMatterLinks(bounds, selected = null) {
+  const markers = [];
+  ctx.save();
+  ctx.lineWidth = 1;
+  for (const u of universes) {
+    const r = u.ring, reach = r.max + UNIVERSE_CULL_MARGIN;
+    if (r.x + reach < bounds[0] || r.y + reach < bounds[1] ||
+        r.x - reach > bounds[2] || r.y - reach > bounds[3]) continue;
+    const root = matterRoot(u, selected);
+    if (!root) continue;
+    const links = matterLinks(u, root, (x,y,w) => {
+      ctx.strokeStyle = rgb(lerpColor([17,41,56], [64,152,170], w));
+      ctx.beginPath();
+      ctx.moveTo(root.x, root.y);
+      ctx.lineTo(x, y);
+      ctx.stroke();
+    });
+    markers.push({root, links, world:u.resourceId, pinned:root.id === selected});
+  }
+  ctx.restore();
+  return markers;
+}
+
+function drawMatterMarkers(markers, zoom) {
+  ctx.save();
+  ctx.lineWidth = 1 / zoom;
+  for (const {root, pinned} of markers) {
+    ctx.strokeStyle = pinned ? "#ffc565" : "#5ce0e7";
+    ctx.beginPath();
+    ctx.arc(root.x, root.y, 13 / zoom, 0, TAU);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 function render(now) {
   const w = canvas.clientWidth, h = canvas.clientHeight, ratio = window.devicePixelRatio || 1;
   if (w !== width || h !== height || ratio !== pixelRatio) {
@@ -3466,6 +3620,7 @@ function render(now) {
   const a = width / (2 * view.zoom), b = height / (2 * view.zoom);
   const bounds = [view.x - a, view.y - b, view.x + a, view.y + b];
   if (flags.clocks) drawGrids(bounds);
+  const markers = flags.matter ? drawMatterLinks(bounds, selectedMatter) : [];
   for (const u of universes) {
     const r = u.ring, reach = r.max + UNIVERSE_CULL_MARGIN;
     if (r.x + reach < bounds[0] || r.y + reach < bounds[1] ||
@@ -3493,7 +3648,9 @@ function render(now) {
       drawEscape(r, u.vacuum.escape);
     } else if (u.vacuum.front) drawBarrier(u, flags.barriers);
   }
+  drawMatterMarkers(markers, view.zoom);
   drawClocks();
+  showMatter(markers);
 }
 
 function yearsLabel(years) {
@@ -3539,6 +3696,7 @@ function syncHUD(stamp, force = false) {
 }
 
 function restart(tag) {
+  selectedMatter = null;
   document.title = initialTitle;
   canvas.setAttribute("aria-label", "Animated SimCraft multiverse");
   if (!pool || ended) {
@@ -3825,7 +3983,7 @@ function toggle(flag) {
   if (flags[flag] && window.innerWidth < 800) {
     if (flag === "help") {
       if (flags.clocks) toggle("clocks");
-    } else if (flag === "clocks" && flags.help) toggle("help");
+    } else if ((flag === "clocks" || flag === "matter") && flags.help) toggle("help");
   }
   if (flag === "help") {
     legendNode.hidden = !flags.help;
@@ -3903,14 +4061,19 @@ function zoomBy(factor, x, y) {
 const pointers = new Map();
 let probeStart;
 canvas.addEventListener("contextmenu", event => {
-  if (flags.clocks) event.preventDefault();
+  if (flags.clocks || flags.matter) event.preventDefault();
 });
 canvas.addEventListener("pointerup", event => {
   if (probeStart?.pointerId === event.pointerId &&
-      unit(event.clientX - probeStart.clientX, event.clientY - probeStart.clientY) < 5) placeProbe(event);
+      unit(event.clientX - probeStart.clientX, event.clientY - probeStart.clientY) < 5) {
+    if (flags.clocks) placeProbe(event);
+    else selectMatter(event);
+  }
   probeStart = null;
 });
 function pointerMove(event) {
+  if (probeStart?.pointerId === event.pointerId &&
+      unit(event.clientX - probeStart.clientX, event.clientY - probeStart.clientY) >= 5) probeStart = null;
   const before = pointers.get(event.pointerId);
   if (!before) return;
   const after = [event.clientX, event.clientY];
@@ -3947,7 +4110,7 @@ canvas.addEventListener("wheel", event => {
   zoomBy(ZOOM_STEP_FACTOR ** (-Math.sign(event.deltaY) * ticks), event.clientX, event.clientY);
 }, {passive: false});
 canvas.addEventListener("pointerdown", event => {
-  probeStart = flags.clocks && !pointers.size && [0, 2].includes(event.button) ? event : null;
+  probeStart = (flags.clocks || flags.matter) && !pointers.size && [0, 2].includes(event.button) ? event : null;
   if (event.button !== 0) return;
   canvas.setPointerCapture(event.pointerId);
   pointers.set(event.pointerId, [event.clientX, event.clientY]);
@@ -3957,7 +4120,7 @@ for (const name of ["pointerup", "pointercancel", "lostpointercapture"]) {
   canvas.addEventListener(name, event => pointers.delete(event.pointerId));
 }
 const hotkeys = {b: () => toggle("barriers"), g: () => toggle("waves"), l: () => toggle("events"),
-  t: () => toggle("clocks"), h: () => toggle("help"), r: manualReset, q: endRun};
+  t: () => toggle("clocks"), e: () => toggle("matter"), h: () => toggle("help"), r: manualReset, q: endRun};
 window.addEventListener("keydown", event => {
   if (owner && event.code === "Space" && !event.repeat && event.target === document.body) {
     event.preventDefault();
